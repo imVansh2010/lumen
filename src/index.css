@@ -176,7 +176,8 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
-  /* ---- Title screen: Echo floats directly above the wordmark ---- */
+  /* ---- Title screen: Echo floats directly above the boot log ----
+     SkyCity also queries `.title-echo` for the clearance under her. */
   .title-echo {
     margin-bottom: 1rem;
   }
@@ -333,13 +334,6 @@
   .story-band .btn {
     padding: 0.5rem 1rem;
     font-size: 1rem;
-  }
-  /* The title screen's decorative footer is absolute at the bottom, so once the
-     centred column grows past the window it sits on top of Start and swallows
-     the click — the game cannot even be started on a short screen. There is no
-     room for it there anyway; the top bar still offers Skip. */
-  .title-footer {
-    display: none;
   }
 }
 

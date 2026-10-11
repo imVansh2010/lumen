@@ -105,11 +105,30 @@ function glassTone(freq: number, start: number, dur: number, vol: number): void 
 }
 
 let lastTick = 0
+let lastKey = 0
+
+/* The score's own pentatonic (D major), reused for the console's keystrokes so
+   the log types on the same notes the music is already playing. */
+const KEY_NOTES = [1174.66, 1318.51, 1479.98, 1760.0]
 
 export const sfx = {
   click() {
     tone(760, 0, 0.045, 'square', 0.022)
     tone(1520, 0.008, 0.05, 'sine', 0.013)
+  },
+  /** The console's keystroke: the same soft triangle tick as `type()`, one step
+      further up the machine. The pitch is drawn from the score's own pentatonic
+      rather than being random, a breath of upward glide rides each key, and a
+      quiet octave sparkle sits on top — the story's key tick, played by a newer
+      instrument. Kept short and softer than `type()` so a whole line of them
+      never turns into a buzz. */
+  consoleKey() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    if (now - lastKey < 30) return
+    lastKey = now
+    const f = KEY_NOTES[(Math.random() * KEY_NOTES.length) | 0]
+    tone(f, 0, 0.034, 'triangle', 0.055, f * 1.08)
+    tone(f * 2, 0.005, 0.022, 'sine', 0.013)
   },
   /** Soft keys tick while the story types itself out (throttled). */
   type() {

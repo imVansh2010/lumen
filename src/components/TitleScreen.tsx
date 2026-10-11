@@ -1,7 +1,11 @@
+import { useEffect, useState } from 'react'
 import SkyCity from './visuals/SkyCity'
 import EchoOrb from './visuals/EchoOrb'
 import { StoryTopBar } from './Controls'
-import { IconArrow, IconPlay, IconSkip, IconSparkle } from './ui/icons'
+import { useTypewriter } from '../hooks/useTypewriter'
+import { useReducedMotion } from '../hooks/useReducedMotion'
+import { clearHush, hushMusic, sfx } from '../game/audio'
+import { IconPlay, IconSkip } from './ui/icons'
 
 interface Props {
   onPlay: () => void
@@ -10,12 +14,82 @@ interface Props {
   onToggleSound: () => void
 }
 
+/* The boot log the console prints before the briefing unlocks. Kept in the
+   machine's own voice — short telemetry lines, lowercase, one per beat — so the
+   first thing the player reads is a system waking up, not a marketing blurb.
+   The last line is the cue that the button is about to land. */
+const BOOT_LINES = [
+  '> lumen uplink established',
+  '> initializing systems',
+  '> crew manifest: bolt-01 online',
+  '> briefing ready',
+]
+
+/** Milliseconds per revealed character. */
+const TYPE_MS = 26
+/** Beat held after a line lands before the next one starts. */
+const LINE_GAP_MS = 320
+
+function BootLine({ text, caret = false }: { text: string; caret?: boolean }) {
+  return (
+    <p
+      className="max-w-full font-display text-2xl font-semibold leading-snug tracking-[0.08em] text-glow sm:text-3xl sm:tracking-[0.14em]"
+      style={{
+        textShadow: '0 0 18px rgba(156,200,255,0.55), 0 0 46px rgba(156,200,255,0.25)',
+      }}
+    >
+      {text}
+      {caret && <span className="typewriter-caret" aria-hidden />}
+    </p>
+  )
+}
+
 export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleSound }: Props) {
+  const reduced = useReducedMotion()
+  const [lineIndex, setLineIndex] = useState(0)
+
+  const lastLine = BOOT_LINES.length - 1
+  const line = BOOT_LINES[lineIndex]
+  const { shown, done } = useTypewriter(line, { interval: TYPE_MS, instant: reduced })
+
+  // The button belongs to the end of the log, so it only arms once the last
+  // line has landed. Declared above the effects that read it — an effect's
+  // dependency array is evaluated during render, where a later `const` would
+  // still be in its temporal dead zone.
+  const ready = reduced || (lineIndex >= lastLine && done)
+
+  const printed = reduced ? BOOT_LINES : BOOT_LINES.slice(0, lineIndex)
+
+  // Walk down the log once the current line has finished printing.
+  useEffect(() => {
+    if (reduced || !done || lineIndex >= lastLine) return
+    const id = window.setTimeout(() => setLineIndex((i) => i + 1), LINE_GAP_MS)
+    return () => window.clearTimeout(id)
+  }, [done, reduced, lineIndex, lastLine])
+
+  // One sharp console blip per revealed character while the log prints.
+  useEffect(() => {
+    if (!sound || reduced || done) return
+    sfx.consoleKey()
+  }, [shown, sound, reduced, done])
+
+  // Hush the music bed under the log so the keystrokes read clearly, then let it
+  // swell back the moment the last line lands.
+  useEffect(() => {
+    if (!sound || reduced) return
+    if (ready) {
+      clearHush()
+      return
+    }
+    hushMusic()
+    return () => clearHush()
+  }, [ready, sound, reduced])
+
   return (
     <div className="scanlines relative h-full w-full overflow-hidden">
       <SkyCity lightsOn />
 
-      {/* Dark scrim keeps the white text crisp over the busy sky */}
+      {/* Dark scrim keeps the console text crisp over the busy sky */}
       <div className="absolute inset-0 bg-navy-950/50" />
       <div
         className="pointer-events-none absolute inset-0"
@@ -32,65 +106,62 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
 
       <StoryTopBar onSkip={onSkipToStations} sound={sound} onToggleSound={onToggleSound} />
 
-      {/* Text block sits dead-centre between the top and bottom of the page.
-          Echo is the first item *in* the column rather than absolutely pinned
-          above it: a fixed `top` let the centred column climb into her on
-          shorter windows, and as flow content she scales with the root
-          font-size and can never overlap the wordmark. */}
-      <div className="relative z-20 grid h-full w-full place-items-center px-6 text-center">
-        <div className="flex flex-col items-center">
-          <div className="title-echo pointer-events-none">
-            <div className="animate-float-slow">
-              <EchoOrb mood="happy" size="7.75rem" />
-            </div>
+      {/* One centred column — Echo, the log it prints, then the button — sitting
+          dead in the middle of the viewport, with generous gaps between the
+          groups so the screen breathes instead of stacking up. */}
+      <div className="relative z-20 flex h-full w-full flex-col items-center justify-center px-6 text-center">
+        {/* Echo rides inside the column rather than at a fixed `top`, so she
+            scales with the root font-size and can never overlap the text; the
+            skyline measures this box for clearance. */}
+        <div className="title-echo pointer-events-none">
+          <div className="animate-float-slow">
+            <EchoOrb mood="happy" size="7.75rem" />
           </div>
+        </div>
 
-          <p className="hud-label mb-3 text-glow/80">Sky-city operations</p>
+        {/* The log is printed over a spacer holding the *finished* log, so the
+            block is exactly as tall as the last line will make it — at any font
+            size or wrap. Lines landing one by one therefore never nudge Echo or
+            the button. */}
+        <div className="relative mt-12 w-full max-w-3xl">
+          <div className="invisible flex flex-col items-center gap-4" aria-hidden>
+            {BOOT_LINES.map((text) => (
+              <BootLine key={text} text={text} />
+            ))}
+          </div>
+          <div className="absolute inset-0 flex flex-col items-center gap-4" aria-live="polite">
+            {printed.map((text) => (
+              <BootLine key={text} text={text} />
+            ))}
+            {!reduced && <BootLine text={shown} caret={!done} />}
+          </div>
+        </div>
 
-          <h1
-            className="animate-pop-in bg-gradient-to-b from-white via-white to-glow bg-clip-text font-display text-[clamp(3.25rem,13vw,7.5rem)] font-black leading-none tracking-[0.06em] text-transparent"
-            style={{ filter: 'drop-shadow(0 4px 24px rgba(156,200,255,0.45))' }}
-          >
-            LUMEN
-          </h1>
-
-          <p
-            className="mt-5 font-mono text-sm font-medium uppercase tracking-[0.35em] text-danger-400 sm:text-base"
-            style={{ textShadow: '0 0 20px rgba(239,68,68,0.4)' }}
-          >
-            Teaching AI to think
-          </p>
-
-          <p className="mt-5 max-w-xl text-balance text-lg font-semibold leading-snug text-white/85 sm:text-xl">
-            Lumen&apos;s lights are out. Train a new robot across four districts and bring them back
-            on.
-          </p>
-
+        {/* Sits directly under the text and only fades in once the log has
+            finished printing. */}
+        <div
+          className={`mt-16 transition-all duration-500 ${
+            ready ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
+          }`}
+        >
           <button
             type="button"
             onClick={onPlay}
-            className="btn btn-primary mt-9 w-full max-w-md gap-3 whitespace-nowrap px-10 py-5 text-2xl sm:w-auto sm:px-16 sm:text-3xl"
+            disabled={!ready}
+            className="btn btn-primary w-full max-w-md gap-3 whitespace-nowrap px-10 py-5 text-2xl sm:w-auto sm:px-16 sm:text-3xl"
             aria-label="Start the briefing"
           >
             <IconPlay className="h-8 w-8" /> Start the briefing
           </button>
-
-          <button
-            type="button"
-            onClick={onSkipToStations}
-            className="mt-5 inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.25em] text-white/55 transition-colors hover:text-glow sm:text-sm"
-          >
-            <IconSkip className="h-5 w-5" /> Skip to the districts
-          </button>
         </div>
-      </div>
 
-      <div className="title-footer absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 bg-gradient-to-t from-navy-950 to-transparent px-3 pb-4 pt-10 text-center text-white/50">
-        <IconSparkle className="hidden h-4 w-4 shrink-0 sm:block" />
-        <span className="font-mono text-xs font-medium uppercase tracking-wider sm:tracking-widest">
-          4 districts · 4 lessons · 1 new robot
-        </span>
-        <IconArrow className="hidden h-4 w-4 shrink-0 sm:block" />
+        <button
+          type="button"
+          onClick={onSkipToStations}
+          className="mt-10 inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.25em] text-white/55 transition-colors hover:text-glow sm:text-sm"
+        >
+          <IconSkip className="h-5 w-5" /> Skip to the districts
+        </button>
       </div>
     </div>
   )
