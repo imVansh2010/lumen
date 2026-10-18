@@ -77,9 +77,13 @@ export const STATION_1_SECTIONS: Section[] = [
   },
   {
     id: '1-1',
-    title: 'Check the label, then sort',
-    blurb: 'Some tags are honest, some are lies. Sort each one.',
+    title: 'Rush the belt',
+    blurb: 'Some tags are honest, some are lies. Sort them before the belt stops.',
     difficulty: 'Tricky',
+    // The belt is running: 50s on the clock, and every correct sort feeds a
+    // little more time back in. Run out and the part still lights, but at one
+    // star instead of three.
+    surge: 50,
     tasks: [
       {
         kind: 'sortCrate',

@@ -14,27 +14,40 @@ export interface Progress {
   stars: Record<string, number>
 }
 
-const EMPTY_PROGRESS: Progress = { done: {}, stars: {} }
+function emptyProgress(): Progress {
+  return { done: {}, stars: {} }
+}
 
 const KEY = 'lumen.progress'
+
+/* A save only means something under the rules it was earned with. Stars used
+   to belong to tasks and are now awarded per part, so a v1 save would read as
+   a pile of impossible scores. Bumping the version retires it cleanly. */
+const PROGRESS_VERSION = 2
 
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(KEY)
-    if (!raw) return EMPTY_PROGRESS
-    const parsed = JSON.parse(raw) as Partial<Progress>
+    if (!raw) return emptyProgress()
+    const parsed = JSON.parse(raw) as Partial<Progress> & { version?: number }
+    if (parsed.version !== PROGRESS_VERSION) return emptyProgress()
     return { done: parsed.done ?? {}, stars: parsed.stars ?? {} }
   } catch {
-    return EMPTY_PROGRESS
+    return emptyProgress()
   }
 }
 
 export function saveProgress(progress: Progress): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(progress))
+    localStorage.setItem(KEY, JSON.stringify({ version: PROGRESS_VERSION, ...progress }))
   } catch {
     /* storage unavailable — progress just won't persist */
   }
+}
+
+/** A clean slate: every light dark, every star unearned. */
+export function resetProgress(): Progress {
+  return emptyProgress()
 }
 
 /** How many lights are on in one district (0 … sectionCount). */

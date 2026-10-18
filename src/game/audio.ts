@@ -187,6 +187,18 @@ export const sfx = {
     ;[587.33, 880.0, 1174.66].forEach((f, i) => glassTone(f, i * 0.1, 0.26, 0.05))
     glassTone(1567.98, 0.34, 0.44, 0.038)
   },
+  /** The surge clock in its last seconds: a dry click that sharpens as the
+      number gets small, so the pressure is audible without being a siren. */
+  tick(urgent = false) {
+    tone(urgent ? 1240 : 900, 0, 0.03, 'square', urgent ? 0.028 : 0.018)
+  },
+  /** The surge clock reaching zero: the belt's whine drops away underneath. */
+  timeUp() {
+    duckMusic(1.2)
+    tone(560, 0, 0.5, 'triangle', 0.045, 140)
+    tone(280, 0.04, 0.55, 'sine', 0.04, 90)
+    noiseHit(0, 0.5, 0.028, 700)
+  },
   /** Gentle "not quite" for wrong answers — never scary. */
   nudge() {
     tone(300, 0, 0.14, 'sine', 0.045)

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BEATS, CHAPTERS } from './story/script'
 import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
-import { completeSection, lightArray, loadProgress, saveProgress } from './game/progress'
+import {
+  completeSection,
+  lightArray,
+  loadProgress,
+  resetProgress,
+  saveProgress,
+} from './game/progress'
 import type { Progress } from './game/progress'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import TitleScreen from './components/TitleScreen'
@@ -105,6 +111,13 @@ export default function App() {
     setScreen('story')
   }, [])
 
+  /** Wipes every station light and star; the briefing and sound setting stay. */
+  const resetStations = useCallback(() => {
+    sfx.click()
+    setProgress(resetProgress())
+    setStationId(1)
+  }, [])
+
   const toggleSound = useCallback(() => {
     sfx.click()
     setSound((s) => !s)
@@ -140,7 +153,12 @@ export default function App() {
 
       {screen === 'map' && (
         <div className="h-full w-full overflow-y-auto">
-          <StationMap progress={progress} onOpenStation={openStation} onReplayIntro={replay} />
+          <StationMap
+            progress={progress}
+            onOpenStation={openStation}
+            onReplayIntro={replay}
+            onResetProgress={resetStations}
+          />
         </div>
       )}
 

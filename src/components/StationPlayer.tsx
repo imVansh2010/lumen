@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Mood } from '../story/types'
 import { STATIONS } from '../story/districts'
 import { maxStars, sectionCount, sectionsOf } from '../game/stations'
-import { STARS_PER_TASK, promptFor, roundFor, starsForTask } from '../game/tasks'
+import { STARS_PER_PART, promptFor, roundFor, starsForPart } from '../game/tasks'
 import type { CleanSetTask, Difficulty, Section, Task } from '../game/tasks'
 import { districtLights, sectionStars } from '../game/progress'
 import type { Progress } from '../game/progress'
@@ -58,6 +58,7 @@ function Briefing({
   lesson,
   parts,
   doneParts,
+  earnedByPart,
   allDone,
   bestStars,
   starsPossible,
@@ -68,6 +69,8 @@ function Briefing({
   lesson: string
   parts: Section[]
   doneParts: number
+  /** Best stars earned per part, in order. */
+  earnedByPart: number[]
   allDone: boolean
   bestStars: number
   starsPossible: number
@@ -96,6 +99,7 @@ function Briefing({
       <div className="mt-6 space-y-3 sm:space-y-5">
         {parts.map((part, i) => {
           const done = i < doneParts
+          const earned = earnedByPart[i] ?? 0
           return (
             <div
               key={part.id}
@@ -123,10 +127,27 @@ function Briefing({
                   <span className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/40">
                     {part.tasks.length} tasks
                   </span>
+                  {part.surge && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-danger-500/70 bg-danger-600/20 px-2 py-0.5 font-mono text-[0.625rem] font-medium uppercase tracking-[0.18em] text-danger-400">
+                      surge · {part.surge}s
+                    </span>
+                  )}
                 </div>
                 <p className="font-display text-xl font-bold text-white">{part.title}</p>
                 <p className="text-white/75">{part.blurb}</p>
               </div>
+              <span
+                className="ml-auto flex shrink-0 items-center gap-0.5 self-center"
+                title={`${earned} of ${STARS_PER_PART} stars`}
+              >
+                {Array.from({ length: STARS_PER_PART }, (_, s) => (
+                  <IconStar
+                    key={s}
+                    filled={s < earned}
+                    className={`h-4 w-4 ${s < earned ? 'text-glow' : 'text-white/20'}`}
+                  />
+                ))}
+              </span>
             </div>
           )
         })}
@@ -134,9 +155,17 @@ function Briefing({
 
       <div className="panel mt-6 p-4 sm:p-5">
         <p className="text-white/85">
-          <span className="font-display font-bold text-white">Scoring:</span> up to {STARS_PER_TASK}{' '}
-          stars a task. First try earns all three, and each finished part lights one more light.
+          <span className="font-display font-bold text-white">Scoring:</span> each part is worth{' '}
+          {STARS_PER_PART} stars. Finish it without a mistake for all three; one mistake costs a
+          star, two or more costs two. Finishing a part always lights one more light.
         </p>
+        {parts.some((p) => p.surge) && (
+          <p className="mt-2 text-white/85">
+            <span className="font-display font-bold text-danger-400">Surge:</span> the belt is
+            running on a timer. Every correct answer feeds time back; if the clock hits zero you
+            still keep the light, but only one star.
+          </p>
+        )}
       </div>
 
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -303,6 +332,70 @@ function SetTiles({
   )
 }
 
+/* -------------------------------- Surge clock ------------------------------ */
+
+/** Seconds a correct answer feeds back into a running surge clock. */
+const SURGE_BONUS_MS = 3000
+
+/** The belt's clock: a draining bar, the seconds left, and a small `+3s` flash
+    every time a correct answer buys the surge more time. */
+function SurgeClock({
+  remaining,
+  total,
+  bonusKey,
+}: {
+  remaining: number
+  total: number
+  bonusKey: number
+}) {
+  const seconds = Math.ceil(Math.max(0, remaining) / 1000)
+  const ratio = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0
+  const urgent = remaining <= 8000
+
+  return (
+    <div
+      className={`mt-3 rounded-2xl border-2 px-3 py-2 ${
+        urgent ? 'border-danger-500/70 bg-danger-600/15' : 'border-white/15 bg-navy-900/70'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span
+          className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
+            urgent ? 'text-danger-400' : 'text-glow/70'
+          }`}
+        >
+          Belt running
+        </span>
+        <span className="flex items-center gap-2">
+          {bonusKey > 0 && (
+            <span
+              key={bonusKey}
+              className="animate-pop-in font-mono text-xs font-bold uppercase tracking-widest text-glow"
+            >
+              +{SURGE_BONUS_MS / 1000}s
+            </span>
+          )}
+          <span
+            className={`font-mono text-lg font-bold tabular-nums ${
+              urgent ? 'text-danger-400' : 'text-white'
+            }`}
+          >
+            {seconds}s
+          </span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-navy-800">
+        <div
+          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+            urgent ? 'bg-danger-500' : 'bg-gradient-to-r from-glow to-white'
+          }`}
+          style={{ width: `${ratio * 100}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
 /* -------------------------------- Gameplay -------------------------------- */
 
 export default function StationPlayer({ stationId, progress, onBack, onSectionComplete }: Props) {
@@ -313,7 +406,8 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const [phase, setPhase] = useState<Phase>('brief')
   const [sectionIndex, setSectionIndex] = useState(0)
   const [taskIndex, setTaskIndex] = useState(0)
-  const [mistakes, setMistakes] = useState(0)
+  /** Mistakes in this part so far — a slip costs the whole part a star. */
+  const [partSlips, setPartSlips] = useState(0)
   const [sectionStarsEarned, setSectionStarsEarned] = useState(0)
   const [results, setResults] = useState<Record<number, number>>({})
   const [solved, setSolved] = useState(false)
@@ -322,16 +416,62 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const [attempt, setAttempt] = useState(0)
   const [hint, setHint] = useState<string | null>(null)
   const [boltMood, setBoltMood] = useState<Mood>('blank')
+  /** Wall-clock end of the surge timer, or null when this part is untimed. */
+  const [clockEnd, setClockEnd] = useState<number | null>(null)
+  const [clockTotal, setClockTotal] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
+  /** Bumped on every time bonus so the `+3s` flash replays. */
+  const [bonusKey, setBonusKey] = useState(0)
+  const [surgeLost, setSurgeLost] = useState(false)
+  /** Milliseconds held while a solved task's explanation is open. */
+  const [pausedLeft, setPausedLeft] = useState<number | null>(null)
+
+  const remaining =
+    clockEnd === null
+      ? null
+      : (pausedLeft ?? Math.max(0, clockEnd - now))
+  const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000)
 
   const doneParts = Math.min(districtLights(progress, stationId), sections.length)
   const allDone = doneParts >= sections.length
   const bestStars = sections.reduce((sum, _, i) => sum + sectionStars(progress, stationId, i), 0)
 
-  // Total stars across the station, counting anything earned in this run.
-  const totalStars = sections.reduce(
-    (sum, _, i) => sum + Math.max(sectionStars(progress, stationId, i), results[i] ?? 0),
-    0,
-  )
+  // Total stars across the station, counting anything earned in this run —
+  // including the part still being played, held at three until it ends.
+  const totalStars = sections.reduce((sum, _, i) => {
+    const banked = Math.max(sectionStars(progress, stationId, i), results[i] ?? 0)
+    return sum + (i === sectionIndex ? Math.max(banked, sectionStarsEarned) : banked)
+  }, 0)
+
+  // Tick the readout while a clock is running (100ms keeps the bar smooth
+  // without a render storm), and end the part the moment it reaches zero. The
+  // zero-crossing is handled inside the timer callback rather than in the
+  // effect body: the clock is the only thing allowed to end a surge.
+  useEffect(() => {
+    if (phase !== 'play' || clockEnd === null || pausedLeft !== null) return
+    const id = window.setInterval(() => {
+      const t = Date.now()
+      if (t < clockEnd) {
+        setNow(t)
+        return
+      }
+      window.clearInterval(id)
+      sfx.timeUp()
+      setSurgeLost(true)
+      setSectionStarsEarned(1)
+      setResults((r) => ({ ...r, [sectionIndex]: 1 }))
+      onSectionComplete(stationId, sectionIndex, 1)
+      setPhase('relight')
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [phase, clockEnd, pausedLeft, sectionIndex, stationId, onSectionComplete])
+
+  // The last few seconds tick audibly, sharpening as the number gets small.
+  useEffect(() => {
+    if (phase !== 'play' || secondsLeft === null) return
+    if (secondsLeft <= 0 || secondsLeft > 5) return
+    sfx.tick(secondsLeft <= 3)
+  }, [secondsLeft, phase])
 
   if (sections.length === 0) {
     return (
@@ -353,26 +493,54 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
   const clearTaskState = () => {
     setSolved(false)
-    setMistakes(0)
     setWrongIds([])
     setSelected([])
     setHint(null)
     setBoltMood('blank')
   }
 
+  /** Per-part bookkeeping: slips, the stars they cost, and a lost surge. */
+  const clearPartState = () => {
+    setPartSlips(0)
+    setSectionStarsEarned(0)
+    setSurgeLost(false)
+    setBonusKey(0)
+    setPausedLeft(null)
+  }
+
+  /** Arms the surge clock for a part, or disarms it for an untimed one. */
+  const armClock = (index: number) => {
+    const limit = sections[index]?.surge
+    if (!limit) {
+      setClockEnd(null)
+      setClockTotal(0)
+      return
+    }
+    const ms = limit * 1000
+    setClockTotal(ms)
+    setClockEnd(Date.now() + ms)
+    setNow(Date.now())
+    setPausedLeft(null)
+    setBonusKey(0)
+  }
+
   const start = () => {
     sfx.chime()
-    setSectionIndex(0)
+    // Pick up at the first part that is not finished yet; a full replay of a
+    // finished district starts from the top.
+    const firstUnfinished = allDone ? 0 : Math.min(doneParts, sections.length - 1)
+    setSectionIndex(firstUnfinished)
     setTaskIndex(0)
-    setSectionStarsEarned(0)
     setResults({})
+    clearPartState()
     clearTaskState()
+    armClock(firstUnfinished)
     setPhase('play')
   }
 
   const registerMistake = (id: string, message: string) => {
     sfx.nudge()
-    setMistakes((m) => m + 1)
+    setPartSlips((s) => s + 1)
     setWrongIds((ids) => [...ids, id])
     setAttempt((a) => a + 1)
     setHint(message)
@@ -381,23 +549,38 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
   const succeed = () => {
     sfx.sort()
-    setSectionStarsEarned((s) => s + starsForTask(mistakes))
     setSolved(true)
     setWrongIds([])
     setHint(null)
     setBoltMood('happy')
+    // A correct sort feeds the belt: the surge clock gets a few seconds back,
+    // and pauses while the explanation is on screen so nobody has to choose
+    // between reading the answer and beating the timer.
+    if (clockEnd !== null) {
+      // Hold whatever is left on the clock while the explanation is open.
+      setPausedLeft(Math.max(0, clockEnd - now) + SURGE_BONUS_MS)
+      setClockEnd((end) => (end === null ? end : end + SURGE_BONUS_MS))
+      setBonusKey((k) => k + 1)
+    }
   }
 
   /** Move on to the next task, or hand the finished part over to the relight. */
   const nextTask = () => {
     if (taskIndex < taskCount - 1) {
       sfx.click()
+      // Hand the held time back to the belt as it starts running again.
+      if (pausedLeft !== null) {
+        setClockEnd(now + pausedLeft)
+        setPausedLeft(null)
+      }
       setTaskIndex((t) => t + 1)
       clearTaskState()
       return
     }
-    // `sectionStarsEarned` already banked this task's stars in succeed().
-    const earned = sectionStarsEarned
+    // Stars belong to the part: no slips earns all three, a slip or two costs
+    // one, more costs two. Finishing always pays at least one.
+    const earned = starsForPart(partSlips)
+    setSectionStarsEarned(earned)
     setResults((r) => ({ ...r, [sectionIndex]: earned }))
     onSectionComplete(stationId, sectionIndex, earned)
     sfx.success()
@@ -411,8 +594,9 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     if (sectionIndex + 1 < sections.length) {
       setSectionIndex((i) => i + 1)
       setTaskIndex(0)
-      setSectionStarsEarned(0)
+      clearPartState()
       clearTaskState()
+      armClock(sectionIndex + 1)
       setPhase('play')
       return
     }
@@ -461,11 +645,11 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
   const boltLine = solved
     ? 'Logged. Stored to memory.'
-    : mistakes > 0
+    : partSlips > 0
       ? 'Check the sample again.'
       : 'Your turn.'
 
-  const taskStars = starsForTask(mistakes)
+  const partStars = starsForPart(partSlips)
   const lightsNow = Math.max(districtLights(progress, stationId), sectionIndex + 1)
   const districtCompleteNow = lightsNow >= sections.length
 
@@ -480,6 +664,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             lesson={station.lesson}
             parts={sections}
             doneParts={doneParts}
+            earnedByPart={sections.map((_, i) => sectionStars(progress, stationId, i))}
             allDone={allDone}
             bestStars={bestStars}
             starsPossible={starsPossible}
@@ -502,10 +687,12 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             part={sectionIndex + 1}
             partCount={sections.length}
             starsEarned={sectionStarsEarned}
-            starsPossible={section.tasks.length * STARS_PER_TASK}
+            starsPossible={STARS_PER_PART}
+            surgeLost={surgeLost}
             districtComplete={districtCompleteNow}
             nextPartTitle={sections[sectionIndex + 1]?.title}
             nextDifficulty={sections[sectionIndex + 1]?.difficulty}
+            nextSurge={Boolean(sections[sectionIndex + 1]?.surge)}
             nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
             onContinue={afterRelight}
           />
@@ -603,7 +790,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           </span>
           <span className="rounded-full border-2 border-white/15 bg-navy-900/70 px-3 py-1.5 font-display text-sm font-bold text-white">
             <IconStar filled className="mr-1 inline h-4 w-4 text-glow" />
-            {totalStars + sectionStarsEarned} / {starsPossible}
+            {totalStars} / {starsPossible}
           </span>
         </div>
 
@@ -616,12 +803,15 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             <span className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/60">
               {roundFor(task)}
             </span>
-            <span className="flex items-center gap-1" title={`${taskStars} stars still possible`}>
-              {[0, 1, 2].map((i) => (
+            <span
+              className="flex items-center gap-1"
+              title={`${partStars} of ${STARS_PER_PART} stars left in this part`}
+            >
+              {Array.from({ length: STARS_PER_PART }, (_, i) => (
                 <IconStar
                   key={i}
-                  filled={i < taskStars}
-                  className={`h-5 w-5 ${i < taskStars ? 'text-glow' : 'text-white/20'}`}
+                  filled={i < partStars}
+                  className={`h-5 w-5 ${i < partStars ? 'text-glow' : 'text-white/20'}`}
                 />
               ))}
             </span>
@@ -632,6 +822,10 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
               style={{ width: `${((taskIndex + (solved ? 1 : 0)) / taskCount) * 100}%` }}
             />
           </div>
+
+          {remaining !== null && (
+            <SurgeClock remaining={remaining} total={clockTotal} bonusKey={bonusKey} />
+          )}
 
           {/* picture + Bolt */}
           <div className="mt-7 flex items-end gap-3 sm:mt-9 sm:gap-6">
@@ -752,11 +946,11 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                   <span className="font-display text-xl font-bold text-white">
                     {task.kind === 'cleanSet' ? 'All cleaned up.' : 'Correct.'} Bolt saved it.
                   </span>
-                  <span className="ml-auto flex items-center gap-1 font-display font-bold text-white">
-                    {Array.from({ length: taskStars }, (_, i) => (
-                      <IconStar key={i} filled className="h-5 w-5 text-glow" />
-                    ))}
-                  </span>
+                  {remaining !== null && (
+                    <span className="ml-auto animate-pop-in font-mono text-xs font-bold uppercase tracking-widest text-glow">
+                      belt +{SURGE_BONUS_MS / 1000}s
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-white/85">{task.why}</p>
                 <button
@@ -781,7 +975,9 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
               </div>
             ) : (
               <div className="rounded-3xl border border-white/10 bg-navy-900/50 p-4 text-center font-mono text-xs uppercase tracking-[0.18em] text-white/50 sm:p-5">
-                A wrong pick costs a star, never the run
+                {remaining !== null
+                  ? 'One slip costs a star · the belt is still running'
+                  : 'A wrong pick costs a star, never the run'}
               </div>
             )}
           </div>

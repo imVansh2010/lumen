@@ -1,4 +1,4 @@
-import { STARS_PER_TASK, maxStarsFor, type Section } from './tasks'
+import { STARS_PER_PART, maxStarsFor, type Section } from './tasks'
 import { STATION_1_SECTIONS } from './station1'
 import { STATION_2_SECTIONS } from './station2'
 
@@ -25,5 +25,5 @@ export function maxStars(stationId: number): number {
 /** Stars available in one section — used to keep saved scores honest. */
 export function sectionMaxStars(stationId: number, sectionIndex: number): number {
   const section = sectionsOf(stationId)[sectionIndex]
-  return section ? section.tasks.length * STARS_PER_TASK : 0
+  return section ? STARS_PER_PART : 0
 }

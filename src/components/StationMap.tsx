@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { STATIONS } from '../story/districts'
 import { sectionCount } from '../game/stations'
 import {
@@ -16,11 +17,20 @@ interface Props {
   progress: Progress
   onOpenStation: (id: number) => void
   onReplayIntro: () => void
+  onResetProgress: () => void
 }
 
-export default function StationMap({ progress, onOpenStation, onReplayIntro }: Props) {
+export default function StationMap({
+  progress,
+  onOpenStation,
+  onReplayIntro,
+  onResetProgress,
+}: Props) {
   const lightsOn = totalLights(progress)
   const lightsTotal = totalLightsPossible()
+  // Wiping every light is destructive, so the control asks once before it
+  // does anything — a click-to-confirm is enough for a local save.
+  const [confirmReset, setConfirmReset] = useState(false)
 
   return (
     <div className="scanlines flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
@@ -151,10 +161,43 @@ export default function StationMap({ progress, onOpenStation, onReplayIntro }: P
           })}
         </div>
 
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 flex flex-col items-center gap-3">
           <button type="button" onClick={onReplayIntro} className="btn btn-ghost gap-2">
             <IconReplay className="h-5 w-5" /> Replay the briefing
           </button>
+
+          {confirmReset ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-danger-600/10 px-4 py-3">
+              <span className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-danger-400">
+                Wipe every light and star?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmReset(false)
+                  onResetProgress()
+                }}
+                className="btn btn-primary gap-2 px-5 py-2 text-base"
+              >
+                <IconCheck className="h-4 w-4" /> Yes, reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="btn btn-ghost gap-2 px-4 py-2 text-base"
+              >
+                Keep it
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/40 transition-colors hover:text-danger-400"
+            >
+              Reset station progress
+            </button>
+          )}
         </div>
       </div>
     </div>

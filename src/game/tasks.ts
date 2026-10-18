@@ -62,20 +62,29 @@ export interface Section {
   title: string
   blurb: string
   difficulty: Difficulty
+  /**
+   * Seconds on the clock. Only set for surge parts: the belt is running, and
+   * the part has to be finished before the timer hits zero.
+   */
+  surge?: number
   tasks: Task[]
 }
 
-/** Every task is worth three stars. */
-export const STARS_PER_TASK = 3
+/**
+ * Every part is worth three stars, no matter how many tasks it holds.
+ * One slip in a part costs a star, two or more costs two. Finishing always
+ * earns at least one star.
+ */
+export const STARS_PER_PART = 3
 
-export function starsForTask(mistakes: number): number {
-  if (mistakes <= 0) return STARS_PER_TASK
-  if (mistakes === 1) return 2
+export function starsForPart(slips: number): number {
+  if (slips <= 0) return STARS_PER_PART
+  if (slips === 1) return STARS_PER_PART - 1
   return 1
 }
 
 export function maxStarsFor(sections: Section[]): number {
-  return sections.reduce((sum, s) => sum + s.tasks.length * STARS_PER_TASK, 0)
+  return sections.length * STARS_PER_PART
 }
 
 /** Big prompt shown above the choices. */

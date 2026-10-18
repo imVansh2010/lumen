@@ -26,7 +26,7 @@ const BOOT_LINES = [
 ]
 
 /** Milliseconds per revealed character. */
-const TYPE_MS = 26
+const TYPE_MS = 44
 /** Beat held after a line lands before the next one starts. */
 const LINE_GAP_MS = 320
 

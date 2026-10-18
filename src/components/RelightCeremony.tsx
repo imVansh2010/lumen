@@ -15,10 +15,14 @@ interface Props {
   partCount: number
   starsEarned: number
   starsPossible: number
+  /** The surge clock hit zero before the part was finished. */
+  surgeLost?: boolean
   /** Straight after the last part the whole district goes online. */
   districtComplete: boolean
   nextPartTitle?: string
   nextDifficulty?: string
+  /** The next part is a surge: it starts with a clock already running. */
+  nextSurge?: boolean
   nextStationName?: string
   onContinue: () => void
 }
@@ -45,9 +49,11 @@ export default function RelightCeremony({
   partCount,
   starsEarned,
   starsPossible,
+  surgeLost = false,
   districtComplete,
   nextPartTitle,
   nextDifficulty,
+  nextSurge = false,
   nextStationName,
   onContinue,
 }: Props) {
@@ -58,10 +64,18 @@ export default function RelightCeremony({
       {districtComplete && <Confetti />}
 
       <p className="font-mono text-xs font-medium uppercase tracking-[0.28em] text-glow/80">
-        {districtComplete ? `${district} online` : `Part ${part} of ${partCount}`}
+        {surgeLost
+          ? `Time up · Part ${part} of ${partCount}`
+          : districtComplete
+            ? `${district} online`
+            : `Part ${part} of ${partCount}`}
       </p>
       <h2 className="mt-1 font-display text-3xl font-extrabold text-white sm:text-4xl">
-        {districtComplete ? 'District back online' : 'One more light on'}
+        {surgeLost
+          ? 'The belt got away'
+          : districtComplete
+            ? 'District back online'
+            : 'One more light on'}
       </h2>
 
       {/* the district panel with its bulbs lighting up, left to right */}
@@ -108,6 +122,13 @@ export default function RelightCeremony({
             <IconStar filled className="h-4 w-4 text-glow" />
             {starsEarned} / {starsPossible} stars
           </p>
+
+          {surgeLost && (
+            <p className="mx-auto mt-2 max-w-sm text-sm text-danger-400">
+              The clock ran out, but the light stays on. Run this part again to win the stars
+              back.
+            </p>
+          )}
         </div>
       </div>
 
@@ -127,7 +148,11 @@ export default function RelightCeremony({
             Next · {nextDifficulty}
           </p>
           <p className="mt-1 font-display text-xl font-bold text-white">{nextPartTitle}</p>
-          <p className="mt-1 text-white/80">Harder than the last part. Take your time.</p>
+          <p className="mt-1 text-white/80">
+            {nextSurge
+              ? 'Harder than the last — and the belt is already running. Finish before the clock does.'
+              : 'Harder than the last part. Take your time.'}
+          </p>
         </div>
       )}
 
