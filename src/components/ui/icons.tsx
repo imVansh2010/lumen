@@ -138,6 +138,15 @@ export const IconSparkle = (p: P) => (
   </svg>
 )
 
+export const IconStations = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+  </svg>
+)
+
 export function IconStation({ kind, ...p }: P & { kind: StationIcon }) {
   const common = {
     stroke: 'currentColor',
@@ -151,6 +160,15 @@ export function IconStation({ kind, ...p }: P & { kind: StationIcon }) {
         <>
           <path d="M4 7h16M4 12h16M4 17h10" {...common} />
           <circle cx="17.5" cy="17" r="2.6" {...common} />
+        </>
+      )}
+      {kind === 'pattern' && (
+        <>
+          <path d="m3 16 5-5 4 3 5-7 4 4" {...common} />
+          <circle cx="8" cy="11" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="14" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="17" cy="7" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="21" cy="11" r="1.6" fill="currentColor" stroke="none" />
         </>
       )}
       {kind === 'truth' && (
@@ -170,6 +188,15 @@ export function IconStation({ kind, ...p }: P & { kind: StationIcon }) {
           <rect x="4" y="4.5" width="16" height="15" rx="2.5" {...common} />
           <circle cx="12" cy="12" r="3.4" {...common} />
           <path d="M12 8.6V12l2.4 1.6" {...common} />
+        </>
+      )}
+      {kind === 'relay' && (
+        <>
+          <path d="M12 21V9" {...common} />
+          <path d="M8 21h8" {...common} />
+          <path d="M7.5 9.5a6.5 6.5 0 0 1 9 0" {...common} />
+          <path d="M5 7a10 10 0 0 1 14 0" {...common} />
+          <circle cx="12" cy="4.5" r="1.5" fill="currentColor" stroke="none" />
         </>
       )}
     </svg>

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { sfx } from '../game/audio'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
 import Confetti from './visuals/Confetti'
-import { IconCheck, IconChevron, IconSparkle, IconStar } from './ui/icons'
+import { IconCheck, IconChevron, IconSparkle, IconStar, IconStations } from './ui/icons'
 
 interface Props {
   district: string
@@ -25,6 +25,7 @@ interface Props {
   nextSurge?: boolean
   nextStationName?: string
   onContinue: () => void
+  onBack: () => void
 }
 
 /** Plays a rising chime for every bulb that just came on. */
@@ -39,6 +40,16 @@ function useLightChimes(lit: number, districtComplete: boolean) {
     }
     return () => timers.forEach((t) => window.clearTimeout(t))
   }, [lit, districtComplete])
+}
+
+/** A small rising note for each star as it lands on the panel. */
+function useStarChimes(stars: number) {
+  useEffect(() => {
+    const timers = Array.from({ length: stars }, (_, i) =>
+      window.setTimeout(() => sfx.star(i), 300 + i * 120),
+    )
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [stars])
 }
 
 export default function RelightCeremony({
@@ -56,8 +67,10 @@ export default function RelightCeremony({
   nextSurge = false,
   nextStationName,
   onContinue,
+  onBack,
 }: Props) {
   useLightChimes(lit, districtComplete)
+  useStarChimes(starsEarned)
 
   return (
     <div className="relative animate-fade-in text-center">
@@ -125,8 +138,7 @@ export default function RelightCeremony({
 
           {surgeLost && (
             <p className="mx-auto mt-2 max-w-sm text-sm text-danger-400">
-              The clock ran out, but the light stays on. Run this part again to win the stars
-              back.
+              The clock ran out, but the light stays on. Run this part again to win the stars back.
             </p>
           )}
         </div>
@@ -156,15 +168,20 @@ export default function RelightCeremony({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={onContinue}
-        className="btn btn-primary mt-6 gap-2 px-8 py-4 text-xl"
-      >
-        <IconSparkle className="h-6 w-6" />
-        {districtComplete ? 'See your results' : `Start part ${part + 1}`}
-        <IconChevron className="h-5 w-5" />
-      </button>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={onContinue}
+          className="btn btn-primary gap-2 px-8 py-4 text-xl"
+        >
+          <IconSparkle className="h-6 w-6" />
+          {districtComplete ? 'See your results' : `Start part ${part + 1}`}
+          <IconChevron className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={onBack} className="btn btn-ghost gap-2">
+          <IconStations className="h-5 w-5" /> All stations
+        </button>
+      </div>
     </div>
   )
 }

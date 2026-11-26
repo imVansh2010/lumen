@@ -20,7 +20,7 @@ interface Props {
   sound: boolean
   onToggleSound: () => void
   reduced: boolean
-  /** Lit lights per district (4 numbers), from saved progress. */
+  /** Lit lights per district (one number per station), from saved progress. */
   lights: number[]
 }
 

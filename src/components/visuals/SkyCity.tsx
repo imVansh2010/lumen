@@ -221,9 +221,9 @@ function buildLayer({
 
 /** One silhouette layer of towers, drawn in the shared 2000×560 city space. */
 /* During the blackout the districts die from left to right, so the skyline is
-   split into the same four strips as the district cards and each strip goes
-   dark exactly when its district does — the city can never run out of lights
-   before the last district has gone. */
+   split into the same strips as the district cards and each strip goes dark
+   exactly when its district does — the city can never run out of lights before
+   the last district has gone. */
 function sweepDelay(x: number): string {
   return `${cutSeconds(districtAt(x / VIEW_W)).toFixed(2)}s`
 }

@@ -1,7 +1,7 @@
-export type StationIcon = 'sort' | 'truth' | 'order' | 'vault'
+export type StationIcon = 'sort' | 'pattern' | 'truth' | 'order' | 'vault' | 'relay'
 
 export interface Station {
-  id: 1 | 2 | 3 | 4
+  id: number
   name: string
   lesson: string
   blurb: string
@@ -14,34 +14,50 @@ export const STATIONS: Station[] = [
   {
     id: 1,
     name: 'The Sorting Yard',
-    lesson: 'Data & Training',
-    blurb: 'Fix wrong labels and clean up messy examples.',
+    lesson: 'What AI Is & How It Learns',
+    blurb: 'Spot AI in your day, fix its labels and clean up its training data.',
     hint: '',
     icon: 'sort',
   },
   {
     id: 2,
-    name: 'Signal Square',
-    lesson: 'Truth & Checking',
-    blurb: 'Check a claim before you believe it.',
+    name: 'Pattern Plaza',
+    lesson: 'How AI Thinks & Decides',
+    blurb: 'Find the pattern, follow the decision loop and see why a sure guess can fail.',
     hint: 'Light up District 1 first.',
-    icon: 'truth',
+    icon: 'pattern',
   },
   {
     id: 3,
-    name: 'Word Workshop',
-    lesson: 'Clear Instructions',
-    blurb: 'Give clear instructions, not ones that get misread.',
+    name: 'Signal Square',
+    lesson: 'Checking AI’s Answers',
+    blurb: 'Check the source before you believe a confident answer.',
     hint: 'Light up District 2 first.',
-    icon: 'order',
+    icon: 'truth',
   },
   {
     id: 4,
+    name: 'Word Workshop',
+    lesson: 'Prompting AI Well',
+    blurb: 'Turn vague wishes into clear prompts that get useful answers.',
+    hint: 'Light up District 3 first.',
+    icon: 'order',
+  },
+  {
+    id: 5,
     name: 'Vault Gate',
     lesson: 'Privacy & Safety',
-    blurb: 'Keep private things private and your codes secret.',
-    hint: 'Light up District 3 first.',
+    blurb: 'Guard your footprint, your passwords and your private details.',
+    hint: 'Light up District 4 first.',
     icon: 'vault',
+  },
+  {
+    id: 6,
+    name: 'The Relay Tower',
+    lesson: 'Final Review',
+    blurb: 'One last run through every lesson to bring the whole city back online.',
+    hint: 'Light up District 5 first.',
+    icon: 'relay',
   },
 ]
 

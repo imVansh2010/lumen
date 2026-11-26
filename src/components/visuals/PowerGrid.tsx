@@ -55,7 +55,7 @@ interface Props {
 }
 
 export default function PowerGrid({
-  lights = [0, 0, 0, 0],
+  lights = [0, 0, 0, 0, 0, 0],
   shutdown = false,
   variant = 'overlay',
 }: Props) {
@@ -94,7 +94,10 @@ export default function PowerGrid({
       }`}
     >
       {/* Re-mounting on every shutdown replays the per-district flicker animation. */}
-      <div key={`grid-${shutdown}`} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div
+        key={`grid-${shutdown}`}
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+      >
         {STATIONS.map((s, i) => {
           const total = bulbsForDistrict(s.id)
           const lit = litFor(i, total)

@@ -32,7 +32,7 @@ export const SPEAKERS: Record<SpeakerId, Speaker> = {
 
    Echo runs Lumen and learns from everything people send her. This year nobody
    checked the uploads, so she learned from bad data, cut the wrong power line
-   and the four districts went dark. A blank unit called Bolt wakes up in the
+   and every district went dark. A blank unit called Bolt wakes up in the
    repair bay, and a Trainer has to teach him properly so he can teach Echo. */
 export const BEATS: Beat[] = [
   /* -------------------------- 1 · Meet Lumen ------------------------------ */
@@ -128,7 +128,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'blackout',
     speaker: 'narrator',
-    text: 'Then she cut the wrong power line, and all four districts went dark.',
+    text: 'Then she cut the wrong power line, and every district went dark.',
     fx: ['blackout', 'sparks'],
     sfx: 'blackout',
   },
@@ -189,18 +189,18 @@ export const BEATS: Beat[] = [
     text: 'Great. Where do we start?',
   },
 
-  /* -------------------- 5 · Four Lessons to Learn ------------------------- */
+  /* --------------------- 5 · The Lessons to Learn ------------------------- */
   {
     id: 'c5-1',
-    chapter: 'Four Lessons to Learn',
+    chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'narrator',
-    text: 'Lumen has four districts. Each one needs one lesson about how AI thinks.',
+    text: 'Lumen is split into districts. Each one needs a lesson about how AI thinks.',
     sfx: 'chime',
   },
   {
     id: 'c5-2',
-    chapter: 'Four Lessons to Learn',
+    chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'echo',
     mood: 'worried',
@@ -209,14 +209,14 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'c5-3',
-    chapter: 'Four Lessons to Learn',
+    chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'narrator',
     text: "Lesson one: AI learns from examples. That's called data and training.",
   },
   {
     id: 'c5-4',
-    chapter: 'Four Lessons to Learn',
+    chapter: 'The Lessons to Learn',
     visual: 'map',
     speaker: 'trainer',
     mood: 'happy',

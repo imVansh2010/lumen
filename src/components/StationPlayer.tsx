@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Mood } from '../story/types'
 import { STATIONS } from '../story/districts'
 import { maxStars, sectionCount, sectionsOf } from '../game/stations'
-import { STARS_PER_PART, promptFor, roundFor, starsForPart } from '../game/tasks'
-import type { CleanSetTask, Difficulty, Section, Task } from '../game/tasks'
+import { STARS_PER_PART, hasTaskArt, promptFor, roundFor, starsForPart } from '../game/tasks'
+import type { CleanSetTask, Difficulty, OrderStepsTask, Section, Task } from '../game/tasks'
 import { districtLights, sectionStars } from '../game/progress'
 import type { Progress } from '../game/progress'
 import { sfx } from '../game/audio'
@@ -11,6 +11,8 @@ import EchoOrb from './visuals/EchoOrb'
 import Bolt from './visuals/Bolt'
 import PowerGrid from './visuals/PowerGrid'
 import RelightCeremony from './RelightCeremony'
+import TaskArt from './TaskArt'
+import EmojiGlyph from './EmojiGlyph'
 import {
   IconArrow,
   IconCheck,
@@ -20,6 +22,7 @@ import {
   IconReplay,
   IconSparkle,
   IconStar,
+  IconStations,
 } from './ui/icons'
 
 type Phase = 'brief' | 'play' | 'relight' | 'done'
@@ -176,7 +179,7 @@ function Briefing({
             : `Start part ${Math.min(doneParts, parts.length - 1) + 1} · ${nextPart.title}`}
         </button>
         <button type="button" onClick={onBack} className="btn btn-ghost gap-2">
-          <IconArrow dir="left" className="h-5 w-5" /> Map
+          <IconStations className="h-5 w-5" /> All stations
         </button>
       </div>
       {bestStars > 0 && (
@@ -221,22 +224,7 @@ function ItemCard({ task }: { task: Task }) {
       className="rounded-3xl border-2 border-white/15 bg-navy-900/80 p-5 text-center sm:p-6"
       style={{ animation: 'belt-drop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both' }}
     >
-      <div className="relative mx-auto inline-flex flex-col items-center rounded-2xl border border-glow/25 bg-navy-950/60 px-5 py-1.5">
-        <span className="pointer-events-none absolute left-0 top-0 h-2.5 w-2.5 border-l-2 border-t-2 border-glow/60" />
-        <span className="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 border-r-2 border-t-2 border-glow/60" />
-        <span className="pointer-events-none absolute bottom-0 left-0 h-2.5 w-2.5 border-b-2 border-l-2 border-glow/60" />
-        <span className="pointer-events-none absolute bottom-0 right-0 h-2.5 w-2.5 border-b-2 border-r-2 border-glow/60" />
-        {task.kind === 'cleanSet' ? (
-          <span className="grid h-[4.5rem] w-[4.5rem] place-items-center rounded-xl border border-glow/30 bg-navy-900/80 font-mono text-[0.625rem] uppercase tracking-[0.2em] text-glow/80">
-            SET
-          </span>
-        ) : (
-          <span className="text-7xl leading-none">{task.emoji}</span>
-        )}
-      </div>
-      <p className="mt-2 font-mono text-[0.5625rem] uppercase tracking-[0.22em] text-glow/60">
-        {task.kind === 'cleanSet' ? 'dataset · unverified' : `sample ${task.id} · unverified`}
-      </p>
+      <TaskArt task={task} />
       <div className="mt-3.5 flex flex-col items-center gap-2.5">
         {task.kind === 'fixLabel' && <LabelChip text={task.badLabel} wrong />}
         {task.kind === 'sortCrate' && <LabelChip text={task.label} />}
@@ -257,6 +245,20 @@ function ItemCard({ task }: { task: Task }) {
               {task.source}
             </span>
           </>
+        )}
+        {task.kind === 'pickBetter' && (
+          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
+            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
+              Same job · two prompts
+            </span>
+          </span>
+        )}
+        {task.kind === 'orderSteps' && (
+          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
+            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
+              {task.steps.length} steps · unsorted
+            </span>
+          </span>
         )}
       </div>
     </div>
@@ -317,9 +319,7 @@ function SetTiles({
                   : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'
             }`}
           >
-            <span className={`text-4xl leading-none ${revealed ? 'grayscale' : ''}`}>
-              {o.emoji}
-            </span>
+            <EmojiGlyph emoji={o.emoji} className={`h-11 w-11 ${revealed ? 'grayscale' : ''}`} />
             <span className="px-1 text-center text-xs font-bold leading-tight text-white/85">
               {o.name}
             </span>
@@ -328,6 +328,106 @@ function SetTiles({
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/** A stable shuffle per task, so the steps never reorder while a player is
+    halfway through placing them. */
+function shuffledSteps(task: OrderStepsTask): number[] {
+  let seed = 7
+  for (let i = 0; i < task.id.length; i++) {
+    seed = (seed * 31 + task.id.charCodeAt(i)) % 2147483647
+  }
+  const order = task.steps.map((_, i) => i)
+  for (let i = order.length - 1; i > 0; i--) {
+    seed = (seed * 48271) % 2147483647
+    const j = seed % (i + 1)
+    const swap = order[i]
+    order[i] = order[j]
+    order[j] = swap
+  }
+  // A recipe that arrives already solved is not a puzzle.
+  if (order.every((step, i) => step === i)) order.push(order.shift() as number)
+  return order
+}
+
+function StepOrder({
+  task,
+  solved,
+  onMistake,
+  onSolved,
+}: {
+  task: OrderStepsTask
+  solved: boolean
+  onMistake: () => void
+  onSolved: () => void
+}) {
+  const [placed, setPlaced] = useState<number[]>([])
+  const display = useMemo(() => shuffledSteps(task), [task])
+
+  const toggle = (step: number) => {
+    if (solved) return
+    sfx.tap(!placed.includes(step))
+    setPlaced((p) => (p.includes(step) ? p.filter((x) => x !== step) : [...p, step]))
+  }
+
+  const check = () => {
+    if (solved || placed.length < task.steps.length) return
+    if (placed.every((step, i) => step === i)) {
+      onSolved()
+      return
+    }
+    setPlaced([])
+    onMistake()
+  }
+
+  return (
+    <div className="mt-6">
+      <div className="grid gap-2">
+        {display.map((step) => {
+          const position = placed.indexOf(step)
+          return (
+            <button
+              key={step}
+              type="button"
+              disabled={solved}
+              onClick={() => toggle(step)}
+              aria-pressed={position >= 0}
+              aria-label={task.steps[step]}
+              className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                position >= 0
+                  ? 'border-white bg-white/15'
+                  : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'
+              }`}
+            >
+              <span
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl font-display text-sm font-bold ${
+                  position >= 0 ? 'bg-glow text-navy-950' : 'bg-navy-800 text-white/60'
+                }`}
+              >
+                {position >= 0 ? position + 1 : '·'}
+              </span>
+              <span className="text-white/90">{task.steps[step]}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="mt-4 flex flex-col items-center gap-2">
+        <button
+          type="button"
+          onClick={check}
+          disabled={solved || placed.length < task.steps.length}
+          className="btn btn-primary gap-2 px-7 py-3 text-lg disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <IconCheck className="h-5 w-5" /> Check the order
+        </button>
+        <p className="text-sm text-white/55">
+          {placed.length === 0
+            ? 'Tap the steps in the order they should happen.'
+            : `${placed.length} of ${task.steps.length} placed. Tap a step again to take it out.`}
+        </p>
+      </div>
     </div>
   )
 }
@@ -426,10 +526,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   /** Milliseconds held while a solved task's explanation is open. */
   const [pausedLeft, setPausedLeft] = useState<number | null>(null)
 
-  const remaining =
-    clockEnd === null
-      ? null
-      : (pausedLeft ?? Math.max(0, clockEnd - now))
+  const remaining = clockEnd === null ? null : (pausedLeft ?? Math.max(0, clockEnd - now))
   const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000)
 
   const doneParts = Math.min(districtLights(progress, stationId), sections.length)
@@ -549,6 +646,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
   const succeed = () => {
     sfx.sort()
+    sfx.stamp()
     setSolved(true)
     setWrongIds([])
     setHint(null)
@@ -561,6 +659,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       setPausedLeft(Math.max(0, clockEnd - now) + SURGE_BONUS_MS)
       setClockEnd((end) => (end === null ? end : end + SURGE_BONUS_MS))
       setBonusKey((k) => k + 1)
+      sfx.timeBonus()
     }
   }
 
@@ -600,15 +699,27 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       setPhase('play')
       return
     }
-    if (districtComplete) setPhase('done')
-    else onBack()
+    if (districtComplete) {
+      if (STATIONS.some((s) => s.id === stationId + 1)) sfx.unlock()
+      setPhase('done')
+    } else onBack()
   }
 
   const pickOption = (option: string) => {
     if (solved) return
-    if ((task.kind === 'fixLabel' || task.kind === 'judgeClaim') && option === task.answer)
+    if (
+      (task.kind === 'fixLabel' || task.kind === 'judgeClaim' || task.kind === 'predictNext') &&
+      option === task.answer
+    )
       succeed()
     else registerMistake(option, `“${option}” isn't it. Look again.`)
+  }
+
+  const pickPrompt = (key: 'A' | 'B') => {
+    if (solved || task.kind !== 'pickBetter') return
+    if (key === task.answer) succeed()
+    else
+      registerMistake(key, 'That one leaves too much to guess. The other says exactly what to do.')
   }
 
   const pickCrate = (i: 0 | 1) => {
@@ -619,7 +730,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
   const toggleTile = (i: number) => {
     if (solved) return
-    sfx.click()
+    sfx.tap(!selected.includes(i))
     setSelected((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]))
   }
 
@@ -695,6 +806,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             nextSurge={Boolean(sections[sectionIndex + 1]?.surge)}
             nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
             onContinue={afterRelight}
+            onBack={onBack}
           />
         </div>
       </div>
@@ -757,6 +869,19 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
               </div>
             ))}
 
+          {!nextStation && (
+            <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-glow/10 p-5">
+              <p className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-glow/80">
+                Every district online
+              </p>
+              <p className="font-display text-2xl font-bold text-white">Lumen is back.</p>
+              <p className="mx-auto mt-1 max-w-lg text-white/80">
+                Echo can check her own answers now. You taught every lesson, one checked example at
+                a time.
+              </p>
+            </div>
+          )}
+
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button type="button" onClick={start} className="btn btn-ghost gap-2">
               <IconReplay className="h-5 w-5" /> Try again for a better score
@@ -766,7 +891,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
               onClick={onBack}
               className="btn btn-primary gap-2 px-7 py-4 text-xl"
             >
-              Back to the map <IconChevron className="h-5 w-5" />
+              All stations <IconChevron className="h-5 w-5" />
             </button>
           </div>
         </div>
@@ -783,7 +908,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             onClick={onBack}
             className="btn btn-ghost gap-1.5 px-4 py-2 text-base"
           >
-            <IconArrow dir="left" className="h-5 w-5" /> Map
+            <IconStations className="h-5 w-5" /> All stations
           </button>
           <span className="hidden font-mono text-xs font-medium uppercase tracking-[0.2em] text-white/60 sm:inline sm:text-sm">
             {station.name} · Part {sectionIndex + 1} of {sections.length}
@@ -837,8 +962,12 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             </div>
 
             <div className="min-w-0 flex-1">
-              <ItemCard task={task} />
-              <ConveyorBelt />
+              {hasTaskArt(task) && (
+                <>
+                  <ItemCard key={task.id} task={task} />
+                  <ConveyorBelt />
+                </>
+              )}
             </div>
           </div>
 
@@ -847,8 +976,13 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           </p>
 
           {/* choices */}
-          {(task.kind === 'fixLabel' || task.kind === 'judgeClaim') && (
-            <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {(task.kind === 'fixLabel' ||
+            task.kind === 'judgeClaim' ||
+            task.kind === 'predictNext') && (
+            <div
+              key={attempt}
+              className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
               {task.options.map((o) => {
                 const isWrong = wrongIds.includes(o)
                 const isRight = solved && o === task.answer
@@ -937,6 +1071,60 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             </>
           )}
 
+          {task.kind === 'pickBetter' && (
+            <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
+              {(['A', 'B'] as const).map((key) => {
+                const isWrong = wrongIds.includes(key)
+                const isRight = solved && task.answer === key
+                const text = key === 'A' ? task.a : task.b
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={solved}
+                    onClick={() => pickPrompt(key)}
+                    aria-label={`Prompt ${key}: ${text}`}
+                    className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-all sm:p-5 ${
+                      isRight
+                        ? 'border-white bg-white text-navy-950'
+                        : isWrong
+                          ? 'border-danger-500 bg-danger-600/30 text-white'
+                          : 'border-white/20 bg-white/5 text-white hover:border-white/50 hover:bg-white/10'
+                    }`}
+                    style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+                  >
+                    <span
+                      className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
+                        isRight ? 'text-navy-950/70' : 'text-glow/70'
+                      }`}
+                    >
+                      Prompt {key}
+                    </span>
+                    <span className="font-body text-base font-semibold leading-snug sm:text-lg">
+                      “{text}”
+                    </span>
+                    {isRight && <IconCheck className="h-5 w-5 self-end" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {task.kind === 'orderSteps' && (
+            <StepOrder
+              key={`${task.id}-${attempt}`}
+              task={task}
+              solved={solved}
+              onMistake={() =>
+                registerMistake(
+                  task.id,
+                  'Not the right order yet. What has to happen before the next step?',
+                )
+              }
+              onSolved={succeed}
+            />
+          )}
+
           {/* feedback */}
           <div className="mt-6 min-h-[7.5rem] sm:mt-7" aria-live="polite">
             {solved ? (
@@ -944,7 +1132,14 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                 <div className="flex items-center gap-2">
                   <IconCheck className="h-6 w-6 text-glow" />
                   <span className="font-display text-xl font-bold text-white">
-                    {task.kind === 'cleanSet' ? 'All cleaned up.' : 'Correct.'} Bolt saved it.
+                    {task.kind === 'cleanSet'
+                      ? 'All cleaned up.'
+                      : task.kind === 'orderSteps'
+                        ? 'Perfect order.'
+                        : task.kind === 'pickBetter'
+                          ? 'That is the stronger prompt.'
+                          : 'Correct.'}{' '}
+                    Bolt saved it.
                   </span>
                   {remaining !== null && (
                     <span className="ml-auto animate-pop-in font-mono text-xs font-bold uppercase tracking-widest text-glow">

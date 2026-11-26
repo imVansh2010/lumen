@@ -22,8 +22,10 @@ const KEY = 'lumen.progress'
 
 /* A save only means something under the rules it was earned with. Stars used
    to belong to tasks and are now awarded per part, so a v1 save would read as
-   a pile of impossible scores. Bumping the version retires it cleanly. */
-const PROGRESS_VERSION = 2
+   a pile of impossible scores. Version 3 renumbers the stations for the full
+   six-station curriculum, so an older save cannot be mapped onto the new
+   districts. Bumping the version retires it cleanly. */
+const PROGRESS_VERSION = 3
 
 export function loadProgress(): Progress {
   try {

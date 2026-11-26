@@ -53,7 +53,50 @@ export interface JudgeClaimTask {
   why: string
 }
 
-export type Task = FixLabelTask | SortCrateTask | CleanSetTask | JudgeClaimTask
+/** A pattern the AI has learned. The player predicts what comes next. */
+export interface PredictNextTask {
+  kind: 'predictNext'
+  id: string
+  emoji: string
+  /** The examples the pattern was learned from, in order. */
+  sequence: string[]
+  question: string
+  options: string[]
+  answer: string
+  why: string
+}
+
+/** A recipe or loop the player rebuilds by tapping the steps in order. */
+export interface OrderStepsTask {
+  kind: 'orderSteps'
+  id: string
+  emoji: string
+  question: string
+  /** The steps in the right order. The screen shuffles them. */
+  steps: string[]
+  why: string
+}
+
+/** Two prompts for the same job. The player picks the stronger one. */
+export interface PickBetterTask {
+  kind: 'pickBetter'
+  id: string
+  emoji: string
+  question: string
+  a: string
+  b: string
+  answer: 'A' | 'B'
+  why: string
+}
+
+export type Task =
+  | FixLabelTask
+  | SortCrateTask
+  | CleanSetTask
+  | JudgeClaimTask
+  | PredictNextTask
+  | OrderStepsTask
+  | PickBetterTask
 
 export type Difficulty = 'Warm-up' | 'Tricky' | 'Expert'
 
@@ -87,6 +130,12 @@ export function maxStarsFor(sections: Section[]): number {
   return sections.length * STARS_PER_PART
 }
 
+/** Ordering and prompt-choice tasks are all text; a picture frame there was
+    just an empty box, so they get no specimen plate at all. */
+export function hasTaskArt(task: Task): boolean {
+  return task.kind !== 'orderSteps' && task.kind !== 'pickBetter'
+}
+
 /** Big prompt shown above the choices. */
 export function promptFor(task: Task): string {
   if (task.kind === 'cleanSet') {
@@ -105,5 +154,11 @@ export function roundFor(task: Task): string {
       return 'Clean up the examples'
     case 'judgeClaim':
       return 'Check the claim'
+    case 'predictNext':
+      return 'Find the pattern'
+    case 'orderSteps':
+      return 'Put the steps in order'
+    case 'pickBetter':
+      return 'Pick the better prompt'
   }
 }

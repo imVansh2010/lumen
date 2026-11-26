@@ -9,5 +9,5 @@ export const SCENE_LABELS: Record<VisualKey, string> = {
   shop: 'Repair bay · ground floor',
   meetBolt: 'Repair bay · meet Bolt',
   plan: 'Repair bay · the plan',
-  map: 'Lumen · four districts',
+  map: 'Lumen · all six districts',
 }

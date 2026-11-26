@@ -105,6 +105,12 @@ export default function App() {
     setProgress((p) => completeSection(p, id, sectionIndex, stars))
   }, [])
 
+  /** The one way back to the station picker, with its own soft cue. */
+  const backToMap = useCallback(() => {
+    sfx.map()
+    setScreen('map')
+  }, [])
+
   const replay = useCallback(() => {
     sfx.click()
     setBeatIndex(0)
@@ -168,7 +174,7 @@ export default function App() {
             key={stationId}
             stationId={stationId}
             progress={progress}
-            onBack={() => setScreen('map')}
+            onBack={backToMap}
             onSectionComplete={handleSectionComplete}
           />
         </div>

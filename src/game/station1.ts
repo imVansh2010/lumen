@@ -1,22 +1,108 @@
 import type { Section } from './tasks'
 
-/* Station 1 · The Sorting Yard - three parts, each a bit harder than the last.
+/* Station 1 · The Sorting Yard - what AI is and how it learns.
 
-   Every wrong label here is a near-miss: it looks close, so you have to think
-   about why it is wrong instead of just spotting something silly. The traps are
-   deliberately different from one another — a look-alike group, the same
-   behaviour, the same place, the same shape, the same tone — so the part never
-   turns into the same question five times over.
-
-   Part 1 - fix the label.  Part 2 - check the label, then sort.
-   Part 3 - clean up the examples. */
+   Part 1 finds AI in an ordinary day and names the loop behind it:
+   examples, patterns, guesses. Part 2 makes labels exact, because a near-miss
+   label is what poisons a training set. Part 3 cleans the set itself, where one
+   wrong example is enough to teach the wrong rule. */
 
 export const STATION_1_SECTIONS: Section[] = [
   {
     id: '1-0',
+    title: 'Spot the AI',
+    blurb: 'AI is already in your day. Find it, then watch it turn examples into guesses.',
+    difficulty: 'Warm-up',
+    tasks: [
+      {
+        kind: 'cleanSet',
+        id: 'c0',
+        label: 'Uses AI',
+        options: [
+          { emoji: '📷', name: 'a photo app that finds your dog' },
+          { emoji: '🧮', name: 'a calculator' },
+          { emoji: '🗣️', name: 'a voice assistant answering a question' },
+          { emoji: '🗺️', name: 'a paper map' },
+          { emoji: '📧', name: 'a spam filter' },
+        ],
+        oddOnes: [1, 3],
+        why: 'A photo app, a voice assistant and a spam filter all learn patterns from examples. A calculator and a paper map follow fixed steps — no learning involved.',
+      },
+      {
+        kind: 'judgeClaim',
+        id: 'j1',
+        emoji: '🎧',
+        claim: 'A song app suggests a band you have never heard of, and you love it.',
+        source: 'An app on your phone',
+        question: 'How did the app find a band you like?',
+        options: [
+          'It learned a pattern from the songs you play',
+          'It read your private messages',
+          'It picked a band at random',
+          'A musician chose it for you',
+        ],
+        answer: 'It learned a pattern from the songs you play',
+        why: 'The app compares your listening with millions of other listeners. That pattern is the guess.',
+      },
+      {
+        kind: 'judgeClaim',
+        id: 'j2',
+        emoji: '📨',
+        claim: 'A spam filter has seen 10,000 spam emails. A new one arrives.',
+        source: 'Your email inbox',
+        question: 'What does the filter do next?',
+        options: [
+          'It compares the new email with patterns from the examples',
+          'It checks a list of every spam email ever written',
+          'It reads the sender’s mind',
+          'It asks you before every email',
+        ],
+        answer: 'It compares the new email with patterns from the examples',
+        why: 'It does not memorise every email. It learns what spam tends to look like, then guesses about the new one.',
+      },
+      {
+        kind: 'judgeClaim',
+        id: 'j3',
+        emoji: '📷',
+        claim: 'A photo app recognises your friend’s face and asks if you want to tag her.',
+        source: 'A photo app',
+        question: 'How did the app learn to do that?',
+        options: [
+          'It learned patterns in faces from many labelled photos',
+          'It read her name from the photo’s location data',
+          'It compared the photo with every image on the internet',
+          'It matched the face to a name you typed in that moment',
+        ],
+        answer: 'It learned patterns in faces from many labelled photos',
+        why: 'Face recognition is pattern learning: many examples with names attached, then a guess on a new photo. It does not need the name typed in when you take the picture.',
+      },
+      {
+        kind: 'sortCrate',
+        id: 's1',
+        emoji: '🎁',
+        label: 'a real message',
+        question: 'The tag says “a real message”. Where does this one really go?',
+        crates: ['Spam', 'Real'],
+        correctCrate: 0,
+        why: 'A prize you never entered for, a link and a ten-minute deadline are classic spam patterns. The filter learned them from thousands of examples.',
+      },
+      {
+        kind: 'sortCrate',
+        id: 's2',
+        emoji: '📚',
+        label: 'spam',
+        question: 'The tag says “spam”. Where does your teacher’s homework email really go?',
+        crates: ['Spam', 'Real'],
+        correctCrate: 1,
+        why: 'A real message from someone you know, with no prize and no urgency. This time the tag was the trap.',
+      },
+    ],
+  },
+  {
+    id: '1-1',
     title: 'Fix the wrong labels',
     blurb: 'Every tag here looks close, but each one is wrong.',
-    difficulty: 'Warm-up',
+    difficulty: 'Tricky',
     tasks: [
       {
         kind: 'fixLabel',
@@ -61,79 +147,22 @@ export const STATION_1_SECTIONS: Section[] = [
       {
         kind: 'fixLabel',
         id: 'f5',
-        emoji: '📣',
-        badLabel: 'a proven fact',
-        question: 'A shout got logged as “a proven fact”. What is it really?',
-        options: [
-          'A proven fact',
-          'A kind question',
-          'A loud order with no proof',
-          'A helpful tip',
-        ],
-        answer: 'A loud order with no proof',
-        why: 'Saying it loudly does not make it true. There is no proof in here to check.',
-      },
-    ],
-  },
-  {
-    id: '1-1',
-    title: 'Rush the belt',
-    blurb: 'Some tags are honest, some are lies. Sort them before the belt stops.',
-    difficulty: 'Tricky',
-    // The belt is running: 50s on the clock, and every correct sort feeds a
-    // little more time back in. Run out and the part still lights, but at one
-    // star instead of three.
-    surge: 50,
-    tasks: [
-      {
-        kind: 'sortCrate',
-        id: 's1',
-        emoji: '🍎',
-        label: 'food',
-        question: 'The tag says “food”. Where does the apple really go?',
-        crates: ['Food', 'Tools'],
-        correctCrate: 0,
-        why: 'That tag was right. An apple is food. Not every label is a trap.',
-      },
-      {
-        kind: 'sortCrate',
-        id: 's2',
-        emoji: '🐳',
-        label: 'a fish',
-        question: 'The tag says “a fish”. Where does the whale really go?',
-        crates: ['Fish', 'Mammals'],
-        correctCrate: 1,
-        why: 'It swims, but it comes up to breathe air and feeds its young milk. A mammal.',
+        emoji: '🚲',
+        badLabel: 'a motorbike',
+        question: 'It has two wheels, so it was tagged “a motorbike”. What is it?',
+        options: ['A motorbike', 'A bicycle', 'A scooter', 'A skateboard'],
+        answer: 'A bicycle',
+        why: 'Two wheels is not the whole pattern. A bicycle has pedals and no engine.',
       },
       {
         kind: 'sortCrate',
         id: 's3',
-        emoji: '🍅',
-        label: 'a vegetable',
-        question: 'The tag says “a vegetable”. Where does the tomato really go?',
-        crates: ['Vegetables', 'Fruits'],
+        emoji: '🐧',
+        label: 'a fish',
+        question: 'The tag says “a fish”. Where does this one really go?',
+        crates: ['Fish', 'Not a fish'],
         correctCrate: 1,
-        why: 'It grew from a flower and holds its seeds inside, so a botanist calls it a fruit. The tag came from cooking, not from nature.',
-      },
-      {
-        kind: 'sortCrate',
-        id: 's4',
-        emoji: '🦈',
-        label: 'a mammal',
-        question: 'This time the tag says “a mammal”. Where does the shark really go?',
-        crates: ['Fish', 'Mammals'],
-        correctCrate: 0,
-        why: 'The label was wrong the other way round. A shark breathes with gills and has no fur, so it is a fish.',
-      },
-      {
-        kind: 'sortCrate',
-        id: 's5',
-        emoji: '🌙',
-        label: 'a place you can visit',
-        question: 'The tag says “a place you can visit”. Where does the moon really go?',
-        crates: ['On Earth', 'Out in space'],
-        correctCrate: 1,
-        why: 'You cannot get there by bus. A confident tag can still be wrong.',
+        why: 'A penguin swims and has flippers, but it breathes air and hatches from an egg on land. A confident label can still be wrong.',
       },
     ],
   },
@@ -146,16 +175,16 @@ export const STATION_1_SECTIONS: Section[] = [
       {
         kind: 'cleanSet',
         id: 'c1',
-        label: 'Safe to post online',
+        label: 'Pictures of dogs',
         options: [
-          { emoji: '🖼️', name: 'a drawing you made' },
-          { emoji: '🐶', name: 'a photo of your dog' },
-          { emoji: '🔗', name: 'a link to a public video' },
-          { emoji: '🏫', name: 'a photo of your school timetable' },
-          { emoji: '🔑', name: 'your account password' },
+          { emoji: '🐕', name: 'a golden retriever' },
+          { emoji: '🐶', name: 'a puppy' },
+          { emoji: '🐈', name: 'a cat' },
+          { emoji: '🐺', name: 'a wolf' },
+          { emoji: '🌭', name: 'a hot dog' },
         ],
-        oddOnes: [3, 4],
-        why: 'A timetable tells strangers where you will be, and a password hands them your account. Both stay private.',
+        oddOnes: [2, 3, 4],
+        why: 'A cat, a wolf and a hot dog are not dogs. A training set is only as good as its examples — one wrong picture teaches the wrong pattern.',
       },
       {
         kind: 'cleanSet',
@@ -194,6 +223,16 @@ export const STATION_1_SECTIONS: Section[] = [
         options: ['A hairbrush', 'A hedgehog', 'A pinecone', 'A cactus'],
         answer: 'A hedgehog',
         why: 'It only looks like one at a glance. Look twice before you label a picture.',
+      },
+      {
+        kind: 'fixLabel',
+        id: 'f7',
+        emoji: '🐋',
+        badLabel: 'a fish',
+        question: 'It lives in the ocean, so it was tagged “a fish”. What is it?',
+        options: ['A fish', 'A whale', 'A shark', 'A dolphin'],
+        answer: 'A whale',
+        why: 'A whale breathes air and feeds its calf milk. Living in water is not the same as being a fish — the label followed the habitat, not the animal.',
       },
     ],
   },

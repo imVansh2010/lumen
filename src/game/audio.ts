@@ -210,7 +210,7 @@ export const sfx = {
     tone(660, 0, 0.08, 'triangle', 0.04, 990)
     glassTone(990, 0.09, 0.26, 0.045)
   },
-  /** District 0-3 shutting down, left to right: a relay clacks, the line drains
+  /** Districts shutting down, left to right: a relay clacks, the line drains
       away, and each district lands a little lower and heavier than the last. */
   powerDown(step = 0) {
     duckMusic(2.8)
@@ -224,6 +224,40 @@ export const sfx = {
   lightOn(step = 0) {
     glassTone(587.33 + step * 146.83, 0, 0.26, 0.05)
     glassTone(1174.66 + step * 293.66, 0.05, 0.3, 0.028)
+  },
+  /** Placing a step or ticking a tile: a soft two-note tick, a little higher
+      when it goes in and lower when it comes back out. */
+  tap(on = true) {
+    tone(on ? 920 : 660, 0, 0.035, 'triangle', 0.025)
+    tone(on ? 1380 : 990, 0.012, 0.045, 'sine', 0.014)
+  },
+  /** The bright little data-stamp that lands with a correct answer's case
+      chime, so a right pick reads as *saved* rather than just pleasant. */
+  stamp() {
+    noiseHit(0, 0.06, 0.018, 2600)
+    glassTone(1760, 0.005, 0.16, 0.022)
+  },
+  /** Seconds bought back on the surge belt. */
+  timeBonus() {
+    tone(880, 0, 0.07, 'triangle', 0.03, 1320)
+    glassTone(1320, 0.05, 0.16, 0.028)
+  },
+  /** One star landing during the relight ceremony, climbing with the count. */
+  star(step = 0) {
+    const f = 1174.66 * Math.pow(2, step / 12)
+    glassTone(f, 0, 0.24, 0.035)
+    tone(f * 1.5, 0.04, 0.2, 'sine', 0.012)
+  },
+  /** Leaving a station for the map: a short, soft lift downward. */
+  map() {
+    tone(720, 0, 0.16, 'sine', 0.03, 360)
+    glassTone(440, 0.08, 0.2, 0.02)
+  },
+  /** A whole new district unlocking: four rising notes, broader than a case
+      chime and quieter than the end-of-district fanfare. */
+  unlock() {
+    duckMusic(2.2)
+    ;[440, 587.33, 739.99, 987.77].forEach((f, i) => glassTone(f, i * 0.085, 0.3, 0.04))
   },
   /** A whole station finished — small fanfare. */
   fanfare() {
