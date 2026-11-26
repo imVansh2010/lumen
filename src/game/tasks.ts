@@ -8,6 +8,8 @@ export interface FixLabelTask {
   kind: 'fixLabel'
   id: string
   emoji: string
+  /** A real photo of the sample. Falls back to the emoji when absent. */
+  image?: string
   /** The wrong label Echo ended up with. */
   badLabel: string
   question: string
@@ -16,16 +18,21 @@ export interface FixLabelTask {
   why: string
 }
 
+export type CrateIndex = 0 | 1 | 2
+
 export interface SortCrateTask {
   kind: 'sortCrate'
   id: string
   emoji: string
+  /** A real photo of the sample. Falls back to the emoji when absent. */
+  image?: string
   /** What the sloppy label claims — sometimes true, sometimes a lie. */
   label: string
   question: string
-  crates: [string, string]
+  /** Two or three crates; three makes the sorter a real discrimination test. */
+  crates: [string, string] | [string, string, string]
   /** Which crate the picture really belongs in. */
-  correctCrate: 0 | 1
+  correctCrate: CrateIndex
   why: string
 }
 

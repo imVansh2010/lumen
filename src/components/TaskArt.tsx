@@ -60,6 +60,36 @@ function Plate({ children, caption }: { children: ReactNode; caption: string }) 
   )
 }
 
+/** A real photo of the sample. The picture is the evidence, so it fills the
+    frame with only a quiet vignette and the same corner brackets. */
+function PhotoPlate({ src, alt, caption }: { src: string; alt: string; caption: string }) {
+  return (
+    <div className="mx-auto w-full max-w-md">
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-glow/30 bg-navy-950 shadow-[inset_0_0_42px_rgba(0,0,0,0.42)]">
+        <img
+          src={src}
+          alt={alt}
+          className="h-full w-full object-cover"
+          draggable={false}
+          loading="eager"
+          decoding="async"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-navy-950/70 to-transparent"
+        />
+        <span className="pointer-events-none absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-glow/70" />
+        <span className="pointer-events-none absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-glow/70" />
+        <span className="pointer-events-none absolute bottom-2 left-2 h-3 w-3 border-b-2 border-l-2 border-glow/70" />
+        <span className="pointer-events-none absolute bottom-2 right-2 h-3 w-3 border-b-2 border-r-2 border-glow/70" />
+      </div>
+      <p className="mt-2 text-center font-mono text-[0.625rem] font-medium uppercase tracking-[0.22em] text-glow/70">
+        {caption}
+      </p>
+    </div>
+  )
+}
+
 /** A single specimen, shown large and dead-centre on the plate. */
 function Specimen({ emoji, name }: { emoji: string; name: string }) {
   return (
@@ -128,6 +158,11 @@ export default function TaskArt({ task }: { task: Task }) {
       : task.kind === 'sortCrate'
         ? 'belt sample · tagged'
         : `sample ${task.id} · unverified`
+
+  if ((task.kind === 'fixLabel' || task.kind === 'sortCrate') && task.image) {
+    const label = task.kind === 'fixLabel' ? task.badLabel : task.label
+    return <PhotoPlate src={task.image} alt={`Sample photo tagged “${label}”`} caption={caption} />
+  }
 
   const name =
     task.kind === 'fixLabel'

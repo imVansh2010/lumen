@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Mood } from '../story/types'
 import { STATIONS } from '../story/districts'
 import { maxStars, sectionCount, sectionsOf } from '../game/stations'
@@ -7,6 +7,7 @@ import type { CleanSetTask, Difficulty, OrderStepsTask, Section, Task } from '..
 import { districtLights, sectionStars } from '../game/progress'
 import type { Progress } from '../game/progress'
 import { sfx } from '../game/audio'
+import { shuffle } from '../game/shuffle'
 import EchoOrb from './visuals/EchoOrb'
 import Bolt from './visuals/Bolt'
 import PowerGrid from './visuals/PowerGrid'
@@ -332,21 +333,183 @@ function SetTiles({
   )
 }
 
-/** A stable shuffle per task, so the steps never reorder while a player is
-    halfway through placing them. */
+function OptionChoices({
+  options,
+  answer,
+  solved,
+  wrongIds,
+  attempt,
+  onPick,
+}: {
+  options: string[]
+  answer: string
+  solved: boolean
+  wrongIds: string[]
+  attempt: number
+  onPick: (option: string) => void
+}) {
+  // The parent gives this component a new key for every task and run, so this
+  // initial shuffle is stable while answering but fresh next time.
+  const [order] = useState(() => shuffle(options))
+
+  return (
+    <div
+      key={attempt}
+      className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
+        order.length > 4
+          ? 'grid-cols-2 lg:grid-cols-5'
+          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+      }`}
+    >
+      {order.map((option) => {
+        const isWrong = wrongIds.includes(option)
+        const isRight = solved && option === answer
+        return (
+          <button
+            key={option}
+            type="button"
+            disabled={solved}
+            onClick={() => onPick(option)}
+            aria-label={option}
+            className={`btn font-body min-h-[5rem] px-5 py-4 text-base sm:text-lg ${
+              isRight
+                ? 'border-2 border-white bg-white text-navy-950'
+                : isWrong
+                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
+                  : 'btn-ghost'
+            }`}
+            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+          >
+            {option} {isRight && <IconCheck className="h-5 w-5" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function CrateChoices({
+  crates,
+  correctCrate,
+  solved,
+  wrongIds,
+  attempt,
+  onPick,
+}: {
+  crates: string[]
+  correctCrate: number
+  solved: boolean
+  wrongIds: string[]
+  attempt: number
+  onPick: (index: number) => void
+}) {
+  // Crate order is shuffled too, while each crate keeps its own identity.
+  const [order] = useState(() => shuffle(crates.map((_, i) => i)))
+
+  return (
+    <div
+      key={attempt}
+      className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
+        crates.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+      }`}
+    >
+      {order.map((crateIndex, position) => {
+        const crate = crates[crateIndex]
+        const isWrong = wrongIds.includes(`crate-${crateIndex}`)
+        const isRight = solved && crateIndex === correctCrate
+        return (
+          <button
+            key={crate}
+            type="button"
+            disabled={solved}
+            onClick={() => onPick(crateIndex)}
+            aria-label={`Sort into ${crate}`}
+            className={`btn min-h-[6rem] flex-col gap-1 px-4 py-4 text-xl ${
+              isRight
+                ? 'border-2 border-white bg-white text-navy-950'
+                : isWrong
+                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
+                  : 'btn-ghost'
+            }`}
+            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+          >
+            <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-glow/70">
+              Crate {String.fromCharCode(65 + position)}
+            </span>
+            {crate}
+            {isRight && <IconCheck className="h-5 w-5" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function PromptChoices({
+  a,
+  b,
+  answer,
+  solved,
+  wrongIds,
+  attempt,
+  onPick,
+}: {
+  a: string
+  b: string
+  answer: 'A' | 'B'
+  solved: boolean
+  wrongIds: string[]
+  attempt: number
+  onPick: (key: 'A' | 'B') => void
+}) {
+  // A random left/right order each run; the A/B labels stay with their prompt,
+  // so the explanation can still say “Prompt B”.
+  const [order] = useState<('A' | 'B')[]>(() => (Math.random() < 0.5 ? ['A', 'B'] : ['B', 'A']))
+
+  return (
+    <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
+      {order.map((key) => {
+        const isWrong = wrongIds.includes(key)
+        const isRight = solved && answer === key
+        const text = key === 'A' ? a : b
+        return (
+          <button
+            key={key}
+            type="button"
+            disabled={solved}
+            onClick={() => onPick(key)}
+            aria-label={`Prompt ${key}: ${text}`}
+            className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-all sm:p-5 ${
+              isRight
+                ? 'border-white bg-white text-navy-950'
+                : isWrong
+                  ? 'border-danger-500 bg-danger-600/30 text-white'
+                  : 'border-white/20 bg-white/5 text-white hover:border-white/50 hover:bg-white/10'
+            }`}
+            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+          >
+            <span
+              className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
+                isRight ? 'text-navy-950/70' : 'text-glow/70'
+              }`}
+            >
+              Prompt {key}
+            </span>
+            <span className="font-body text-base font-semibold leading-snug sm:text-lg">
+              “{text}”
+            </span>
+            {isRight && <IconCheck className="h-5 w-5 self-end" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** One random shuffle per attempt. The order is held while the player places
+    steps, so the puzzle does not move under their finger. */
 function shuffledSteps(task: OrderStepsTask): number[] {
-  let seed = 7
-  for (let i = 0; i < task.id.length; i++) {
-    seed = (seed * 31 + task.id.charCodeAt(i)) % 2147483647
-  }
-  const order = task.steps.map((_, i) => i)
-  for (let i = order.length - 1; i > 0; i--) {
-    seed = (seed * 48271) % 2147483647
-    const j = seed % (i + 1)
-    const swap = order[i]
-    order[i] = order[j]
-    order[j] = swap
-  }
+  const order = shuffle(task.steps.map((_, i) => i))
   // A recipe that arrives already solved is not a puzzle.
   if (order.every((step, i) => step === i)) order.push(order.shift() as number)
   return order
@@ -364,7 +527,7 @@ function StepOrder({
   onSolved: () => void
 }) {
   const [placed, setPlaced] = useState<number[]>([])
-  const display = useMemo(() => shuffledSteps(task), [task])
+  const [display] = useState(() => shuffledSteps(task))
 
   const toggle = (step: number) => {
     if (solved) return
@@ -525,6 +688,8 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const [surgeLost, setSurgeLost] = useState(false)
   /** Milliseconds held while a solved task's explanation is open. */
   const [pausedLeft, setPausedLeft] = useState<number | null>(null)
+  /** Bumped on every fresh run so choices get a brand-new shuffle. */
+  const [runKey, setRunKey] = useState(0)
 
   const remaining = clockEnd === null ? null : (pausedLeft ?? Math.max(0, clockEnd - now))
   const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000)
@@ -628,6 +793,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     const firstUnfinished = allDone ? 0 : Math.min(doneParts, sections.length - 1)
     setSectionIndex(firstUnfinished)
     setTaskIndex(0)
+    setRunKey((k) => k + 1)
     setResults({})
     clearPartState()
     clearTaskState()
@@ -722,7 +888,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       registerMistake(key, 'That one leaves too much to guess. The other says exactly what to do.')
   }
 
-  const pickCrate = (i: 0 | 1) => {
+  const pickCrate = (i: number) => {
     if (solved || task.kind !== 'sortCrate') return
     if (i === task.correctCrate) succeed()
     else registerMistake(`crate-${i}`, 'Wrong crate. Go by the picture, not the label.')
@@ -975,70 +1141,31 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
             {promptFor(task)}
           </p>
 
-          {/* choices */}
+          {/* choices — shuffled once per task and again on every fresh run */}
           {(task.kind === 'fixLabel' ||
             task.kind === 'judgeClaim' ||
             task.kind === 'predictNext') && (
-            <div
-              key={attempt}
-              className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {task.options.map((o) => {
-                const isWrong = wrongIds.includes(o)
-                const isRight = solved && o === task.answer
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    disabled={solved}
-                    onClick={() => pickOption(o)}
-                    aria-label={o}
-                    className={`btn font-body min-h-[5rem] px-5 py-4 text-base sm:text-lg ${
-                      isRight
-                        ? 'border-2 border-white bg-white text-navy-950'
-                        : isWrong
-                          ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
-                          : 'btn-ghost'
-                    }`}
-                    style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-                  >
-                    {o} {isRight && <IconCheck className="h-5 w-5" />}
-                  </button>
-                )
-              })}
-            </div>
+            <OptionChoices
+              key={`${task.id}-${runKey}`}
+              options={task.options}
+              answer={task.answer}
+              solved={solved}
+              wrongIds={wrongIds}
+              attempt={attempt}
+              onPick={pickOption}
+            />
           )}
 
           {task.kind === 'sortCrate' && (
-            <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 sm:grid-cols-2">
-              {task.crates.map((crate, i) => {
-                const isWrong = wrongIds.includes(`crate-${i}`)
-                const isRight = solved && i === task.correctCrate
-                return (
-                  <button
-                    key={crate}
-                    type="button"
-                    disabled={solved}
-                    onClick={() => pickCrate(i as 0 | 1)}
-                    aria-label={`Sort into ${crate}`}
-                    className={`btn min-h-[6rem] flex-col gap-1 px-4 py-4 text-xl ${
-                      isRight
-                        ? 'border-2 border-white bg-white text-navy-950'
-                        : isWrong
-                          ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
-                          : 'btn-ghost'
-                    }`}
-                    style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-                  >
-                    <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-glow/70">
-                      Crate {i === 0 ? 'A' : 'B'}
-                    </span>
-                    {crate}
-                    {isRight && <IconCheck className="h-5 w-5" />}
-                  </button>
-                )
-              })}
-            </div>
+            <CrateChoices
+              key={`${task.id}-${runKey}`}
+              crates={task.crates}
+              correctCrate={task.correctCrate}
+              solved={solved}
+              wrongIds={wrongIds}
+              attempt={attempt}
+              onPick={pickCrate}
+            />
           )}
 
           {task.kind === 'cleanSet' && (
@@ -1072,47 +1199,21 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           )}
 
           {task.kind === 'pickBetter' && (
-            <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
-              {(['A', 'B'] as const).map((key) => {
-                const isWrong = wrongIds.includes(key)
-                const isRight = solved && task.answer === key
-                const text = key === 'A' ? task.a : task.b
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={solved}
-                    onClick={() => pickPrompt(key)}
-                    aria-label={`Prompt ${key}: ${text}`}
-                    className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-all sm:p-5 ${
-                      isRight
-                        ? 'border-white bg-white text-navy-950'
-                        : isWrong
-                          ? 'border-danger-500 bg-danger-600/30 text-white'
-                          : 'border-white/20 bg-white/5 text-white hover:border-white/50 hover:bg-white/10'
-                    }`}
-                    style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-                  >
-                    <span
-                      className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
-                        isRight ? 'text-navy-950/70' : 'text-glow/70'
-                      }`}
-                    >
-                      Prompt {key}
-                    </span>
-                    <span className="font-body text-base font-semibold leading-snug sm:text-lg">
-                      “{text}”
-                    </span>
-                    {isRight && <IconCheck className="h-5 w-5 self-end" />}
-                  </button>
-                )
-              })}
-            </div>
+            <PromptChoices
+              key={`${task.id}-${runKey}`}
+              a={task.a}
+              b={task.b}
+              answer={task.answer}
+              solved={solved}
+              wrongIds={wrongIds}
+              attempt={attempt}
+              onPick={pickPrompt}
+            />
           )}
 
           {task.kind === 'orderSteps' && (
             <StepOrder
-              key={`${task.id}-${attempt}`}
+              key={`${task.id}-${attempt}-${runKey}`}
               task={task}
               solved={solved}
               onMistake={() =>
