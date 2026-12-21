@@ -10,21 +10,90 @@ import {
   totalLightsPossible,
 } from '../game/progress'
 import type { Progress } from '../game/progress'
+import type { LevelRules } from '../game/difficulty'
+import type { ScanRecord } from '../game/scan'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStation, IconSparkle } from './ui/icons'
 
 interface Props {
   progress: Progress
+  level: LevelRules | null
+  scan: ScanRecord
+  allOnline: boolean
+  onOpenScan: (mode: 'pre' | 'post') => void
+  onChangeLevel: () => void
   onOpenStation: (id: number) => void
   onReplayIntro: () => void
   onResetProgress: () => void
+  /** Test tools: open every district regardless of progress. */
+  unlockAll?: boolean
+}
+
+function ScanCard({
+  scan,
+  allOnline,
+  started,
+  onOpenScan,
+}: {
+  scan: ScanRecord
+  allOnline: boolean
+  started: boolean
+  onOpenScan: (mode: 'pre' | 'post') => void
+}) {
+  // Before: offered until the player takes it, skips it, or starts playing.
+  if (!scan.pre && !scan.skippedPre && !started) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 rounded-3xl border-2 border-glow/40 bg-glow/10 p-5 text-center sm:flex-row sm:text-left">
+        <div className="flex-1">
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow">
+            Optional · 3 minutes
+          </p>
+          <p className="font-display text-xl font-bold text-white">Brain Scan: Before</p>
+          <p className="text-white/75">
+            Twelve quick questions to see what you already know. Take it again at the end and
+            compare.
+          </p>
+        </div>
+        <button type="button" onClick={() => onOpenScan('pre')} className="btn btn-primary">
+          Take the scan
+        </button>
+      </div>
+    )
+  }
+  if (allOnline) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 rounded-3xl border-2 border-white bg-white/10 p-5 text-center shadow-glow-white sm:flex-row sm:text-left">
+        <div className="flex-1">
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow">
+            {scan.post ? `Last result · ${scan.post.score} / ${scan.post.total}` : 'Unlocked'}
+          </p>
+          <p className="font-display text-xl font-bold text-white">Brain Scan: After</p>
+          <p className="text-white/75">
+            {scan.pre
+              ? `You scored ${scan.pre.score} / ${scan.pre.total} at the start. See how much you’ve learned.`
+              : 'See how much you’ve learned across the whole city.'}
+          </p>
+        </div>
+        <button type="button" onClick={() => onOpenScan('post')} className="btn btn-primary">
+          {scan.post ? 'Take it again' : 'Take the scan'}
+        </button>
+      </div>
+    )
+  }
+  return null
 }
 
 export default function StationMap({
   progress,
+  level,
+  scan,
+  allOnline,
+  onOpenScan,
+  onChangeLevel,
   onOpenStation,
   onReplayIntro,
   onResetProgress,
+  unlockAll = false,
 }: Props) {
   const lightsOn = totalLights(progress)
   const lightsTotal = totalLightsPossible()
@@ -35,6 +104,18 @@ export default function StationMap({
   return (
     <div className="scanlines flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
       <div className="m-auto w-full max-w-6xl">
+        <div className="mb-4 flex justify-end">
+          {level && (
+            <button
+              type="button"
+              onClick={onChangeLevel}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 font-mono text-xs uppercase tracking-[0.2em] text-white/80 transition-colors hover:border-glow/60 hover:text-white"
+            >
+              Level · <span className="font-bold text-white">{level.name}</span>
+              <span className="text-white/40">change</span>
+            </button>
+          )}
+        </div>
         <div className="text-center">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.3em] text-glow sm:text-sm">
             {lightsOn} of {lightsTotal} lights back on
@@ -48,18 +129,25 @@ export default function StationMap({
             </span>
           </div>
           <h2 className="mt-3 font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
-            Select a district
+            Pick a district
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-balance text-lg text-white/75">
-            Finish every part in a district to unlock the next one.
+            Beat a district’s Check-In to turn its lights back on and open the next one.
           </p>
         </div>
 
+        <ScanCard
+          scan={scan}
+          allOnline={allOnline}
+          started={lightsOn > 0}
+          onOpenScan={onOpenScan}
+        />
+
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {STATIONS.map((s) => {
+          {STATIONS.map((s, index) => {
             const total = sectionCount(s.id)
             const lights = Math.max(districtLights(progress, s.id), 0)
-            const earned = stationUnlocked(progress, s.id)
+            const earned = unlockAll || stationUnlocked(progress, s.id)
             const built = total > 0
             const unlocked = earned && built
             const online = built && lights >= total
@@ -71,8 +159,7 @@ export default function StationMap({
               : started
                 ? `Continue part ${Math.min(lights + 1, total)}`
                 : 'Start here'
-            const hint =
-              earned && !built ? 'Lessons arriving soon — the lights you earned are safe.' : s.hint
+            const hint = earned && !built ? 'Coming soon. The lights you earned are safe.' : s.hint
 
             return (
               <button
@@ -81,6 +168,7 @@ export default function StationMap({
                 disabled={!unlocked}
                 onClick={unlocked ? () => onOpenStation(s.id) : undefined}
                 aria-label={unlocked ? `Open station ${s.id}: ${s.name}` : `${s.name} is locked`}
+                style={{ animation: `rise-in 0.5s ease-out ${0.08 + index * 0.07}s both` }}
                 className={`group relative overflow-hidden rounded-3xl border-2 p-5 text-left transition-all ${
                   unlocked
                     ? online
@@ -163,7 +251,7 @@ export default function StationMap({
 
         <div className="mt-8 flex flex-col items-center gap-3">
           <button type="button" onClick={onReplayIntro} className="btn btn-ghost gap-2">
-            <IconReplay className="h-5 w-5" /> Replay the briefing
+            <IconReplay className="h-5 w-5" /> Replay the story
           </button>
 
           {confirmReset ? (

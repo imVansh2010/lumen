@@ -24,8 +24,10 @@ const KEY = 'lumen.progress'
    to belong to tasks and are now awarded per part, so a v1 save would read as
    a pile of impossible scores. Version 3 renumbers the stations for the full
    six-station curriculum, so an older save cannot be mapped onto the new
-   districts. Bumping the version retires it cleanly. */
-const PROGRESS_VERSION = 3
+   districts. Version 4 adds a fourth part (the Check-In) to every station, so
+   a version 3 save would show finished districts as unfinished. Bumping the
+   version retires it cleanly. */
+const PROGRESS_VERSION = 4
 
 export function loadProgress(): Progress {
   try {
@@ -115,4 +117,23 @@ export function totalLightsPossible(): number {
 /** Per-district light counts, in station order — handy for the power grid. */
 export function lightArray(progress: Progress): number[] {
   return STATION_IDS.map((id) => districtLights(progress, id))
+}
+
+/** How much of each district is lit (0..1), in station order, for the
+    skyline. `override` swaps in a light count for one station, e.g. the part
+    that was just finished before the save catches up. */
+export function cityLevels(
+  progress: Progress,
+  overrideStation?: number,
+  overrideLights?: number,
+): number[] {
+  return STATION_IDS.map((id) => {
+    const total = sectionCount(id)
+    if (total === 0) return 0
+    const lit =
+      id === overrideStation && overrideLights !== undefined
+        ? overrideLights
+        : districtLights(progress, id)
+    return Math.min(1, lit / total)
+  })
 }

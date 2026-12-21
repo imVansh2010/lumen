@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import SkyCity from './visuals/SkyCity'
+import SkyCity, { type PowerBand } from './visuals/SkyCity'
 import EchoOrb from './visuals/EchoOrb'
 import { StoryTopBar } from './Controls'
 import { useTypewriter } from '../hooks/useTypewriter'
@@ -24,6 +24,18 @@ const BOOT_LINES = [
   '> crew manifest: bolt-01 online',
   '> briefing ready',
 ]
+
+/* The city wakes up with the console: it starts dark and each district powers
+   on in turn, left to right, while the boot log prints. */
+const WAKE_BANDS: PowerBand[] = Array.from({ length: 6 }, (_, i) => ({
+  district: i,
+  lo: 0,
+  hi: 1,
+  delay: 1.2 + i * 0.55,
+}))
+const ALL_ON = WAKE_BANDS.map(() => 1)
+
+const WORDMARK = 'LUMEN'
 
 /** Milliseconds per revealed character. */
 const TYPE_MS = 44
@@ -87,7 +99,7 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
 
   return (
     <div className="scanlines relative h-full w-full overflow-hidden">
-      <SkyCity lightsOn />
+      <SkyCity levels={ALL_ON} bands={reduced ? [] : WAKE_BANDS} />
 
       {/* Dark scrim keeps the console text crisp over the busy sky */}
       <div className="absolute inset-0 bg-navy-950/50" />
@@ -113,9 +125,26 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
         {/* Echo rides inside the column rather than at a fixed `top`, so she
             scales with the root font-size and can never overlap the text; the
             skyline measures this box for clearance. */}
-        <div className="title-echo pointer-events-none">
+        <h1
+          className="font-display text-6xl font-extrabold tracking-[0.35em] text-white sm:text-7xl"
+          style={{ textShadow: '0 0 28px rgba(156,200,255,0.6)', paddingLeft: '0.35em' }}
+          aria-label="Lumen"
+        >
+          {WORDMARK.split('').map((ch, i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="inline-block"
+              style={{ animation: `letter-on 0.9s ease-out ${0.25 + i * 0.18}s both` }}
+            >
+              {ch}
+            </span>
+          ))}
+        </h1>
+
+        <div className="title-echo pointer-events-none mt-8">
           <div className="animate-float-slow">
-            <EchoOrb mood="happy" size="7.75rem" />
+            <EchoOrb mood="happy" size="6.5rem" />
           </div>
         </div>
 
@@ -123,7 +152,7 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
             block is exactly as tall as the last line will make it — at any font
             size or wrap. Lines landing one by one therefore never nudge Echo or
             the button. */}
-        <div className="relative mt-12 w-full max-w-3xl">
+        <div className="relative mt-10 w-full max-w-3xl">
           <div className="invisible flex flex-col items-center gap-4" aria-hidden>
             {BOOT_LINES.map((text) => (
               <BootLine key={text} text={text} />
@@ -140,7 +169,7 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
         {/* Sits directly under the text and only fades in once the log has
             finished printing. */}
         <div
-          className={`mt-16 transition-all duration-500 ${
+          className={`mt-12 transition-all duration-500 ${
             ready ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
           }`}
         >
@@ -158,7 +187,7 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
         <button
           type="button"
           onClick={onSkipToStations}
-          className="mt-10 inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.25em] text-white/55 transition-colors hover:text-glow sm:text-sm"
+          className="mt-8 inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.25em] text-white/55 transition-colors hover:text-glow sm:text-sm"
         >
           <IconSkip className="h-5 w-5" /> Skip to the districts
         </button>

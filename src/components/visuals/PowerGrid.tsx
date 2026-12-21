@@ -5,7 +5,7 @@ import { sfx } from '../../game/audio'
 import { cutMs } from '../../game/blackout'
 
 /** Fallback bulb count for a district whose lessons are not written yet. */
-export const LIGHTS_PER_DISTRICT = 3
+export const LIGHTS_PER_DISTRICT = 4
 
 /** Bulbs a district really has — one per finished part. Districts still
     waiting on content fall back to LIGHTS_PER_DISTRICT so their card is never
@@ -35,7 +35,10 @@ export function Bulbs({
             className={`${dim} inline-block rounded-full`}
             style={{
               background: on ? '#9CC8FF' : '#12264C',
-              boxShadow: on ? '0 0 10px rgba(156,200,255,0.85)' : 'none',
+              // Dark bulbs keep a faint rim so you can count how many are left.
+              boxShadow: on
+                ? '0 0 10px rgba(156,200,255,0.85)'
+                : 'inset 0 0 0 1px rgba(156,200,255,0.35)',
               animation: `${on ? 'bulb-on' : 'bulb-off'} 0.55s ease-out ${i * 0.22}s both`,
             }}
           />

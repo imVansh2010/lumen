@@ -78,10 +78,10 @@ interface BadCard {
    The array order matches the REVEAL map below, so cards appear in the same
    order the story names them. */
 const BAD: BadCard[] = [
-  { tag: 'IMG_204', caption: 'fake photo, passed off as real', rot: -2.5 },
-  { tag: 'POST_221', caption: 'one anonymous claim, no source', rot: 2 },
-  { tag: 'VIRAL_09', caption: 'urgent post, no proof', rot: -1.5 },
-  { tag: 'CRED_7X', caption: 'private code posted publicly', rot: 2, code: true },
+  { tag: 'IMG_204', caption: 'fake photo, uploaded as real', rot: -2.5 },
+  { tag: 'POST_221', caption: 'rumor, source unknown', rot: 2 },
+  { tag: 'VIRAL_09', caption: 'ALL CAPS post, no proof', rot: -1.5 },
+  { tag: 'CRED_7X', caption: 'private code, posted publicly', rot: 2, code: true },
 ]
 
 /* Fixed slots so cards scatter across but never sit on Echo. Inner slots are

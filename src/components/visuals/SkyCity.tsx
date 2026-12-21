@@ -1,6 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { cutSeconds, districtAt } from '../../game/blackout'
+import { DistrictGlow, Fireworks, PowerBeam } from './PowerFx'
+
+/** A slice of one district's windows switching on, used by the relight
+    animations. Windows are ranked 0..1 per district, so `lo`..`hi` picks the
+    same windows every time: part 2 of 4 always lights the second quarter. */
+export interface PowerBand {
+  district: number
+  lo: number
+  hi: number
+  /** Seconds before this slice starts switching on. */
+  delay: number
+  /** Beam of light dropping onto the district before it lights. */
+  beam?: boolean
+  /** Fireworks over the district once it is full. */
+  fireworks?: boolean
+}
+
+const DARK_WINDOW = '#12264C'
+
+/** A stable 0..1 rank for a window, from its position. */
+function windowRank(x: number, y: number): number {
+  const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+  return v - Math.floor(v)
+}
 
 /* Deterministic pseudo-random so the skyline is stable between renders. */
 function mulberry32(seed: number) {
@@ -234,16 +258,26 @@ function Skyline({
   lightsOn,
   tone,
   blackout = false,
+  levels,
+  bands = [],
 }: {
   towers: Tower[]
   baseline: number
   lightsOn: boolean
   tone: 'near' | 'far'
   blackout?: boolean
+  levels?: number[]
+  bands?: PowerBand[]
 }) {
   const body = tone === 'near' ? '#081127' : '#061021'
   const edge = tone === 'near' ? '#1A3563' : '#12264C'
+  // Towers in a district that is fully back online get a lit outline.
+  const litEdge = tone === 'near' ? '#3D6FBA' : '#24467F'
   const detail = tone === 'near'
+  const districtOf = (x: number) => districtAt(x / VIEW_W)
+  const levelOf = (d: number) => (levels ? (levels[d] ?? 0) : lightsOn ? 1 : 0)
+  const bandFor = (d: number, rank: number) =>
+    bands.find((b) => b.district === d && rank >= b.lo && rank < b.hi)
 
   return (
     <svg
@@ -265,7 +299,7 @@ function Skyline({
             height={t.h}
             rx={7}
             fill={body}
-            stroke={edge}
+            stroke={levels && levelOf(districtOf(t.x + t.w / 2)) >= 1 ? litEdge : edge}
             strokeWidth={2}
           />
           {/* Cornice: a slightly wider band at the top so the roof line reads as
@@ -305,17 +339,23 @@ function Skyline({
                 stroke={edge}
                 strokeWidth={3}
               />
-              <circle
-                cx={t.x + t.w / 2}
-                cy={baseline - t.h - 30}
-                r={4}
-                fill={lightsOn ? '#EF4444' : '#12264C'}
-                style={
-                  lightsOn
-                    ? { animation: `twinkle 2.2s ease-in-out ${t.delay}s infinite` }
-                    : undefined
-                }
-              />
+              {(() => {
+                const d = districtOf(t.x + t.w / 2)
+                const on = levelOf(d) >= 1
+                const band = bands.find((b) => b.district === d && b.hi >= 1)
+                const anims: string[] = []
+                if (on && band) anims.push(`beacon-on 0.7s ease-out ${band.delay + 1.1}s both`)
+                if (on) anims.push(`twinkle 2.2s ease-in-out ${t.delay}s infinite`)
+                return (
+                  <circle
+                    cx={t.x + t.w / 2}
+                    cy={baseline - t.h - 30}
+                    r={4}
+                    fill={on ? '#EF4444' : DARK_WINDOW}
+                    style={anims.length ? { animation: anims.join(', ') } : undefined}
+                  />
+                )
+              })()}
             </>
           )}{' '}
           {detail &&
@@ -414,22 +454,38 @@ function Skyline({
                 </g>
               )
             })}
-          {t.lights.map((l, j) => (
-            <rect
-              key={j}
-              x={l.x}
-              y={l.y}
-              width={7}
-              height={10}
-              rx={2}
-              fill={lightsOn ? (l.bright ? '#FFFFFF' : '#9CC8FF') : '#12264C'}
-              style={
-                lightsOn && l.bright
-                  ? { animation: `twinkle ${3 + l.delay / 2}s ease-in-out ${l.delay}s infinite` }
-                  : undefined
-              }
-            />
-          ))}
+          {t.lights.map((l, j) => {
+            const d = districtOf(l.x)
+            const rank = windowRank(l.x, l.y)
+            const lit = rank < levelOf(d)
+            const litFill = l.bright ? '#FFFFFF' : '#9CC8FF'
+            const band = lit ? bandFor(d, rank) : undefined
+            const anims: string[] = []
+            if (band) {
+              // Bottom floors first, climbing the tower, with a little jitter.
+              const climb = ((baseline - l.y) / VIEW_H) * 0.9 + rank * 0.35
+              anims.push(`win-on 0.6s ease-out ${(band.delay + climb).toFixed(2)}s both`)
+            }
+            if (lit && l.bright) {
+              anims.push(`twinkle ${3 + l.delay / 2}s ease-in-out ${l.delay}s infinite`)
+            }
+            return (
+              <rect
+                key={j}
+                x={l.x}
+                y={l.y}
+                width={7}
+                height={10}
+                rx={2}
+                fill={lit ? litFill : DARK_WINDOW}
+                style={
+                  anims.length
+                    ? ({ animation: anims.join(', '), '--lit': litFill } as CSSProperties)
+                    : undefined
+                }
+              />
+            )
+          })}
         </g>
       ))}
 
@@ -442,7 +498,7 @@ function Skyline({
           if (gap <= 4 || gap > 30) return null
           const y = baseline - Math.min(t.h, next.h) * 0.58
           return (
-            <g key={`bridge-${i}`} opacity={lightsOn ? 1 : 0.5}>
+            <g key={`bridge-${i}`} opacity={levelOf(districtOf(next.x)) >= 0.5 ? 1 : 0.5}>
               <rect
                 x={t.x + t.w}
                 y={y}
@@ -457,7 +513,7 @@ function Skyline({
                 y1={y + 5.5}
                 x2={next.x}
                 y2={y + 5.5}
-                stroke={lightsOn ? '#9CC8FF' : '#12264C'}
+                stroke={levelOf(districtOf(next.x)) >= 0.5 ? '#9CC8FF' : DARK_WINDOW}
                 strokeWidth={1.5}
                 opacity={0.45}
               />
@@ -659,7 +715,7 @@ function ShootingStars() {
    whole city scales up and its towers climb into Echo. Measure how much room
    is really left under her and squash the block from the ground up by exactly
    that much — on a normal screen the factor is 1 and nothing moves. */
-function useSkylineFit(tallest: number): number {
+function useSkylineFit(tallest: number, clearTop?: number): number {
   const [fit, setFit] = useState(1)
 
   useEffect(() => {
@@ -677,7 +733,14 @@ function useSkylineFit(tallest: number): number {
       // Stage screens have no `.title-echo`; they fall back to the old tuned
       // constants (the cast sits well below them there).
       const echo = document.querySelector('.title-echo')
-      const clearOf = echo ? echo.getBoundingClientRect().bottom + 80 : vh <= 720 ? 240 : 320
+      const clearOf =
+        clearTop !== undefined
+          ? vh * clearTop
+          : echo
+            ? echo.getBoundingClientRect().bottom + 80
+            : vh <= 720
+              ? 240
+              : 320
       setFit(Math.min(1, Math.max(0.55, (vh - clearOf) / rise)))
     }
 
@@ -696,7 +759,7 @@ function useSkylineFit(tallest: number): number {
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [tallest])
+  }, [tallest, clearTop])
 
   return fit
 }
@@ -704,10 +767,19 @@ function useSkylineFit(tallest: number): number {
 export default function SkyCity({
   lightsOn = true,
   blackout = false,
+  levels,
+  bands = [],
+  clearTop,
 }: {
   lightsOn?: boolean
   /** Plays the left-to-right power-down sweep. */
   blackout?: boolean
+  /** How much of each district is lit (0..1), left to right. Overrides `lightsOn`. */
+  levels?: number[]
+  /** Slices of windows that switch on with an animation. */
+  bands?: PowerBand[]
+  /** Keep rooftops below this share of the screen height (default: clear of Echo). */
+  clearTop?: number
 }) {
   // Far layer: smaller, dimmer towers sitting higher up the skyline.
   const far = useMemo(
@@ -764,7 +836,7 @@ export default function SkyCity({
     }))
   }, [])
 
-  const fit = useSkylineFit(NEAR_H_MAX)
+  const fit = useSkylineFit(NEAR_H_MAX, clearTop)
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -822,6 +894,8 @@ export default function SkyCity({
               lightsOn={lightsOn}
               tone="far"
               blackout={blackout}
+              levels={levels}
+              bands={bands}
             />
           </div>
           {/* near towers define the height of the whole city block */}
@@ -832,12 +906,26 @@ export default function SkyCity({
               lightsOn={lightsOn}
               tone="near"
               blackout={blackout}
+              levels={levels}
+              bands={bands}
             />
           </div>
+          {levels && <DistrictGlow levels={levels} bands={bands} />}
           {/* Ground haze so the towers melt into the night */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-navy-950 to-transparent" />
         </div>
       </div>
+
+      {bands
+        .filter((b) => b.beam)
+        .map((b) => (
+          <PowerBeam key={`beam-${b.district}`} district={b.district} delay={b.delay - 0.5} />
+        ))}
+      {bands
+        .filter((b) => b.fireworks)
+        .map((b) => (
+          <Fireworks key={`fw-${b.district}`} district={b.district} delay={b.delay + 1.5} />
+        ))}
     </div>
   )
 }

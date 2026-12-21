@@ -1,24 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Mood } from '../story/types'
 import { STATIONS } from '../story/districts'
 import { maxStars, sectionCount, sectionsOf } from '../game/stations'
-import { STARS_PER_PART, hasTaskArt, promptFor, roundFor, starsForPart } from '../game/tasks'
-import type { CleanSetTask, Difficulty, OrderStepsTask, Section, Task } from '../game/tasks'
-import { districtLights, sectionStars } from '../game/progress'
+import { STARS_PER_PART, hasTaskArt, promptFor, roundFor } from '../game/tasks'
+import type { Difficulty, Section } from '../game/tasks'
+import { starsFor, trimOptions, type LevelRules } from '../game/difficulty'
+import { cityLevels, districtLights, sectionStars } from '../game/progress'
 import type { Progress } from '../game/progress'
 import { sfx } from '../game/audio'
-import { shuffle } from '../game/shuffle'
+import type { DevStart } from '../game/dev'
 import EchoOrb from './visuals/EchoOrb'
 import Bolt from './visuals/Bolt'
 import PowerGrid from './visuals/PowerGrid'
 import RelightCeremony from './RelightCeremony'
-import TaskArt from './TaskArt'
-import EmojiGlyph from './EmojiGlyph'
+import SkyCity, { type PowerBand } from './visuals/SkyCity'
+import {
+  ConveyorBelt,
+  CrateChoices,
+  ItemCard,
+  OptionChoices,
+  PromptChoices,
+  SetTiles,
+  StepOrder,
+} from './tasks/Classic'
+import Hotspot from './tasks/Hotspot'
+import QuickSort from './tasks/QuickSort'
+import GemTrainer from './tasks/GemTrainer'
+import PromptLab from './tasks/PromptLab'
+import DebugPrompt from './tasks/DebugPrompt'
+import ChatSim from './tasks/ChatSim'
+import PasswordForge from './tasks/PasswordForge'
 import {
   IconArrow,
   IconCheck,
   IconChevron,
-  IconCross,
   IconLock,
   IconReplay,
   IconSparkle,
@@ -26,58 +41,134 @@ import {
   IconStations,
 } from './ui/icons'
 
-type Phase = 'brief' | 'play' | 'relight' | 'done'
+type Phase = 'brief' | 'play' | 'relight' | 'fail' | 'done'
 
 interface Props {
   stationId: number
   progress: Progress
+  level: LevelRules
   onBack: () => void
   onSectionComplete: (stationId: number, sectionIndex: number, stars: number) => void
+  /** Test tools: open straight into a part, round or reward screen. */
+  start?: DevStart
+  /** Test tools: show the skip buttons while playing. */
+  dev?: boolean
 }
 
 const DIFFICULTY_STYLE: Record<Difficulty, string> = {
   'Warm-up': 'text-glow',
   Tricky: 'text-white',
   Expert: 'text-danger-400',
+  'Check-In': 'text-danger-400',
 }
 
 function rank(total: number, max: number): { title: string; blurb: string } {
   const pct = max > 0 ? total / max : 0
-  if (pct >= 0.92) {
-    return { title: 'Flawless run', blurb: 'No mistakes the whole way through.' }
-  }
-  if (pct >= 0.72) {
-    return { title: 'Solid run', blurb: 'Bolt learned a lot from you.' }
-  }
-  if (pct >= 0.5) {
-    return { title: 'Passed', blurb: 'You got there. A few more careful picks.' }
-  }
-  return { title: 'Not quite', blurb: 'Every wrong answer taught you something. Run it again.' }
+  if (pct >= 0.92)
+    return { title: 'Flawless', blurb: 'No slips at all. Bolt wants to know how you did that.' }
+  if (pct >= 0.72)
+    return { title: 'Strong run', blurb: 'A couple of slips, and you fixed every one.' }
+  if (pct >= 0.5)
+    return { title: 'Got there', blurb: 'You finished it. Replay a part to win back stars.' }
+  return { title: 'Rough one', blurb: 'The lights are on anyway. Run it again for a better score.' }
 }
+
+function Hearts({ left, total }: { left: number; total: number }) {
+  return (
+    <span className="flex items-center gap-1" aria-label={`${left} of ${total} lives left`}>
+      {Array.from({ length: total }, (_, i) => (
+        <svg
+          key={i}
+          viewBox="0 0 24 24"
+          className={`h-5 w-5 ${i < left ? 'text-danger-500' : 'text-white/15'}`}
+          style={i === left ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+        >
+          <path
+            fill="currentColor"
+            d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2 0 3.6 1.1 4.3 2.6.7-1.5 2.3-2.6 4.3-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"
+          />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
+/* The short reactions that show up every round. Picking one per task (and
+   keeping it for that task) keeps a 139-round game from saying the exact same
+   thing every time. */
+const PRAISE = [
+  'That’s it.',
+  'Yep, got it.',
+  'Bolt saved that one.',
+  'Nice catch.',
+  'Right.',
+  'Good. Bolt’s writing that down.',
+  'Exactly.',
+]
+const BOSS_HIT = [
+  'Ow. Lucky guess.',
+  'Hey! I liked that one.',
+  'The glitch flickers.',
+  'Fine. Have that one.',
+  'That one stung.',
+  'Ugh. Again?',
+]
+const MISS = ['Not quite.', 'Nope, look again.', 'Close, but no.', 'Not that one.']
+const BOLT_IDLE = ['Your call.', 'What do you think?', 'I’m watching.', 'Show me.']
+const BOLT_SOLVED = ['Saving that.', 'Got it.', 'Filed away.', 'Ooh, okay.']
+
+function lineFor(lines: string[], seed: string): string {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0
+  return lines[Math.abs(h) % lines.length]
+}
+
+function starRule(level: LevelRules): string {
+  const [three, two] = level.starSlips
+  const free =
+    three === 0 ? 'A part with no slips earns 3 stars.' : 'Your first slip in each part is free.'
+  const second = two === 1 ? 'One slip still earns 2.' : `Up to ${two} slips still earns 2.`
+  return `Each part is worth 3 stars. ${free} ${second}`
+}
+
+/* The finale: every district powers up in turn, left to right, each with its
+   own beam and fireworks, and the results come in once the last one is lit. */
+const FINALE_BANDS: PowerBand[] = STATIONS.map((_, i) => ({
+  district: i,
+  lo: 0,
+  hi: 1,
+  delay: 0.9 + i * 0.55,
+  beam: true,
+  fireworks: true,
+}))
+const FINALE_CONTENT_AT = 0.9 + STATIONS.length * 0.55 + 2.2
 
 /* -------------------------------- Briefing --------------------------------- */
 
 function Briefing({
   stationName,
   lesson,
+  arrive,
   parts,
   doneParts,
   earnedByPart,
   allDone,
   bestStars,
   starsPossible,
+  level,
   onStart,
   onBack,
 }: {
   stationName: string
   lesson: string
+  arrive: string
   parts: Section[]
   doneParts: number
-  /** Best stars earned per part, in order. */
   earnedByPart: number[]
   allDone: boolean
   bestStars: number
   starsPossible: number
+  level: LevelRules
   onStart: () => void
   onBack: () => void
 }) {
@@ -85,7 +176,7 @@ function Briefing({
   return (
     <div className="animate-fade-in">
       <p className="font-display text-sm font-bold uppercase tracking-[0.3em] text-danger-400">
-        Station · {lesson}
+        {lesson}
       </p>
       <h2 className="mt-1 font-display text-4xl font-extrabold text-white sm:text-5xl">
         {stationName}
@@ -93,14 +184,13 @@ function Briefing({
 
       <div className="mt-6 flex flex-col items-center gap-4 rounded-3xl border-2 border-white/10 bg-navy-900/70 p-5 sm:flex-row sm:p-6">
         <EchoOrb mood="worried" size="5.75rem" />
-        <p className="text-center text-lg text-white/85 sm:text-left">
-          “Everything I learned today is a mess. Teach Bolt with examples you&apos;ve checked, and
-          he can teach me back.”
-        </p>
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow/70">Echo</p>
+          <p className="mt-1 text-lg text-white/85">{arrive}</p>
+        </div>
       </div>
 
-      {/* the parts, hardest last */}
-      <div className="mt-6 space-y-3 sm:space-y-5">
+      <div className="mt-6 space-y-3">
         {parts.map((part, i) => {
           const done = i < doneParts
           const earned = earnedByPart[i] ?? 0
@@ -108,42 +198,49 @@ function Briefing({
             <div
               key={part.id}
               className={`flex items-start gap-3 rounded-3xl border-2 p-4 sm:p-5 ${
-                done ? 'border-glow/40 bg-glow/10' : 'border-white/10 bg-navy-900/60'
+                done
+                  ? 'border-glow/40 bg-glow/10'
+                  : part.boss
+                    ? 'border-danger-500/50 bg-danger-600/10'
+                    : 'border-white/10 bg-navy-900/60'
               }`}
             >
               <span
                 className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl font-display font-bold ${
-                  done ? 'bg-glow text-navy-950' : 'bg-navy-800 text-white/70'
+                  done
+                    ? 'bg-glow text-navy-950'
+                    : part.boss
+                      ? 'bg-danger-600 text-white'
+                      : 'bg-navy-800 text-white/70'
                 }`}
               >
-                {done ? <IconCheck className="h-5 w-5" /> : i + 1}
+                {done ? <IconCheck className="h-5 w-5" /> : part.boss ? '!' : i + 1}
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/50">
-                    Part {i + 1}
-                  </span>
                   <span
                     className={`font-display text-xs font-bold uppercase tracking-widest ${DIFFICULTY_STYLE[part.difficulty]}`}
                   >
                     {part.difficulty}
                   </span>
-                  <span className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/40">
-                    {part.tasks.length} tasks
+                  <span className="font-mono text-xs uppercase tracking-[0.2em] text-white/40">
+                    {part.tasks.length} rounds
                   </span>
                   {part.surge && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-danger-500/70 bg-danger-600/20 px-2 py-0.5 font-mono text-[0.625rem] font-medium uppercase tracking-[0.18em] text-danger-400">
-                      surge · {part.surge}s
+                    <span className="rounded-full border border-danger-500/70 bg-danger-600/20 px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-danger-400">
+                      timed · {Math.round(part.surge * level.clock)}s
+                    </span>
+                  )}
+                  {part.boss && (
+                    <span className="rounded-full border border-danger-500/70 bg-danger-600/20 px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-danger-400">
+                      {level.lives} lives
                     </span>
                   )}
                 </div>
                 <p className="font-display text-xl font-bold text-white">{part.title}</p>
                 <p className="text-white/75">{part.blurb}</p>
               </div>
-              <span
-                className="ml-auto flex shrink-0 items-center gap-0.5 self-center"
-                title={`${earned} of ${STARS_PER_PART} stars`}
-              >
+              <span className="ml-auto flex shrink-0 items-center gap-0.5 self-center">
                 {Array.from({ length: STARS_PER_PART }, (_, s) => (
                   <IconStar
                     key={s}
@@ -157,459 +254,41 @@ function Briefing({
         })}
       </div>
 
-      <div className="panel mt-6 p-4 sm:p-5">
-        <p className="text-white/85">
-          <span className="font-display font-bold text-white">Scoring:</span> each part is worth{' '}
-          {STARS_PER_PART} stars. Finish it without a mistake for all three; one mistake costs a
-          star, two or more costs two. Finishing a part always lights one more light.
-        </p>
-        {parts.some((p) => p.surge) && (
-          <p className="mt-2 text-white/85">
-            <span className="font-display font-bold text-danger-400">Surge:</span> the belt is
-            running on a timer. Every correct answer feeds time back; if the clock hits zero you
-            still keep the light, but only one star.
-          </p>
-        )}
-      </div>
+      <p className="mt-5 text-center text-white/70">
+        {starRule(level)} The Check-In at the end is a fight with the glitch. Run out of lives and
+        you start that part over.
+      </p>
 
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button type="button" onClick={onStart} className="btn btn-primary gap-2 px-8 py-4 text-xl">
           {allDone ? <IconReplay className="h-6 w-6" /> : <IconSparkle className="h-6 w-6" />}
-          {allDone
-            ? 'Play it again'
-            : `Start part ${Math.min(doneParts, parts.length - 1) + 1} · ${nextPart.title}`}
+          {allDone ? 'Play it again' : `Start: ${nextPart.title}`}
         </button>
         <button type="button" onClick={onBack} className="btn btn-ghost gap-2">
-          <IconStations className="h-5 w-5" /> All stations
+          <IconStations className="h-5 w-5" /> Map
         </button>
       </div>
       {bestStars > 0 && (
-        <p className="mt-3 text-center font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/50">
-          Best record · {bestStars} / {starsPossible} stars
+        <p className="mt-3 text-center font-mono text-xs uppercase tracking-[0.22em] text-white/50">
+          Best · {bestStars} / {starsPossible} stars
         </p>
       )}
     </div>
   )
 }
 
-/* ------------------------------- Task pieces ------------------------------- */
-
-function LabelChip({ text, wrong }: { text: string; wrong?: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-full border-2 px-4 py-1 ${
-        wrong ? 'border-danger-500/70 bg-danger-600/20' : 'border-white/30 bg-white/10'
-      }`}
-    >
-      <span className={wrong ? 'text-danger-400' : 'text-white/60'}>
-        {wrong ? (
-          <IconCross className="h-4 w-4" />
-        ) : (
-          <span className="block h-2 w-2 rounded-[1px] border border-white/50" aria-hidden />
-        )}
-      </span>
-      <span
-        className={`font-display text-sm font-bold uppercase tracking-widest ${
-          wrong ? 'text-danger-400' : 'text-white'
-        }`}
-      >
-        Label: “{text}”
-      </span>
-    </span>
-  )
-}
-
-function ItemCard({ task }: { task: Task }) {
-  return (
-    <div
-      className="rounded-3xl border-2 border-white/15 bg-navy-900/80 p-5 text-center sm:p-6"
-      style={{ animation: 'belt-drop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both' }}
-    >
-      <TaskArt task={task} />
-      <div className="mt-3.5 flex flex-col items-center gap-2.5">
-        {task.kind === 'fixLabel' && <LabelChip text={task.badLabel} wrong />}
-        {task.kind === 'sortCrate' && <LabelChip text={task.label} />}
-        {task.kind === 'cleanSet' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              Set: “{task.label}”
-            </span>
-          </span>
-        )}
-        {task.kind === 'judgeClaim' && (
-          <>
-            <p className="max-w-md font-display text-lg font-bold text-white">“{task.claim}”</p>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 py-1 text-sm text-white/70">
-              <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-glow/60">
-                source
-              </span>
-              {task.source}
-            </span>
-          </>
-        )}
-        {task.kind === 'pickBetter' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              Same job · two prompts
-            </span>
-          </span>
-        )}
-        {task.kind === 'orderSteps' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              {task.steps.length} steps · unsorted
-            </span>
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function ConveyorBelt() {
-  return (
-    <div className="relative mt-4 h-6 overflow-hidden rounded-full border-2 border-white/10 bg-navy-800">
-      <div
-        className="absolute inset-y-0 left-0 w-[140%]"
-        style={{ animation: 'belt-scroll 1.2s linear infinite' }}
-      >
-        <div
-          className="h-full w-full"
-          style={{
-            backgroundImage:
-              'repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0 14px, transparent 14px 40px)',
-            transform: 'skewX(-24deg)',
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function SetTiles({
-  task,
-  selected,
-  solved,
-  attempt,
-  onToggle,
-}: {
-  task: CleanSetTask
-  selected: number[]
-  solved: boolean
-  attempt: number
-  onToggle: (i: number) => void
-}) {
-  return (
-    <div key={attempt} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {task.options.map((o, i) => {
-        const picked = selected.includes(i)
-        const revealed = solved && task.oddOnes.includes(i)
-        return (
-          <button
-            key={o.name}
-            type="button"
-            disabled={solved}
-            onClick={() => onToggle(i)}
-            aria-pressed={picked}
-            aria-label={o.name}
-            className={`flex min-h-[7rem] flex-col items-center justify-center gap-1 rounded-3xl border-2 px-2 py-3 transition-all ${
-              revealed
-                ? 'border-danger-500 bg-danger-600/25 opacity-70'
-                : picked
-                  ? 'border-white bg-white/20 shadow-glow-white'
-                  : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'
-            }`}
-          >
-            <EmojiGlyph emoji={o.emoji} className={`h-11 w-11 ${revealed ? 'grayscale' : ''}`} />
-            <span className="px-1 text-center text-xs font-bold leading-tight text-white/85">
-              {o.name}
-            </span>
-            {picked && !solved && <IconCheck className="h-4 w-4 text-white" />}
-            {revealed && <IconCross className="h-4 w-4 text-danger-400" />}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function OptionChoices({
-  options,
-  answer,
-  solved,
-  wrongIds,
-  attempt,
-  onPick,
-}: {
-  options: string[]
-  answer: string
-  solved: boolean
-  wrongIds: string[]
-  attempt: number
-  onPick: (option: string) => void
-}) {
-  // The parent gives this component a new key for every task and run, so this
-  // initial shuffle is stable while answering but fresh next time.
-  const [order] = useState(() => shuffle(options))
-
-  return (
-    <div
-      key={attempt}
-      className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
-        order.length > 4
-          ? 'grid-cols-2 lg:grid-cols-5'
-          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-      }`}
-    >
-      {order.map((option) => {
-        const isWrong = wrongIds.includes(option)
-        const isRight = solved && option === answer
-        return (
-          <button
-            key={option}
-            type="button"
-            disabled={solved}
-            onClick={() => onPick(option)}
-            aria-label={option}
-            className={`btn font-body min-h-[5rem] px-5 py-4 text-base sm:text-lg ${
-              isRight
-                ? 'border-2 border-white bg-white text-navy-950'
-                : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
-                  : 'btn-ghost'
-            }`}
-            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-          >
-            {option} {isRight && <IconCheck className="h-5 w-5" />}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function CrateChoices({
-  crates,
-  correctCrate,
-  solved,
-  wrongIds,
-  attempt,
-  onPick,
-}: {
-  crates: string[]
-  correctCrate: number
-  solved: boolean
-  wrongIds: string[]
-  attempt: number
-  onPick: (index: number) => void
-}) {
-  // Crate order is shuffled too, while each crate keeps its own identity.
-  const [order] = useState(() => shuffle(crates.map((_, i) => i)))
-
-  return (
-    <div
-      key={attempt}
-      className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
-        crates.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-      }`}
-    >
-      {order.map((crateIndex, position) => {
-        const crate = crates[crateIndex]
-        const isWrong = wrongIds.includes(`crate-${crateIndex}`)
-        const isRight = solved && crateIndex === correctCrate
-        return (
-          <button
-            key={crate}
-            type="button"
-            disabled={solved}
-            onClick={() => onPick(crateIndex)}
-            aria-label={`Sort into ${crate}`}
-            className={`btn min-h-[6rem] flex-col gap-1 px-4 py-4 text-xl ${
-              isRight
-                ? 'border-2 border-white bg-white text-navy-950'
-                : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
-                  : 'btn-ghost'
-            }`}
-            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-          >
-            <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-glow/70">
-              Crate {String.fromCharCode(65 + position)}
-            </span>
-            {crate}
-            {isRight && <IconCheck className="h-5 w-5" />}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function PromptChoices({
-  a,
-  b,
-  answer,
-  solved,
-  wrongIds,
-  attempt,
-  onPick,
-}: {
-  a: string
-  b: string
-  answer: 'A' | 'B'
-  solved: boolean
-  wrongIds: string[]
-  attempt: number
-  onPick: (key: 'A' | 'B') => void
-}) {
-  // A random left/right order each run; the A/B labels stay with their prompt,
-  // so the explanation can still say “Prompt B”.
-  const [order] = useState<('A' | 'B')[]>(() => (Math.random() < 0.5 ? ['A', 'B'] : ['B', 'A']))
-
-  return (
-    <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
-      {order.map((key) => {
-        const isWrong = wrongIds.includes(key)
-        const isRight = solved && answer === key
-        const text = key === 'A' ? a : b
-        return (
-          <button
-            key={key}
-            type="button"
-            disabled={solved}
-            onClick={() => onPick(key)}
-            aria-label={`Prompt ${key}: ${text}`}
-            className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-all sm:p-5 ${
-              isRight
-                ? 'border-white bg-white text-navy-950'
-                : isWrong
-                  ? 'border-danger-500 bg-danger-600/30 text-white'
-                  : 'border-white/20 bg-white/5 text-white hover:border-white/50 hover:bg-white/10'
-            }`}
-            style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-          >
-            <span
-              className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
-                isRight ? 'text-navy-950/70' : 'text-glow/70'
-              }`}
-            >
-              Prompt {key}
-            </span>
-            <span className="font-body text-base font-semibold leading-snug sm:text-lg">
-              “{text}”
-            </span>
-            {isRight && <IconCheck className="h-5 w-5 self-end" />}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** One random shuffle per attempt. The order is held while the player places
-    steps, so the puzzle does not move under their finger. */
-function shuffledSteps(task: OrderStepsTask): number[] {
-  const order = shuffle(task.steps.map((_, i) => i))
-  // A recipe that arrives already solved is not a puzzle.
-  if (order.every((step, i) => step === i)) order.push(order.shift() as number)
-  return order
-}
-
-function StepOrder({
-  task,
-  solved,
-  onMistake,
-  onSolved,
-}: {
-  task: OrderStepsTask
-  solved: boolean
-  onMistake: () => void
-  onSolved: () => void
-}) {
-  const [placed, setPlaced] = useState<number[]>([])
-  const [display] = useState(() => shuffledSteps(task))
-
-  const toggle = (step: number) => {
-    if (solved) return
-    sfx.tap(!placed.includes(step))
-    setPlaced((p) => (p.includes(step) ? p.filter((x) => x !== step) : [...p, step]))
-  }
-
-  const check = () => {
-    if (solved || placed.length < task.steps.length) return
-    if (placed.every((step, i) => step === i)) {
-      onSolved()
-      return
-    }
-    setPlaced([])
-    onMistake()
-  }
-
-  return (
-    <div className="mt-6">
-      <div className="grid gap-2">
-        {display.map((step) => {
-          const position = placed.indexOf(step)
-          return (
-            <button
-              key={step}
-              type="button"
-              disabled={solved}
-              onClick={() => toggle(step)}
-              aria-pressed={position >= 0}
-              aria-label={task.steps[step]}
-              className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
-                position >= 0
-                  ? 'border-white bg-white/15'
-                  : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'
-              }`}
-            >
-              <span
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl font-display text-sm font-bold ${
-                  position >= 0 ? 'bg-glow text-navy-950' : 'bg-navy-800 text-white/60'
-                }`}
-              >
-                {position >= 0 ? position + 1 : '·'}
-              </span>
-              <span className="text-white/90">{task.steps[step]}</span>
-            </button>
-          )
-        })}
-      </div>
-      <div className="mt-4 flex flex-col items-center gap-2">
-        <button
-          type="button"
-          onClick={check}
-          disabled={solved || placed.length < task.steps.length}
-          className="btn btn-primary gap-2 px-7 py-3 text-lg disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <IconCheck className="h-5 w-5" /> Check the order
-        </button>
-        <p className="text-sm text-white/55">
-          {placed.length === 0
-            ? 'Tap the steps in the order they should happen.'
-            : `${placed.length} of ${task.steps.length} placed. Tap a step again to take it out.`}
-        </p>
-      </div>
-    </div>
-  )
-}
-
 /* -------------------------------- Surge clock ------------------------------ */
 
-/** Seconds a correct answer feeds back into a running surge clock. */
-const SURGE_BONUS_MS = 3000
-
-/** The belt's clock: a draining bar, the seconds left, and a small `+3s` flash
-    every time a correct answer buys the surge more time. */
 function SurgeClock({
   remaining,
   total,
   bonusKey,
+  bonus,
 }: {
   remaining: number
   total: number
   bonusKey: number
+  bonus: number
 }) {
   const seconds = Math.ceil(Math.max(0, remaining) / 1000)
   const ratio = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0
@@ -623,11 +302,11 @@ function SurgeClock({
     >
       <div className="flex items-center justify-between gap-3">
         <span
-          className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
+          className={`font-mono text-[0.6875rem] uppercase tracking-[0.22em] ${
             urgent ? 'text-danger-400' : 'text-glow/70'
           }`}
         >
-          Belt running
+          Clock running
         </span>
         <span className="flex items-center gap-2">
           {bonusKey > 0 && (
@@ -635,7 +314,7 @@ function SurgeClock({
               key={bonusKey}
               className="animate-pop-in font-mono text-xs font-bold uppercase tracking-widest text-glow"
             >
-              +{SURGE_BONUS_MS / 1000}s
+              +{bonus}s
             </span>
           )}
           <span
@@ -659,19 +338,74 @@ function SurgeClock({
   )
 }
 
+/* ------------------------------ Boss header -------------------------------- */
+
+function GlitchBar({
+  line,
+  cleared,
+  total,
+  lives,
+  maxLives,
+  hit,
+}: {
+  line: string
+  cleared: number
+  total: number
+  lives: number
+  maxLives: number
+  hit: number
+}) {
+  const left = Math.max(0, 1 - cleared / Math.max(1, total))
+  return (
+    <div
+      key={hit}
+      className="mt-3 flex items-center gap-4 rounded-3xl border-2 border-danger-500/60 bg-danger-600/10 p-3 sm:p-4"
+      style={hit > 0 ? { animation: 'shake 0.4s ease-in-out both' } : undefined}
+    >
+      <EchoOrb mood="glitch" size="3.5rem" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm italic text-white/80 sm:text-base">“{line}”</p>
+        <div className="mt-2 flex items-center gap-3">
+          <span className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-danger-400">
+            Glitch
+          </span>
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-navy-800">
+            <div
+              className="h-full rounded-full bg-danger-500 transition-all duration-700"
+              style={{ width: `${left * 100}%` }}
+            />
+          </div>
+          <Hearts left={lives} total={maxLives} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* -------------------------------- Gameplay -------------------------------- */
 
-export default function StationPlayer({ stationId, progress, onBack, onSectionComplete }: Props) {
+export default function StationPlayer({
+  stationId,
+  progress,
+  level,
+  onBack,
+  onSectionComplete,
+  start: devStart,
+  dev = false,
+}: Props) {
   const station = STATIONS.find((s) => s.id === stationId) ?? STATIONS[0]
   const sections = sectionsOf(stationId)
   const starsPossible = maxStars(stationId)
 
-  const [phase, setPhase] = useState<Phase>('brief')
-  const [sectionIndex, setSectionIndex] = useState(0)
-  const [taskIndex, setTaskIndex] = useState(0)
-  /** Mistakes in this part so far — a slip costs the whole part a star. */
+  // A run that started from a test-panel jump never touches the save.
+  const recordPart = devStart ? undefined : onSectionComplete
+  const [phase, setPhase] = useState<Phase>(devStart?.phase ?? 'brief')
+  const [sectionIndex, setSectionIndex] = useState(devStart?.section ?? 0)
+  const [taskIndex, setTaskIndex] = useState(devStart?.task ?? 0)
   const [partSlips, setPartSlips] = useState(0)
-  const [sectionStarsEarned, setSectionStarsEarned] = useState(0)
+  const [sectionStarsEarned, setSectionStarsEarned] = useState(
+    devStart && devStart.phase !== 'play' ? 3 : 0,
+  )
   const [results, setResults] = useState<Record<number, number>>({})
   const [solved, setSolved] = useState(false)
   const [wrongIds, setWrongIds] = useState<string[]>([])
@@ -679,17 +413,36 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const [attempt, setAttempt] = useState(0)
   const [hint, setHint] = useState<string | null>(null)
   const [boltMood, setBoltMood] = useState<Mood>('blank')
-  /** Wall-clock end of the surge timer, or null when this part is untimed. */
-  const [clockEnd, setClockEnd] = useState<number | null>(null)
-  const [clockTotal, setClockTotal] = useState(0)
+  // A dev jump into a timed part starts with its clock already running.
+  const startClock =
+    devStart?.phase === 'play'
+      ? Math.round((sections[devStart.section]?.surge ?? 0) * level.clock) * 1000
+      : 0
+  const [clockEnd, setClockEnd] = useState<number | null>(() =>
+    startClock ? Date.now() + startClock : null,
+  )
+  const [clockTotal, setClockTotal] = useState(startClock)
   const [now, setNow] = useState(() => Date.now())
-  /** Bumped on every time bonus so the `+3s` flash replays. */
   const [bonusKey, setBonusKey] = useState(0)
   const [surgeLost, setSurgeLost] = useState(false)
-  /** Milliseconds held while a solved task's explanation is open. */
   const [pausedLeft, setPausedLeft] = useState<number | null>(null)
-  /** Bumped on every fresh run so choices get a brand-new shuffle. */
   const [runKey, setRunKey] = useState(0)
+  const [lives, setLives] = useState(level.lives)
+  const [hitKey, setHitKey] = useState(0)
+  const [finaleSeen, setFinaleSeen] = useState(false)
+  const isLastStation = !STATIONS.some((s) => s.id === stationId + 1)
+  const finaleRunning = phase === 'done' && isLastStation && !finaleSeen
+
+  // The finale's sounds, in step with FINALE_BANDS, then settle on the still screen.
+  useEffect(() => {
+    if (!finaleRunning) return
+    const timers = FINALE_BANDS.map((b, i) =>
+      window.setTimeout(() => sfx.lightOn(i), (b.delay + 0.5) * 1000),
+    )
+    timers.push(window.setTimeout(() => sfx.fanfare(), (FINALE_CONTENT_AT - 1.2) * 1000))
+    timers.push(window.setTimeout(() => setFinaleSeen(true), (FINALE_CONTENT_AT + 2) * 1000))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [finaleRunning])
 
   const remaining = clockEnd === null ? null : (pausedLeft ?? Math.max(0, clockEnd - now))
   const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000)
@@ -698,17 +451,11 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const allDone = doneParts >= sections.length
   const bestStars = sections.reduce((sum, _, i) => sum + sectionStars(progress, stationId, i), 0)
 
-  // Total stars across the station, counting anything earned in this run —
-  // including the part still being played, held at three until it ends.
   const totalStars = sections.reduce((sum, _, i) => {
     const banked = Math.max(sectionStars(progress, stationId, i), results[i] ?? 0)
     return sum + (i === sectionIndex ? Math.max(banked, sectionStarsEarned) : banked)
   }, 0)
 
-  // Tick the readout while a clock is running (100ms keeps the bar smooth
-  // without a render storm), and end the part the moment it reaches zero. The
-  // zero-crossing is handled inside the timer callback rather than in the
-  // effect body: the clock is the only thing allowed to end a surge.
   useEffect(() => {
     if (phase !== 'play' || clockEnd === null || pausedLeft !== null) return
     const id = window.setInterval(() => {
@@ -722,20 +469,34 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       setSurgeLost(true)
       setSectionStarsEarned(1)
       setResults((r) => ({ ...r, [sectionIndex]: 1 }))
-      onSectionComplete(stationId, sectionIndex, 1)
+      recordPart?.(stationId, sectionIndex, 1)
       setPhase('relight')
     }, 100)
     return () => window.clearInterval(id)
-  }, [phase, clockEnd, pausedLeft, sectionIndex, stationId, onSectionComplete])
+  }, [phase, clockEnd, pausedLeft, sectionIndex, stationId, recordPart])
 
-  // The last few seconds tick audibly, sharpening as the number gets small.
   useEffect(() => {
     if (phase !== 'play' || secondsLeft === null) return
     if (secondsLeft <= 0 || secondsLeft > 5) return
     sfx.tick(secondsLeft <= 3)
   }, [secondsLeft, phase])
 
-  if (sections.length === 0) {
+  const section = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))]
+  const task = section?.tasks[Math.min(taskIndex, section.tasks.length - 1)]
+
+  // Options are trimmed to the level once per task and run, so the right
+  // answer is always among them.
+  const trimmed = useMemo(() => {
+    if (!task) return []
+    if (task.kind === 'fixLabel' || task.kind === 'judgeClaim' || task.kind === 'predictNext') {
+      return trimOptions(task.options, task.answer, level.maxOptions)
+    }
+    return []
+    // runKey makes a fresh run re-trim.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task, level.maxOptions, runKey])
+
+  if (sections.length === 0 || !section || !task) {
     return (
       <div className="scanlines flex min-h-full flex-col items-center justify-center gap-4 px-6 text-center">
         <IconLock className="h-10 w-10 text-white/50" />
@@ -749,8 +510,6 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     )
   }
 
-  const section = sections[Math.min(sectionIndex, sections.length - 1)]
-  const task = section.tasks[Math.min(taskIndex, section.tasks.length - 1)]
   const taskCount = section.tasks.length
 
   const clearTaskState = () => {
@@ -761,16 +520,16 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     setBoltMood('blank')
   }
 
-  /** Per-part bookkeeping: slips, the stars they cost, and a lost surge. */
   const clearPartState = () => {
     setPartSlips(0)
     setSectionStarsEarned(0)
     setSurgeLost(false)
     setBonusKey(0)
     setPausedLeft(null)
+    setLives(level.lives)
+    setHitKey(0)
   }
 
-  /** Arms the surge clock for a part, or disarms it for an untimed one. */
   const armClock = (index: number) => {
     const limit = sections[index]?.surge
     if (!limit) {
@@ -778,7 +537,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       setClockTotal(0)
       return
     }
-    const ms = limit * 1000
+    const ms = Math.round(limit * level.clock) * 1000
     setClockTotal(ms)
     setClockEnd(Date.now() + ms)
     setNow(Date.now())
@@ -786,29 +545,45 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     setBonusKey(0)
   }
 
-  const start = () => {
-    sfx.chime()
-    // Pick up at the first part that is not finished yet; a full replay of a
-    // finished district starts from the top.
-    const firstUnfinished = allDone ? 0 : Math.min(doneParts, sections.length - 1)
-    setSectionIndex(firstUnfinished)
+  const beginPart = (index: number) => {
+    setSectionIndex(index)
     setTaskIndex(0)
     setRunKey((k) => k + 1)
-    setResults({})
     clearPartState()
     clearTaskState()
-    armClock(firstUnfinished)
+    armClock(index)
+    if (sections[index]?.boss) sfx.alarm()
     setPhase('play')
+  }
+
+  const start = () => {
+    sfx.chime()
+    setResults({})
+    beginPart(allDone ? 0 : Math.min(doneParts, sections.length - 1))
   }
 
   const registerMistake = (id: string, message: string) => {
     sfx.nudge()
     setPartSlips((s) => s + 1)
-    setWrongIds((ids) => [...ids, id])
+    if (id) setWrongIds((ids) => [...ids, id])
     setAttempt((a) => a + 1)
-    setHint(message)
     setBoltMood('worried')
+    if (section.boss) {
+      setHitKey((k) => k + 1)
+      const left = lives - 1
+      setLives(left)
+      if (left <= 0) {
+        sfx.timeUp()
+        setClockEnd(null)
+        setPhase('fail')
+        return
+      }
+    }
+    setHint(message)
   }
+
+  /** Expert players get no nudge on the pick-one tasks, just the miss. */
+  const nudge = (message: string) => (level.nudges ? message : 'Not that one.')
 
   const succeed = () => {
     sfx.sort()
@@ -817,38 +592,32 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     setWrongIds([])
     setHint(null)
     setBoltMood('happy')
-    // A correct sort feeds the belt: the surge clock gets a few seconds back,
-    // and pauses while the explanation is on screen so nobody has to choose
-    // between reading the answer and beating the timer.
     if (clockEnd !== null) {
-      // Hold whatever is left on the clock while the explanation is open.
-      setPausedLeft(Math.max(0, clockEnd - now) + SURGE_BONUS_MS)
-      setClockEnd((end) => (end === null ? end : end + SURGE_BONUS_MS))
+      setPausedLeft(Math.max(0, clockEnd - now) + level.bonus * 1000)
+      setClockEnd((end) => (end === null ? end : end + level.bonus * 1000))
       setBonusKey((k) => k + 1)
       sfx.timeBonus()
     }
   }
 
-  /** Move on to the next task, or hand the finished part over to the relight. */
   const nextTask = () => {
     if (taskIndex < taskCount - 1) {
       sfx.click()
-      // Hand the held time back to the belt as it starts running again.
       if (pausedLeft !== null) {
-        setClockEnd(now + pausedLeft)
+        setClockEnd(Date.now() + pausedLeft)
+        setNow(Date.now())
         setPausedLeft(null)
       }
       setTaskIndex((t) => t + 1)
       clearTaskState()
       return
     }
-    // Stars belong to the part: no slips earns all three, a slip or two costs
-    // one, more costs two. Finishing always pays at least one.
-    const earned = starsForPart(partSlips)
+    const earned = starsFor(partSlips, level)
     setSectionStarsEarned(earned)
     setResults((r) => ({ ...r, [sectionIndex]: earned }))
-    onSectionComplete(stationId, sectionIndex, earned)
+    recordPart?.(stationId, sectionIndex, earned)
     sfx.success()
+    setClockEnd(null)
     setPhase('relight')
   }
 
@@ -857,12 +626,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     const districtComplete =
       Math.max(districtLights(progress, stationId), sectionIndex + 1) >= sections.length
     if (sectionIndex + 1 < sections.length) {
-      setSectionIndex((i) => i + 1)
-      setTaskIndex(0)
-      clearPartState()
-      clearTaskState()
-      armClock(sectionIndex + 1)
-      setPhase('play')
+      beginPart(sectionIndex + 1)
       return
     }
     if (districtComplete) {
@@ -878,20 +642,23 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
       option === task.answer
     )
       succeed()
-    else registerMistake(option, `“${option}” isn't it. Look again.`)
+    else registerMistake(option, nudge(`"${option}" isn't it. Read it once more.`))
   }
 
   const pickPrompt = (key: 'A' | 'B') => {
     if (solved || task.kind !== 'pickBetter') return
     if (key === task.answer) succeed()
     else
-      registerMistake(key, 'That one leaves too much to guess. The other says exactly what to do.')
+      registerMistake(
+        key,
+        nudge('That one leaves the AI guessing. Which prompt says exactly what you want?'),
+      )
   }
 
   const pickCrate = (i: number) => {
     if (solved || task.kind !== 'sortCrate') return
     if (i === task.correctCrate) succeed()
-    else registerMistake(`crate-${i}`, 'Wrong crate. Go by the picture, not the label.')
+    else registerMistake(`crate-${i}`, nudge('Wrong crate. Go by the picture and ignore the tag.'))
   }
 
   const toggleTile = (i: number) => {
@@ -903,32 +670,43 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   const checkSet = () => {
     if (solved || task.kind !== 'cleanSet') return
     if (selected.length === 0) {
-      setHint('Tick the ones that do not belong, then press Check.')
+      setHint('Tap the ones that don’t belong, then press Check.')
       return
     }
     const wrong = selected.filter((i) => !task.oddOnes.includes(i))
     if (wrong.length > 0) {
-      registerMistake(`set-${wrong.join('-')}`, 'One of those actually belongs there. Look again.')
+      registerMistake(`set-${wrong.join('-')}`, nudge('One of those does belong. Look again.'))
       return
     }
     if (selected.length < task.oddOnes.length) {
       sfx.click()
-      setHint('Good start. There is at least one more.')
+      setHint(level.nudges ? 'Good so far. There’s at least one more.' : 'Not done yet.')
       setBoltMood('happy')
       return
     }
     succeed()
   }
 
-  const boltLine = solved
-    ? 'Logged. Stored to memory.'
-    : partSlips > 0
-      ? 'Check the sample again.'
-      : 'Your turn.'
+  const mistake = (message: string) => registerMistake('', message)
 
-  const partStars = starsForPart(partSlips)
+  /** Test tools: end the part as a clean win without saving it. */
+  const devFinishPart = () => {
+    setSectionStarsEarned(STARS_PER_PART)
+    setClockEnd(null)
+    setPhase('relight')
+  }
+
+  const boltLine = solved
+    ? lineFor(BOLT_SOLVED, task.id)
+    : partSlips > 0
+      ? 'Hmm. Let’s look again.'
+      : lineFor(BOLT_IDLE, `${stationId}${task.id}`)
+
+  const partStars = starsFor(partSlips, level)
   const lightsNow = Math.max(districtLights(progress, stationId), sectionIndex + 1)
   const districtCompleteNow = lightsNow >= sections.length
+  const mech = { task, solved, level, onMistake: mistake, onSolved: succeed }
+  const mechKey = `${task.id}-${runKey}-${sectionIndex}`
 
   /* ------------------------------- Renders -------------------------------- */
 
@@ -939,12 +717,14 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           <Briefing
             stationName={station.name}
             lesson={station.lesson}
+            arrive={station.arrive}
             parts={sections}
             doneParts={doneParts}
             earnedByPart={sections.map((_, i) => sectionStars(progress, stationId, i))}
             allDone={allDone}
             bestStars={bestStars}
             starsPossible={starsPossible}
+            level={level}
             onStart={start}
             onBack={onBack}
           />
@@ -953,46 +733,120 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
     )
   }
 
-  if (phase === 'relight') {
+  if (phase === 'fail') {
     return (
       <div className="scanlines flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
-        <div className="m-auto w-full max-w-3xl">
-          <RelightCeremony
-            district={station.name}
-            lit={lightsNow}
-            lightCount={sections.length}
-            part={sectionIndex + 1}
-            partCount={sections.length}
-            starsEarned={sectionStarsEarned}
-            starsPossible={STARS_PER_PART}
-            surgeLost={surgeLost}
-            districtComplete={districtCompleteNow}
-            nextPartTitle={sections[sectionIndex + 1]?.title}
-            nextDifficulty={sections[sectionIndex + 1]?.difficulty}
-            nextSurge={Boolean(sections[sectionIndex + 1]?.surge)}
-            nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
-            onContinue={afterRelight}
-            onBack={onBack}
-          />
+        <div className="m-auto w-full max-w-2xl animate-fade-in text-center">
+          <div className="flex justify-center">
+            <EchoOrb mood="glitch" size="7rem" />
+          </div>
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.28em] text-danger-400">
+            Out of lives
+          </p>
+          <h2 className="mt-1 font-display text-3xl font-extrabold text-white sm:text-4xl">
+            The glitch won this round
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-white/80">
+            {taskIndex === 0
+              ? 'It got you early. Read each round slowly this time and look for the trick.'
+              : `You beat ${taskIndex} of ${taskCount} rounds before it got you. Take another run at it.`}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => beginPart(sectionIndex)}
+              className="btn btn-primary gap-2 px-8 py-4 text-xl"
+            >
+              <IconReplay className="h-6 w-6" /> Try the Check-In again
+            </button>
+            <button type="button" onClick={onBack} className="btn btn-ghost gap-2">
+              <IconStations className="h-5 w-5" /> Map
+            </button>
+          </div>
         </div>
       </div>
+    )
+  }
+
+  if (phase === 'relight') {
+    const next = sections[sectionIndex + 1]
+    return (
+      <RelightCeremony
+        district={station.name}
+        districtIndex={STATIONS.indexOf(station)}
+        levels={cityLevels(progress, stationId, lightsNow)}
+        lit={lightsNow}
+        lightCount={sections.length}
+        part={sectionIndex + 1}
+        starsEarned={sectionStarsEarned}
+        starsPossible={STARS_PER_PART}
+        surgeLost={surgeLost}
+        districtComplete={districtCompleteNow}
+        nextPartTitle={next?.title}
+        nextDifficulty={next?.difficulty}
+        nextSurge={Boolean(next?.surge)}
+        nextBoss={Boolean(next?.boss)}
+        nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
+        onContinue={afterRelight}
+        onBack={onBack}
+      />
     )
   }
 
   if (phase === 'done') {
     const summary = rank(totalStars, starsPossible)
     const nextStation = STATIONS.find((s) => s.id === stationId + 1)
+    // The last district coming back is the end of the story: the whole city
+    // lights up left to right before the results appear.
+    const finale = finaleRunning
     return (
-      <div className="scanlines flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
-        <div className="m-auto w-full max-w-4xl text-center">
+      <div
+        className="relative flex min-h-full w-full flex-col overflow-hidden"
+        onClick={finale ? () => setFinaleSeen(true) : undefined}
+      >
+        <SkyCity
+          levels={finale ? STATIONS.map(() => 1) : cityLevels(progress, stationId, lightsNow)}
+          bands={finale ? FINALE_BANDS : []}
+          clearTop={0.5}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to bottom, rgba(5,11,26,0.9), rgba(5,11,26,0.7) 55%, rgba(5,11,26,0.35))',
+            ...(finale ? { animation: `rise-in 0.8s ease-out ${FINALE_CONTENT_AT}s both` } : null),
+          }}
+        />
+        {finale && (
+          <p
+            className="pointer-events-none absolute inset-x-0 top-[12vh] z-10 text-center font-display text-5xl font-extrabold uppercase tracking-[0.2em] text-white sm:text-6xl"
+            style={{
+              textShadow: '0 0 40px rgba(156,200,255,0.8)',
+              animation: `finale-title ${FINALE_CONTENT_AT}s ease-out both`,
+            }}
+          >
+            Lumen is back
+          </p>
+        )}
+        <div
+          className="relative z-10 m-auto w-full max-w-4xl px-4 py-6 text-center sm:px-8"
+          style={
+            finale ? { animation: `rise-in 0.7s ease-out ${FINALE_CONTENT_AT}s both` } : undefined
+          }
+        >
           <p className="font-display text-sm font-bold uppercase tracking-[0.3em] text-glow">
-            {districtCompleteNow ? 'District online' : 'Part complete'}
+            District online
           </p>
           <h2 className="mt-1 font-display text-4xl font-extrabold text-white sm:text-5xl">
-            {station.name} online
+            {station.name}
           </h2>
 
-          <div className="mt-6 rounded-3xl border-2 border-white bg-white/10 p-5 shadow-glow-white sm:p-6">
+          <div className="mt-6 flex flex-col items-center gap-4 rounded-3xl border-2 border-white/10 bg-navy-900/70 p-5 sm:flex-row sm:text-left">
+            <EchoOrb mood="proud" size="5rem" />
+            <p className="text-lg text-white/85">“{station.relit}”</p>
+          </div>
+
+          <div className="mt-5 rounded-3xl border-2 border-white bg-white/10 p-5 shadow-glow-white sm:p-6">
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <IconStar filled className="h-8 w-8 text-glow" />
               <span className="font-display text-4xl font-extrabold text-white">
@@ -1006,58 +860,44 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
           <div className="mt-5">
             <PowerGrid
-              lights={STATIONS.map((s) => (s.id === stationId ? lightsNow : 0))}
+              lights={STATIONS.map((s) =>
+                s.id === stationId ? lightsNow : districtLights(progress, s.id),
+              )}
               variant="inline"
             />
           </div>
 
-          {nextStation &&
-            (sectionCount(nextStation.id) > 0 ? (
-              <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-glow/10 p-5">
-                <p className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-glow/80">
-                  Access granted
-                </p>
-                <p className="font-display text-xl font-bold text-white">
-                  {nextStation.name} unlocked
-                </p>
-                <p className="mt-1 text-white/80">
-                  {nextStation.lesson} — {nextStation.blurb}
-                </p>
-              </div>
-            ) : (
-              <div className="mt-5 rounded-3xl border-2 border-white/20 bg-navy-900/70 p-5">
-                <p className="font-display text-xl font-bold text-white">
-                  {nextStation.name} is next: {nextStation.lesson}
-                </p>
-                <p className="mt-1 text-white/80">
-                  Echo is still writing those lessons. Your lights are safe until then.
-                </p>
-              </div>
-            ))}
+          {nextStation && sectionCount(nextStation.id) > 0 && (
+            <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-glow/10 p-5">
+              <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow/80">Unlocked</p>
+              <p className="font-display text-xl font-bold text-white">{nextStation.name}</p>
+              <p className="mt-1 text-white/80">{nextStation.blurb}</p>
+            </div>
+          )}
 
           {!nextStation && (
             <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-glow/10 p-5">
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-glow/80">
+              <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow/80">
                 Every district online
               </p>
               <p className="font-display text-2xl font-bold text-white">Lumen is back.</p>
               <p className="mx-auto mt-1 max-w-lg text-white/80">
-                Echo can check her own answers now. You taught every lesson, one checked example at
-                a time.
+                Head back to the map. The final Brain Scan is open, so you can see how much you
+                picked up since the start.
               </p>
             </div>
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button type="button" onClick={start} className="btn btn-ghost gap-2">
-              <IconReplay className="h-5 w-5" /> Try again for a better score
+              <IconReplay className="h-5 w-5" /> Replay for more stars
             </button>
             <button
               type="button"
               onClick={onBack}
               className="btn btn-primary gap-2 px-7 py-4 text-xl"
             >
-              All stations <IconChevron className="h-5 w-5" />
+              Map <IconChevron className="h-5 w-5" />
             </button>
           </div>
         </div>
@@ -1068,16 +908,16 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
   return (
     <div className="scanlines flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
       <div className="m-auto w-full max-w-5xl">
-        <div className="mb-5 flex items-center justify-between gap-3 sm:mb-7">
+        <div className="mb-5 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
             className="btn btn-ghost gap-1.5 px-4 py-2 text-base"
           >
-            <IconStations className="h-5 w-5" /> All stations
+            <IconStations className="h-5 w-5" /> Map
           </button>
-          <span className="hidden font-mono text-xs font-medium uppercase tracking-[0.2em] text-white/60 sm:inline sm:text-sm">
-            {station.name} · Part {sectionIndex + 1} of {sections.length}
+          <span className="hidden font-mono text-xs uppercase tracking-[0.2em] text-white/60 sm:inline sm:text-sm">
+            {station.name} · {section.title}
           </span>
           <span className="rounded-full border-2 border-white/15 bg-navy-900/70 px-3 py-1.5 font-display text-sm font-bold text-white">
             <IconStar filled className="mr-1 inline h-4 w-4 text-glow" />
@@ -1085,19 +925,36 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           </span>
         </div>
 
+        {dev && (
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-dashed border-glow/40 p-2 font-mono text-[0.6875rem] uppercase tracking-wider">
+            <span className="text-glow/70">Test</span>
+            <button
+              type="button"
+              onClick={() => (solved ? nextTask() : succeed())}
+              className="rounded-lg border border-white/20 px-2.5 py-1 text-white hover:border-glow"
+            >
+              {solved ? 'Next round' : 'Solve round'}
+            </button>
+            <button
+              type="button"
+              onClick={devFinishPart}
+              className="rounded-lg border border-white/20 px-2.5 py-1 text-white hover:border-glow"
+            >
+              Win part
+            </button>
+            <span className="text-white/40">{task.id}</span>
+          </div>
+        )}
+
         <div className="animate-fade-in">
-          {/* progress */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-body text-sm font-semibold text-white/70">
-              {section.title} · task {taskIndex + 1} of {taskCount}
+            <span className="text-sm font-semibold text-white/70">
+              Round {taskIndex + 1} of {taskCount}
             </span>
-            <span className="font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/60">
+            <span className="font-mono text-xs uppercase tracking-[0.22em] text-white/60">
               {roundFor(task)}
             </span>
-            <span
-              className="flex items-center gap-1"
-              title={`${partStars} of ${STARS_PER_PART} stars left in this part`}
-            >
+            <span className="flex items-center gap-1">
               {Array.from({ length: STARS_PER_PART }, (_, i) => (
                 <IconStar
                   key={i}
@@ -1109,45 +966,58 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
           </div>
           <div className="mt-3 h-3 overflow-hidden rounded-full border-2 border-white/10 bg-navy-900">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-glow to-white transition-all duration-500"
+              className={`h-full rounded-full transition-all duration-500 ${
+                section.boss ? 'bg-danger-500' : 'bg-gradient-to-r from-glow to-white'
+              }`}
               style={{ width: `${((taskIndex + (solved ? 1 : 0)) / taskCount) * 100}%` }}
             />
           </div>
 
-          {remaining !== null && (
-            <SurgeClock remaining={remaining} total={clockTotal} bonusKey={bonusKey} />
+          {section.boss && (
+            <GlitchBar
+              line={station.glitch}
+              cleared={taskIndex + (solved ? 1 : 0)}
+              total={taskCount}
+              lives={lives}
+              maxLives={level.lives}
+              hit={hitKey}
+            />
           )}
 
-          {/* picture + Bolt */}
-          <div className="mt-7 flex items-end gap-3 sm:mt-9 sm:gap-6">
-            <div className="hidden shrink-0 flex-col items-center sm:flex">
-              <span className="mb-2 max-w-[9rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
-                {boltLine}
-              </span>
-              <Bolt mood={boltMood} size="6.5rem" waving={solved} />
-            </div>
+          {remaining !== null && (
+            <SurgeClock
+              remaining={remaining}
+              total={clockTotal}
+              bonusKey={bonusKey}
+              bonus={level.bonus}
+            />
+          )}
 
-            <div className="min-w-0 flex-1">
-              {hasTaskArt(task) && (
-                <>
-                  <ItemCard key={task.id} task={task} />
-                  <ConveyorBelt />
-                </>
-              )}
+          {hasTaskArt(task) && (
+            <div className="mt-7 flex items-end gap-3 sm:gap-6">
+              <div className="hidden shrink-0 flex-col items-center sm:flex">
+                <span className="mb-2 max-w-[9rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
+                  {boltLine}
+                </span>
+                <Bolt mood={boltMood} size="6.5rem" waving={solved} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <ItemCard key={task.id} task={task} />
+                <ConveyorBelt />
+              </div>
             </div>
-          </div>
+          )}
 
-          <p className="mt-7 text-center font-display text-xl font-bold text-white sm:mt-9 sm:text-2xl">
+          <p className="mt-7 text-center font-display text-xl font-bold text-white sm:text-2xl">
             {promptFor(task)}
           </p>
 
-          {/* choices — shuffled once per task and again on every fresh run */}
           {(task.kind === 'fixLabel' ||
             task.kind === 'judgeClaim' ||
             task.kind === 'predictNext') && (
             <OptionChoices
-              key={`${task.id}-${runKey}`}
-              options={task.options}
+              key={mechKey}
+              options={trimmed}
               answer={task.answer}
               solved={solved}
               wrongIds={wrongIds}
@@ -1158,7 +1028,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
           {task.kind === 'sortCrate' && (
             <CrateChoices
-              key={`${task.id}-${runKey}`}
+              key={mechKey}
               crates={task.crates}
               correctCrate={task.correctCrate}
               solved={solved}
@@ -1170,7 +1040,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
           {task.kind === 'cleanSet' && (
             <>
-              <div className="mt-6 sm:mt-7">
+              <div className="mt-6">
                 <SetTiles
                   task={task}
                   selected={selected}
@@ -1179,11 +1049,6 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                   onToggle={toggleTile}
                 />
               </div>
-              <p className="mt-3 text-center text-sm text-white/60">
-                {solved
-                  ? `Found all ${task.oddOnes.length} of them.`
-                  : `${selected.length} picked. Press Check when you're ready.`}
-              </p>
               {!solved && (
                 <div className="mt-4 flex justify-center">
                   <button
@@ -1191,7 +1056,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                     onClick={checkSet}
                     className="btn btn-primary gap-2 px-7 py-3 text-lg"
                   >
-                    <IconCheck className="h-5 w-5" /> Check answers
+                    <IconCheck className="h-5 w-5" /> Check
                   </button>
                 </div>
               )}
@@ -1200,7 +1065,7 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
           {task.kind === 'pickBetter' && (
             <PromptChoices
-              key={`${task.id}-${runKey}`}
+              key={mechKey}
               a={task.a}
               b={task.b}
               answer={task.answer}
@@ -1213,38 +1078,39 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
 
           {task.kind === 'orderSteps' && (
             <StepOrder
-              key={`${task.id}-${attempt}-${runKey}`}
+              key={`${mechKey}-${attempt}`}
               task={task}
               solved={solved}
               onMistake={() =>
                 registerMistake(
                   task.id,
-                  'Not the right order yet. What has to happen before the next step?',
+                  nudge('Not quite the right order. What has to happen first?'),
                 )
               }
               onSolved={succeed}
             />
           )}
 
+          {task.kind === 'hotspot' && <Hotspot key={mechKey} {...mech} task={task} />}
+          {task.kind === 'quickSort' && <QuickSort key={mechKey} {...mech} task={task} />}
+          {task.kind === 'trainSorter' && <GemTrainer key={mechKey} {...mech} task={task} />}
+          {task.kind === 'promptLab' && <PromptLab key={mechKey} {...mech} task={task} />}
+          {task.kind === 'debugPrompt' && <DebugPrompt key={mechKey} {...mech} task={task} />}
+          {task.kind === 'chat' && <ChatSim key={mechKey} {...mech} task={task} />}
+          {task.kind === 'password' && <PasswordForge key={mechKey} {...mech} task={task} />}
+
           {/* feedback */}
-          <div className="mt-6 min-h-[7.5rem] sm:mt-7" aria-live="polite">
+          <div className="mt-6 min-h-[7.5rem]" aria-live="polite">
             {solved ? (
               <div className="animate-pop-in rounded-3xl border-2 border-white bg-white/10 p-4 shadow-glow-white sm:p-5">
                 <div className="flex items-center gap-2">
                   <IconCheck className="h-6 w-6 text-glow" />
                   <span className="font-display text-xl font-bold text-white">
-                    {task.kind === 'cleanSet'
-                      ? 'All cleaned up.'
-                      : task.kind === 'orderSteps'
-                        ? 'Perfect order.'
-                        : task.kind === 'pickBetter'
-                          ? 'That is the stronger prompt.'
-                          : 'Correct.'}{' '}
-                    Bolt saved it.
+                    {lineFor(section.boss ? BOSS_HIT : PRAISE, `${stationId}-${task.id}`)}
                   </span>
                   {remaining !== null && (
-                    <span className="ml-auto animate-pop-in font-mono text-xs font-bold uppercase tracking-widest text-glow">
-                      belt +{SURGE_BONUS_MS / 1000}s
+                    <span className="ml-auto font-mono text-xs font-bold uppercase tracking-widest text-glow">
+                      +{level.bonus}s
                     </span>
                   )}
                 </div>
@@ -1253,9 +1119,8 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                   type="button"
                   onClick={nextTask}
                   className="btn btn-primary mt-3 gap-2 px-6 py-3 text-lg"
-                  aria-label={taskIndex < taskCount - 1 ? 'Next task' : 'Finish this part'}
                 >
-                  {taskIndex < taskCount - 1 ? 'Next task' : 'Finish this part'}
+                  {taskIndex < taskCount - 1 ? 'Next round' : 'Finish this part'}
                   <IconChevron className="h-5 w-5" />
                 </button>
               </div>
@@ -1265,25 +1130,21 @@ export default function StationPlayer({ stationId, progress, onBack, onSectionCo
                 style={{ animation: 'fade-in 0.25s ease-out both' }}
               >
                 <p className="font-display text-lg font-bold text-danger-400">
-                  Not quite. Have another go.
+                  {section.boss
+                    ? `Ouch. ${lives} ${lives === 1 ? 'life' : 'lives'} left.`
+                    : lineFor(MISS, `${task.id}-${attempt}`)}
                 </p>
                 <p className="mt-1 text-white/85">{hint}</p>
               </div>
             ) : (
               <div className="rounded-3xl border border-white/10 bg-navy-900/50 p-4 text-center font-mono text-xs uppercase tracking-[0.18em] text-white/50 sm:p-5">
-                {remaining !== null
-                  ? 'One slip costs a star · the belt is still running'
-                  : 'A wrong pick costs a star, never the run'}
+                {section.boss
+                  ? 'Every mistake costs a life'
+                  : remaining !== null
+                    ? 'Right answers add time to the clock'
+                    : 'Mistakes cost stars, but you can keep going'}
               </div>
             )}
-          </div>
-
-          {/* Bolt reaction on small screens */}
-          <div className="mt-6 flex flex-col items-center gap-2 sm:hidden">
-            <span className="max-w-xs rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
-              {boltLine}
-            </span>
-            <Bolt mood={boltMood} size="6rem" waving={solved} />
           </div>
         </div>
       </div>

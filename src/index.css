@@ -26,12 +26,12 @@
      with a 16px root, so `1rem` tracks BOTH viewport axes: every rem-based
      size (text, spacing, character sizes, dialogue box) occupies the same
      fraction of the screen on any window, which keeps the layout identical
-     from a 4K monitor down to a phone. Capped at 16px so large monitors keep
-     exactly the look they had, and floored at 12px so type never gets
+     from a laptop up to a large monitor. Floored at 12px so type never gets
      unreadably small on narrow screens (below the floor the regular
-     responsive breakpoints take over). */
+     responsive breakpoints take over), and capped at 30px so a 4K screen at
+     100% zoom doesn't blow it up past what anyone sits close enough to read. */
   html {
-    font-size: clamp(12px, min(1.1111vw, 1.7778vh), 16px);
+    font-size: clamp(12px, min(1.1111vw, 1.7778vh), 30px);
   }
 
   html,
@@ -616,7 +616,7 @@
     filter: brightness(1.6);
   }
   100% {
-    opacity: 0.2;
+    opacity: 0.55;
     transform: scale(0.85);
     filter: none;
   }
@@ -850,11 +850,203 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Relight: a district getting its power back.
+   Windows flash white and settle to their lit color, the rooftop beacons come
+   on, a beam of light drops onto the district and fireworks go off over it.
+   --------------------------------------------------------------------------- */
+@keyframes win-on {
+  0% {
+    fill: #12264c;
+  }
+  40% {
+    fill: #ffffff;
+  }
+  100% {
+    fill: var(--lit, #9cc8ff);
+  }
+}
+@keyframes beacon-on {
+  0% {
+    fill: #12264c;
+  }
+  50% {
+    fill: #ffffff;
+  }
+  100% {
+    fill: #ef4444;
+  }
+}
+@keyframes district-bloom {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes beam-drop {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  25% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+@keyframes burst-flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 50%) scale(0.2);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, 50%) scale(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 50%) scale(0.6);
+  }
+}
+@keyframes spark-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 50%);
+  }
+  10% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(50% + var(--dy) + 1.5rem)) scale(0.4);
+  }
+}
+/* A bulb on the relight screen: dark, a white flash, then a steady glow */
+@keyframes bulb-ignite {
+  0% {
+    background: #12264c;
+    box-shadow: none;
+    transform: scale(1);
+  }
+  30% {
+    background: #ffffff;
+    box-shadow: 0 0 40px 14px rgba(255, 255, 255, 0.85);
+    transform: scale(1.35);
+  }
+  100% {
+    background: #9cc8ff;
+    box-shadow: 0 0 18px 4px rgba(156, 200, 255, 0.8);
+    transform: scale(1);
+  }
+}
+@keyframes ring-out {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+/* Stars drop in and bounce */
+@keyframes star-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(0.3) rotate(-40deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.3) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+/* Panels slide up into place */
+@keyframes rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* A soft light sweep across a word */
+@keyframes shine {
+  0% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+/* Letters of the title switching on one at a time */
+@keyframes letter-on {
+  0% {
+    opacity: 0.08;
+    text-shadow: none;
+  }
+  30% {
+    opacity: 1;
+    color: #ffffff;
+    text-shadow:
+      0 0 24px rgba(255, 255, 255, 0.95),
+      0 0 60px rgba(156, 200, 255, 0.8);
+  }
+  45% {
+    opacity: 0.35;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* "Lumen is back" fades up while the city lights, then makes room */
+@keyframes finale-title {
+  0%,
+  25% {
+    opacity: 0;
+    transform: scale(0.92);
+    letter-spacing: 0.45em;
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.2em;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    /* Long entrance delays would otherwise leave things hidden at their first
+       keyframe, so reduced-motion players see every end state at once. */
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }

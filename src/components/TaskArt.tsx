@@ -164,14 +164,12 @@ export default function TaskArt({ task }: { task: Task }) {
     return <PhotoPlate src={task.image} alt={`Sample photo tagged “${label}”`} caption={caption} />
   }
 
+  if (task.kind !== 'fixLabel' && task.kind !== 'sortCrate' && task.kind !== 'judgeClaim') {
+    return null
+  }
+
   const name =
-    task.kind === 'fixLabel'
-      ? task.badLabel
-      : task.kind === 'sortCrate'
-        ? task.label
-        : task.kind === 'judgeClaim'
-          ? task.claim
-          : task.id
+    task.kind === 'fixLabel' ? task.badLabel : task.kind === 'sortCrate' ? task.label : task.claim
 
   return (
     <Plate caption={caption}>

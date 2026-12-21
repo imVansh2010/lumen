@@ -50,7 +50,7 @@ export const BEATS: Beat[] = [
     visual: 'city',
     speaker: 'echo',
     mood: 'happy',
-    text: "Hi, I'm Echo. I keep the lights on, the trains running and the water warm.",
+    text: "Hi, I'm Echo. I run pretty much everything in Lumen, from the trains to the hot water in your shower.",
     sfx: 'chime',
   },
   {
@@ -58,7 +58,7 @@ export const BEATS: Beat[] = [
     chapter: 'Meet Lumen',
     visual: 'city',
     speaker: 'narrator',
-    text: 'Echo is not magic. She learns from every picture, message and question she gets.',
+    text: "Echo isn't magic. Everything she knows, she learned from pictures, messages and questions people sent her.",
   },
 
   /* ------------------------ 2 · The Festival of Ideas --------------------- */
@@ -77,7 +77,7 @@ export const BEATS: Beat[] = [
     visual: 'festival',
     speaker: 'echo',
     mood: 'happy',
-    text: 'Send it all in. The more I learn, the more I can help.',
+    text: 'Keep it coming! Every new thing I learn makes me better at my job.',
     sfx: 'upload',
   },
   {
@@ -94,7 +94,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'It started with one fake photo, passed off as real. Nobody checked.',
+    text: 'It started with a fake photo. Someone uploaded it as real, and Echo believed it.',
     fx: ['shake'],
     sfx: 'whoosh',
   },
@@ -103,7 +103,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'Then one anonymous claim spread as fact, and an urgent post told everyone to act.',
+    text: 'Then came a rumor nobody could trace, and a post in all caps telling everyone to panic.',
     fx: ['alert'],
   },
   {
@@ -112,7 +112,7 @@ export const BEATS: Beat[] = [
     visual: 'chaos',
     speaker: 'echo',
     mood: 'glitch',
-    text: "Wait. Loud doesn't mean true. And someone posted my private code. That's a break-in.",
+    text: 'Wait. Nobody checked any of this. And someone just posted my private code where anyone can see it.',
     fx: ['shake'],
     sfx: 'alarm',
   },
@@ -121,7 +121,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'A fake photo, a rumour and a leaked code, all treated as facts.',
+    text: 'Echo learned from all of it, even the code that never should have been posted.',
   },
   {
     id: 'c3-5',
@@ -138,7 +138,16 @@ export const BEATS: Beat[] = [
     visual: 'blackout',
     speaker: 'echo',
     mood: 'worried',
-    text: "I don't trust my own answers now. Lumen, I'm sorry. I need help.",
+    text: "I can't trust my own answers right now. I'm sorry, everyone. I'm going to need help with this.",
+  },
+  {
+    id: 'c3-7',
+    chapter: 'Bad Data, Bad Answers',
+    visual: 'blackout',
+    speaker: 'echo',
+    mood: 'glitch',
+    text: "Part of me is still stuck on the bad stuff. I call that part the glitch, and it really doesn't want to be fixed.",
+    fx: ['shake'],
   },
 
   /* --------------------------- 4 · Bolt Wakes Up -------------------------- */
@@ -178,7 +187,7 @@ export const BEATS: Beat[] = [
     visual: 'meetBolt',
     speaker: 'trainer',
     mood: 'happy',
-    text: "Good thing I'm here. Hello, Bolt. I'm your trainer.",
+    text: "Hi, Bolt. I'm your trainer. We've got a whole city to fix.",
   },
   {
     id: 'c4-6',
@@ -195,7 +204,7 @@ export const BEATS: Beat[] = [
     chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'narrator',
-    text: 'Lumen is split into districts. Each one needs a lesson about how AI thinks.',
+    text: 'Lumen has six districts, and each one needs a different lesson before its lights come back.',
     sfx: 'chime',
   },
   {
@@ -204,7 +213,7 @@ export const BEATS: Beat[] = [
     visual: 'plan',
     speaker: 'echo',
     mood: 'worried',
-    text: "Teach Bolt one lesson per district. He'll pass it on to me, and my lights come back.",
+    text: "Teach Bolt what each district needs. He'll pass it on to me.",
     fx: ['sparks'],
   },
   {
@@ -212,7 +221,7 @@ export const BEATS: Beat[] = [
     chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'narrator',
-    text: "Lesson one: AI learns from examples. That's called data and training.",
+    text: "Every district ends with a Check-In against the glitch. Win it, and that district's lights come back on.",
   },
   {
     id: 'c5-4',

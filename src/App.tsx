@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { readDevFlag, type DevStart } from './game/dev'
+import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
 import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
 import {
+  cityLevels,
   completeSection,
   lightArray,
   loadProgress,
@@ -10,12 +13,20 @@ import {
 } from './game/progress'
 import type { Progress } from './game/progress'
 import { useReducedMotion } from './hooks/useReducedMotion'
+import { LEVELS, loadLevel, saveLevel, type Level } from './game/difficulty'
+import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
+import { districtOnline } from './game/progress'
+import { STATION_IDS } from './story/districts'
+import LevelPicker from './components/LevelPicker'
+import BrainScan from './components/BrainScan'
 import TitleScreen from './components/TitleScreen'
 import Stage from './components/Stage'
 import StationMap from './components/StationMap'
 import StationPlayer from './components/StationPlayer'
+import DevPanel from './components/DevPanel'
+import SkyCity from './components/visuals/SkyCity'
 
-type Screen = 'title' | 'story' | 'map' | 'station'
+type Screen = 'title' | 'story' | 'map' | 'station' | 'scan'
 
 const SOUND_KEY = 'lumen.sound'
 
@@ -43,6 +54,15 @@ export default function App() {
   const [stationId, setStationId] = useState(1)
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [sound, setSound] = useState(() => readBool(SOUND_KEY, true))
+  const [level, setLevel] = useState<Level | null>(loadLevel)
+  const [pickingLevel, setPickingLevel] = useState(false)
+  const [scan, setScan] = useState<ScanRecord>(loadScan)
+  const [scanMode, setScanMode] = useState<'pre' | 'post'>('pre')
+  // Test tools (only with ?dev in the address).
+  const [dev] = useState(readDevFlag)
+  const [devUnlock, setDevUnlock] = useState(false)
+  const [devStart, setDevStart] = useState<DevStart | null>(null)
+  const [jumpKey, setJumpKey] = useState(0)
 
   useEffect(() => {
     setAudioEnabled(sound)
@@ -97,8 +117,24 @@ export default function App() {
 
   const openStation = useCallback((id: number) => {
     sfx.click()
+    setDevStart(null)
     setStationId(id)
     setScreen('station')
+  }, [])
+
+  const devJump = useCallback((id: number, start: DevStart) => {
+    setDevStart(start)
+    setStationId(id)
+    setJumpKey((k) => k + 1)
+    setScreen('station')
+  }, [])
+
+  const devMarkDone = useCallback((id: number) => {
+    setProgress((p) => {
+      let next = p
+      for (let i = 0; i < sectionCount(id); i++) next = completeSection(next, id, i, 3)
+      return next
+    })
   }, [])
 
   const handleSectionComplete = useCallback((id: number, sectionIndex: number, stars: number) => {
@@ -123,6 +159,47 @@ export default function App() {
     setProgress(resetProgress())
     setStationId(1)
   }, [])
+
+  const chooseLevel = useCallback((l: Level) => {
+    sfx.chime()
+    setLevel(l)
+    saveLevel(l)
+    setPickingLevel(false)
+  }, [])
+
+  const openScan = useCallback((mode: 'pre' | 'post') => {
+    sfx.click()
+    setScanMode(mode)
+    setScreen('scan')
+  }, [])
+
+  const finishScan = useCallback(
+    (result: ScanResult) => {
+      setScan((r) => {
+        const next = scanMode === 'pre' ? { ...r, pre: result } : { ...r, post: result }
+        saveScan(next)
+        return next
+      })
+    },
+    [scanMode],
+  )
+
+  const leaveScan = useCallback(() => {
+    // Leaving the first scan without taking it counts as skipping it, so the
+    // map stops offering it up front.
+    if (scanMode === 'pre') {
+      setScan((r) => {
+        if (r.pre) return r
+        const next = { ...r, skippedPre: true }
+        saveScan(next)
+        return next
+      })
+    }
+    sfx.map()
+    setScreen('map')
+  }, [scanMode])
+
+  const allOnline = STATION_IDS.every((id) => districtOnline(progress, id))
 
   const toggleSound = useCallback(() => {
     sfx.click()
@@ -158,26 +235,71 @@ export default function App() {
       )}
 
       {screen === 'map' && (
-        <div className="h-full w-full overflow-y-auto">
+        /* The city behind the map shows how far the player has got: every
+           finished part leaves more windows lit. */
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <SkyCity levels={cityLevels(progress)} clearTop={0.5} />
+          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/90 via-navy-950/75 to-navy-950/40" />
+        </div>
+      )}
+
+      {screen === 'map' && (
+        <div className="relative h-full w-full animate-fade-in overflow-y-auto">
           <StationMap
             progress={progress}
+            level={level ? LEVELS[level] : null}
+            scan={scan}
+            allOnline={allOnline}
+            onOpenScan={openScan}
+            onChangeLevel={() => setPickingLevel(true)}
             onOpenStation={openStation}
             onReplayIntro={replay}
             onResetProgress={resetStations}
+            unlockAll={devUnlock}
           />
+          {(level === null || pickingLevel) && (
+            <LevelPicker
+              current={level}
+              onPick={chooseLevel}
+              onClose={level ? () => setPickingLevel(false) : undefined}
+            />
+          )}
+        </div>
+      )}
+
+      {screen === 'scan' && (
+        <div className="h-full w-full animate-fade-in overflow-y-auto">
+          <BrainScan mode={scanMode} record={scan} onFinish={finishScan} onExit={leaveScan} />
         </div>
       )}
 
       {screen === 'station' && (
-        <div className="h-full w-full overflow-y-auto">
+        <div className="h-full w-full animate-fade-in overflow-y-auto">
           <StationPlayer
-            key={stationId}
+            key={`${stationId}-${jumpKey}`}
             stationId={stationId}
             progress={progress}
+            level={LEVELS[level ?? 'pro']}
             onBack={backToMap}
             onSectionComplete={handleSectionComplete}
+            start={devStart ?? undefined}
+            dev={dev}
           />
         </div>
+      )}
+
+      {dev && (
+        <DevPanel
+          unlockAll={devUnlock}
+          onToggleUnlock={() => setDevUnlock((u) => !u)}
+          onJump={devJump}
+          onMarkDone={devMarkDone}
+          onFinale={() => {
+            const last = STATION_IDS[STATION_IDS.length - 1]
+            devJump(last, { section: sectionCount(last) - 1, task: 0, phase: 'done' })
+          }}
+          onReset={resetStations}
+        />
       )}
     </div>
   )
