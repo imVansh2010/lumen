@@ -319,50 +319,7 @@
   }
 }
 
-/* Clouds sway gently in their own lane. Fixed, evenly-spread anchor points
-   keep the sky balanced; the sway adds life without letting a cloud drift over
-   Echo or bunch up on one side. */
-@keyframes cloud-sway {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(var(--sway, 26px));
-  }
-}
-
-/* Aurora ribbons sway behind the skyline */
-@keyframes aurora-sway {
-  0%,
-  100% {
-    transform: translateX(-5%) skewX(-8deg) scaleY(1);
-    opacity: 0.5;
-  }
-  50% {
-    transform: translateX(5%) skewX(7deg) scaleY(1.18);
-    opacity: 0.85;
-  }
-}
-
-/* A shooting star: fades in, streaks along the vector given by the star's
-   own --dx/--dy custom properties, and is gone. Played once per star — the
-   spawner in SkyCity picks a fresh spot and moment for each one. */
-@keyframes shoot {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  12% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy));
-  }
-}
-
-/* City windows twinkle */
+/* The light on Bolt's antenna */
 @keyframes twinkle {
   0%,
   100% {
@@ -515,10 +472,6 @@
     opacity: 0;
   }
 }
-/* The light on top of the Relay Tower */
-.beacon {
-  animation: twinkle 2.4s ease-in-out infinite;
-}
 /* A new beat slides in instead of cutting hard — easier to follow */
 @keyframes scene-in {
   from {
@@ -641,23 +594,17 @@
     opacity: 1;
   }
 }
-@keyframes power-dim {
+
+/* From one level of light to another, both given by the element. */
+@keyframes power-shift {
   from {
-    opacity: 1;
+    opacity: var(--from);
   }
   to {
-    opacity: var(--from, 0);
+    opacity: var(--to);
   }
 }
-@keyframes power-flare {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.9;
-  }
-}
+
 @keyframes bulb-pulse {
   0%,
   100% {

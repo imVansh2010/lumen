@@ -9,11 +9,26 @@ function keyOf(p: number, s: number) {
 }
 
 function isFlag(seg: Segment): seg is { text: string; flag: string } {
-  return typeof seg !== 'string'
+  return typeof seg !== 'string' && 'flag' in seg
 }
 
+const textOf = (seg: Segment) => (typeof seg === 'string' ? seg : seg.text)
+
+/** The sender's place among the clues. Body pieces are "paragraph-piece". */
+const FROM = 'from'
+const PLAIN_SENDER = 'Nothing odd about the sender.'
+
 /** The frame around the text: an inbox, a feed, a chatbot reply or a page. */
-function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
+function Frame({
+  task,
+  sender,
+  children,
+}: {
+  task: HotspotTask
+  /** The From line of an email, ready to tap. */
+  sender: ReactNode
+  children: ReactNode
+}) {
   const h = task.header ?? {}
   if (task.frame === 'email') {
     return (
@@ -28,7 +43,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
           {h.from && (
             <p>
               <span className="font-semibold text-navy-950/50">From </span>
-              {h.from}
+              {sender}
             </p>
           )}
           {h.subject && <p className="text-base font-bold">{h.subject}</p>}
@@ -45,7 +60,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
             {h.avatar ?? '🙂'}
           </span>
           <div>
-            <p className="font-bold leading-tight">{h.from}</p>
+            <p className="font-bold leading-tight">{textOf(h.from ?? '')}</p>
             {h.meta && <p className="text-xs text-navy-950/50">{h.meta}</p>}
           </div>
           <span className="ml-auto rounded-full bg-danger-600 px-2 py-0.5 text-sm font-bold text-white">
@@ -74,7 +89,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
             {h.avatar ?? '🤖'}
           </span>
           <div className="space-y-3 rounded-2xl rounded-tl-sm border border-glow/25 bg-navy-800/90 px-4 py-3 text-base leading-relaxed text-white/90">
-            {h.from && <p className="text-sm text-glow/70">{h.from}</p>}
+            {h.from && <p className="text-sm text-glow/70">{textOf(h.from)}</p>}
             {children}
           </div>
         </div>
@@ -95,10 +110,12 @@ export default function Hotspot({
   solved,
   level,
   onMistake,
+  onProgress,
   onSolved,
 }: MechanicProps<HotspotTask>) {
   const flags = useMemo(() => {
     const out: string[] = []
+    if (task.header?.from && isFlag(task.header.from)) out.push(FROM)
     task.body.forEach((para, p) =>
       para.forEach((seg, s) => {
         if (isFlag(seg)) out.push(keyOf(p, s))
@@ -119,11 +136,11 @@ export default function Hotspot({
 
   const finishIfDone = (nextFound: string[]) => {
     if (nextFound.length === flags.length && (!task.verdict || called)) onSolved()
+    else onProgress()
   }
 
-  const tap = (p: number, s: number, seg: Segment) => {
+  const tap = (k: string, seg: Segment) => {
     if (solved) return
-    const k = keyOf(p, s)
     if (found.includes(k) || cleared.includes(k)) return
     if (isFlag(seg)) {
       sfx.stamp()
@@ -131,6 +148,10 @@ export default function Hotspot({
       setFound(next)
       setNote(null)
       finishIfDone(next)
+    } else if (typeof seg !== 'string' || k === FROM) {
+      sfx.click()
+      setCleared((c) => [...c, k])
+      setNote(typeof seg === 'string' ? PLAIN_SENDER : seg.note)
     } else {
       setCleared((c) => [...c, k])
       setShake(k)
@@ -147,6 +168,7 @@ export default function Hotspot({
     if (left > 0) {
       sfx.click()
       setCalled(true)
+      onProgress()
       setNote(
         level.clueCount
           ? `Right call. Now show Bolt the evidence so he learns it: ${left} more ${left === 1 ? 'clue' : 'clues'}.`
@@ -161,45 +183,39 @@ export default function Hotspot({
     .filter((k) => found.includes(k))
     .map((k) => {
       const [p, s] = k.split('-').map(Number)
-      const seg = task.body[p][s]
-      return isFlag(seg) ? seg.flag : ''
+      const seg = k === FROM ? task.header?.from : task.body[p][s]
+      return seg && isFlag(seg) ? seg.flag : ''
     })
+
+  const piece = (k: string, seg: Segment) => {
+    const hit = found.includes(k) || (solved && isFlag(seg))
+    const seen = cleared.includes(k)
+    const idle = light ? 'hover:bg-navy-500/15' : 'hover:bg-white/10'
+    const spent = light ? 'text-navy-950/50' : 'text-white/50'
+    return (
+      <button
+        type="button"
+        disabled={solved}
+        onClick={() => tap(k, seg)}
+        className={`rounded px-0.5 text-left transition-colors ${
+          hit ? 'bg-danger-600 text-white' : seen ? spent : idle
+        }`}
+        style={shake === k ? { animation: 'nope 0.45s ease-in-out' } : undefined}
+        onAnimationEnd={() => setShake(null)}
+      >
+        {textOf(seg)}
+      </button>
+    )
+  }
 
   return (
     <div className="mt-6">
-      <Frame task={task}>
+      <Frame task={task} sender={task.header?.from && piece(FROM, task.header.from)}>
         {task.body.map((para, p) => (
           <p key={p}>
-            {para.map((seg, s) => {
-              const k = keyOf(p, s)
-              const text = isFlag(seg) ? seg.text : seg
-              const hit = found.includes(k) || (solved && isFlag(seg))
-              const miss = cleared.includes(k)
-              return (
-                <span key={k}>
-                  <button
-                    type="button"
-                    disabled={solved}
-                    onClick={() => tap(p, s, seg)}
-                    className={`rounded px-0.5 text-left transition-colors ${
-                      hit
-                        ? 'bg-danger-600 text-white'
-                        : miss
-                          ? light
-                            ? 'text-navy-950/40'
-                            : 'text-white/40'
-                          : light
-                            ? 'hover:bg-navy-500/15'
-                            : 'hover:bg-white/10'
-                    }`}
-                    style={shake === k ? { animation: 'nope 0.45s ease-in-out' } : undefined}
-                    onAnimationEnd={() => setShake(null)}
-                  >
-                    {text}
-                  </button>{' '}
-                </span>
-              )
-            })}
+            {para.map((seg, s) => (
+              <span key={s}>{piece(keyOf(p, s), seg)} </span>
+            ))}
           </p>
         ))}
       </Frame>
@@ -244,9 +260,9 @@ export default function Hotspot({
               </button>
             ))}
           </div>
-          {note && <p className="mt-3 text-center text-glow">{note}</p>}
         </div>
       )}
+      {note && !solved && <p className="mt-3 text-center text-glow">{note}</p>}
     </div>
   )
 }

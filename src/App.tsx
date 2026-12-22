@@ -4,7 +4,6 @@ import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
 import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
 import {
-  cityLevels,
   completeSection,
   districtOnline,
   lightArray,
@@ -24,7 +23,7 @@ import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
 import StationPlayer from './components/station/StationPlayer'
 import DevPanel from './components/DevPanel'
-import SkyCity from './components/visuals/city/SkyCity'
+import Skyline from './components/visuals/skyline/Skyline'
 import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/LaunchSequence'
 
 type Screen = 'title' | 'story' | 'map' | 'station' | 'scan'
@@ -269,10 +268,10 @@ export default function App() {
 
       {screen === 'map' && (
         /* The city behind the map shows how far the player has got: every
-           finished part leaves more windows lit. */
+           finished part leaves another piece of it lit. */
         <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <SkyCity levels={cityLevels(progress)} clearTop="50vh" />
-          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/90 via-navy-950/75 to-navy-950/40" />
+          <Skyline lights={lightArray(progress)} />
+          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/90 to-navy-950/80" />
         </div>
       )}
 

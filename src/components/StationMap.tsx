@@ -3,6 +3,7 @@ import { STATIONS } from '../story/districts'
 import { sectionCount } from '../game/stations'
 import {
   districtLights,
+  lightArray,
   stationStars,
   maxStars,
   stationUnlocked,
@@ -13,6 +14,7 @@ import type { Progress } from '../game/progress'
 import type { LevelRules } from '../game/difficulty'
 import { SCAN, type ScanRecord } from '../game/scan'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
+import { usePortraits } from './visuals/city/usePortraits'
 import TestBar from './TestBar'
 import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
@@ -90,6 +92,7 @@ export default function StationMap({
   onSkipStation,
 }: Props) {
   const lightsOn = totalLights(progress)
+  const portraits = usePortraits(lightArray(progress), 440, 330)
   const lightsTotal = totalLightsPossible()
   const nextStation = STATIONS.find((s) => districtLights(progress, s.id) < sectionCount(s.id))
   // Wiping every light is destructive, so the control asks once before it
@@ -179,18 +182,29 @@ export default function StationMap({
                     : 'cursor-not-allowed border-white/10 bg-navy-900'
                 }`}
               >
-                <div className="flex items-center gap-4">
-                  <span
-                    className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl border-2 ${
-                      unlocked
-                        ? online
-                          ? 'border-glow bg-glow text-navy-950'
-                          : 'border-white bg-white text-navy-950'
-                        : 'border-white/20 bg-navy-800 text-white/60'
+                {portraits[index] && (
+                  <img
+                    src={portraits[index]}
+                    alt=""
+                    className={`pointer-events-none absolute right-0 top-0 w-[42%] animate-fade-in lg:w-[33%] xl:w-[47%] [mask-image:linear-gradient(#000_74%,transparent_98%)] transition-transform duration-300 ${
+                      unlocked ? 'group-hover:scale-105' : ''
                     }`}
-                  >
-                    <IconStation kind={s.icon} className="h-8 w-8" />
-                  </span>
+                  />
+                )}
+                <div className="relative flex items-center gap-4">
+                  {!portraits[index] && (
+                    <span
+                      className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl border-2 ${
+                        unlocked
+                          ? online
+                            ? 'border-glow bg-glow text-navy-950'
+                            : 'border-white bg-white text-navy-950'
+                          : 'border-white/20 bg-navy-800 text-white/60'
+                      }`}
+                    >
+                      <IconStation kind={s.icon} className="h-8 w-8" />
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-base font-medium text-glow/60">Station {s.id}</span>
@@ -209,13 +223,13 @@ export default function StationMap({
                 </div>
 
                 <p
-                  className={`mb-6 mt-5 text-xl [@media(max-height:680px)]:mb-5 [@media(max-height:680px)]:mt-4 ${unlocked ? 'text-glow' : 'text-glow/50'}`}
+                  className={`relative mb-6 mt-5 text-xl [@media(max-height:680px)]:mb-5 [@media(max-height:680px)]:mt-4 ${unlocked ? 'text-glow' : 'text-glow/50'}`}
                 >
                   {s.lesson}
                 </p>
 
                 {unlocked ? (
-                  <div className="mt-auto flex items-center gap-4 whitespace-nowrap">
+                  <div className="relative mt-auto flex items-center gap-4 whitespace-nowrap">
                     <span role="img" aria-label={`${lights} of ${total} lights on`}>
                       <Bulbs lit={lights} total={total || LIGHTS_PER_DISTRICT} />
                     </span>
@@ -232,7 +246,7 @@ export default function StationMap({
                     </span>
                   </div>
                 ) : (
-                  <p className="mt-auto flex items-center gap-2 text-base font-medium text-white/45">
+                  <p className="relative mt-auto flex items-center gap-2 text-base font-medium text-white/45">
                     <IconLock className="h-4 w-4 shrink-0" /> Locked
                   </p>
                 )}

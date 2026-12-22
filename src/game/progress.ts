@@ -114,26 +114,7 @@ export function totalLightsPossible(): number {
   return STATION_IDS.reduce((sum, id) => sum + sectionCount(id), 0)
 }
 
-/** Per-district light counts, in station order — handy for the power grid. */
+/** Per-district light counts, in station order — for the city and the power grid. */
 export function lightArray(progress: Progress): number[] {
   return STATION_IDS.map((id) => districtLights(progress, id))
-}
-
-/** How much of each district is lit (0..1), in station order, for the
-    skyline. `override` swaps in a light count for one station, e.g. the part
-    that was just finished before the save catches up. */
-export function cityLevels(
-  progress: Progress,
-  overrideStation?: number,
-  overrideLights?: number,
-): number[] {
-  return STATION_IDS.map((id) => {
-    const total = sectionCount(id)
-    if (total === 0) return 0
-    const lit =
-      id === overrideStation && overrideLights !== undefined
-        ? overrideLights
-        : districtLights(progress, id)
-    return Math.min(1, lit / total)
-  })
 }

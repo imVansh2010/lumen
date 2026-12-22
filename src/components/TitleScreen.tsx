@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import SkyCity from './visuals/city/SkyCity'
-import type { PowerBand } from './visuals/city/power'
+import Skyline from './visuals/skyline/Skyline'
+import { warmUpCity } from './visuals/city/load'
+import { FULL_POWER, NO_POWER } from './visuals/city/shows'
 import EchoOrb from './visuals/EchoOrb'
 import { StoryTopBar } from './story/Controls'
 import { useTypewriter } from '../hooks/useTypewriter'
@@ -23,15 +24,8 @@ interface Props {
    The last line is the cue that the button is about to land. */
 const BOOT_LINES = ['> connecting to lumen', '> checking all six districts', '> ready when you are']
 
-/* The city wakes up with the console: it starts dark and each district powers
-   on in turn, left to right, while the boot log prints. */
-const WAKE_BANDS: PowerBand[] = Array.from({ length: 6 }, (_, i) => ({
-  district: i,
-  lo: 0,
-  hi: 1,
-  delay: 1.2 + i * 0.55,
-  sweep: 0.55,
-}))
+/** Seconds until district `d` wakes up. */
+const wakeAt = (d: number) => 0.9 + d * 0.5
 
 const WORDMARK = 'LUMEN'
 /** Milliseconds per revealed character. */
@@ -73,6 +67,11 @@ export default function TitleScreen({
   const printed = reduced ? BOOT_LINES : BOOT_LINES.slice(0, lineIndex)
 
   // Walk down the log once the current line has finished printing.
+  // The console is done and only waits for a click: a good moment to build the 3D city.
+  useEffect(() => {
+    if (ready) warmUpCity()
+  }, [ready])
+
   useEffect(() => {
     if (reduced || !done || lineIndex >= lastLine) return
     const id = window.setTimeout(() => setLineIndex((i) => i + 1), LINE_GAP_MS)
@@ -103,7 +102,9 @@ export default function TitleScreen({
         className="absolute inset-0"
         style={launching ? { animation: 'launch-zoom 1s ease-in both' } : undefined}
       >
-        <SkyCity bands={reduced ? [] : WAKE_BANDS} />
+        {/* The city wakes up with the console: each district powers on in turn while the
+          boot log prints. */}
+        <Skyline lights={FULL_POWER} before={NO_POWER} at={wakeAt} still={reduced} />
       </div>
 
       {/* Dark scrim keeps the console text crisp over the busy sky */}

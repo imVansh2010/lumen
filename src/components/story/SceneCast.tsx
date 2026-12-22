@@ -20,9 +20,8 @@ function CharacterSpot({ active, children }: { active: boolean; children: ReactN
     <div
       className="relative transition-all duration-500"
       style={{
-        opacity: active ? 1 : 0.72,
         transform: active ? 'scale(1.04)' : 'scale(0.94)',
-        filter: active ? 'none' : 'brightness(0.9)',
+        filter: active ? 'none' : 'brightness(0.72)',
       }}
     >
       {active && (

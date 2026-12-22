@@ -96,10 +96,12 @@ interface PickBetterTask {
 
 /* ------------------------------ Hands-on kinds ----------------------------- */
 
-/** One piece of a hotspot text. A plain string is a normal, innocent piece;
-    an object with `flag` is a clue the player has to find. Both are tappable,
-    so the player has to read instead of hunting for the odd-looking bit. */
-export type Segment = string | { text: string; flag: string }
+/** One piece of a hotspot text. A plain string is a normal, innocent piece; an
+    object with `flag` is a clue the player has to find. All of them are tappable,
+    so the player has to read instead of hunting for the odd-looking bit. A piece
+    with `note` proves nothing either way, like a greeting: tapping it explains
+    that and costs nothing. */
+export type Segment = string | { text: string; flag: string } | { text: string; note: string }
 
 /** Find every clue hidden in an email, a post, a chat answer or a diary.
     Optionally finish with a verdict (spam or real, post or edit). */
@@ -107,8 +109,9 @@ export interface HotspotTask {
   kind: 'hotspot'
   id: string
   frame: 'email' | 'post' | 'answer' | 'diary' | 'text'
-  /** Header lines shown above the body, e.g. sender and subject. */
-  header?: { from?: string; subject?: string; avatar?: string; meta?: string }
+  /** Header lines shown above the body, e.g. sender and subject. In an email the
+      sender can be tapped too, and tapping it is never a slip. */
+  header?: { from?: Segment; subject?: string; avatar?: string; meta?: string }
   question: string
   /** Paragraphs, each a list of segments. */
   body: Segment[][]
@@ -195,7 +198,13 @@ export interface ChatTask {
   question: string
   turns: {
     them: string[]
-    replies: { text: string; good: boolean; result: string }[]
+    replies: {
+      text: string
+      good: boolean
+      /** Sensible, but it doesn't settle anything: shows its result and costs nothing. */
+      okay?: boolean
+      result: string
+    }[]
   }[]
   why: string
 }
@@ -210,6 +219,94 @@ export interface PasswordTask {
   pieces: { text: string; personal?: string; common?: boolean }[]
   /** How many pieces at most. */
   maxPieces: number
+  why: string
+}
+
+/** Set how much each clue is worth, then see what the scores decide. */
+export interface TuneWeightsTask {
+  kind: 'tuneWeights'
+  id: string
+  question: string
+  /** `start` is the weight the player begins with. */
+  clues: { name: string; start: number }[]
+  step: number
+  /** Items that score at least this much get called `yes`. */
+  threshold: number
+  yes: string
+  no: string
+  items: { gem: Gem; sparkly: boolean; name: string; clues: number[]; truth: boolean }[]
+  why: string
+}
+
+/** Switch rules on and off, run the filter, and count its two kinds of mistakes. */
+export interface BuildFilterTask {
+  kind: 'buildFilter'
+  id: string
+  question: string
+  rules: string[]
+  /** `hits` lists the rules that would catch this email. */
+  mails: { from: string; subject: string; spam: boolean; hits: number[] }[]
+  /** Spam that may still slip through. Real mail must never be blocked. */
+  maxMissed: number
+  why: string
+}
+
+/** A small table of examples. One column gives the result away. */
+export interface FindSignalTask {
+  kind: 'findSignal'
+  id: string
+  question: string
+  columns: string[]
+  outcome: string
+  rows: { cells: string[]; outcome: string }[]
+  /** The column that always matches the outcome. */
+  answer: number
+  /** Said when another column is picked, by column. */
+  misses: Record<number, string>
+  /** A new row to predict once the column is found. */
+  next: { cells: string[]; options: string[]; answer: string }
+  why: string
+}
+
+/** Training data with mistakes in it. Tap every cell that is wrong. */
+export interface MessyTableTask {
+  kind: 'messyTable'
+  id: string
+  question: string
+  columns: string[]
+  rows: string[][]
+  /** Any one of `cells` ([row, column]) finds the mistake. */
+  mistakes: { cells: [number, number][]; label: string }[]
+  why: string
+}
+
+/** A claim, a few ways to check it, and not enough time for all of them. */
+export interface InvestigateTask {
+  kind: 'investigate'
+  id: string
+  emoji: string
+  claim: string
+  source: string
+  question: string
+  checks: { name: string; finds: string }[]
+  /** How many checks the player gets. */
+  limit: number
+  options: string[]
+  answer: string
+  why: string
+}
+
+/** Build a prompt out of pieces without going over the word limit. */
+export interface PackPromptTask {
+  kind: 'packPrompt'
+  id: string
+  goal: string
+  question: string
+  limit: number
+  /** `need` pieces have to be in. `note` is what goes wrong without a needed
+      piece, or with one that should have stayed out. */
+  pieces: { text: string; need: boolean; note: string }[]
+  result: string
   why: string
 }
 
@@ -228,6 +325,12 @@ export type Task =
   | DebugPromptTask
   | ChatTask
   | PasswordTask
+  | TuneWeightsTask
+  | BuildFilterTask
+  | FindSignalTask
+  | MessyTableTask
+  | InvestigateTask
+  | PackPromptTask
 
 export type Difficulty = 'Warm-up' | 'Tricky' | 'Expert' | 'Check-In'
 
@@ -270,13 +373,6 @@ export function promptFor(task: Task): string {
   switch (task.kind) {
     case 'cleanSet':
       return `Tap everything that doesn't belong in "${task.label}"`
-    case 'promptLab':
-    case 'hotspot':
-    case 'quickSort':
-    case 'trainSorter':
-    case 'chat':
-    case 'password':
-      return task.question
     case 'debugPrompt':
       return 'Which part of the prompt let this go wrong?'
     default:

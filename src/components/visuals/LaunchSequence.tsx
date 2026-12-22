@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { random } from './city/cityPlan'
+import { random } from './city/random'
 
 /** Whole move from button press to the story's first line. */
 export const LAUNCH_MS = 2400

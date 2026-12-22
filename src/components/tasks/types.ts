@@ -8,5 +8,7 @@ export interface MechanicProps<T> {
   level: LevelRules
   /** A slip. The message tells the player what went wrong. */
   onMistake: (message: string) => void
+  /** A right step in the middle of a round. Takes the last mistake's message away. */
+  onProgress: () => void
   onSolved: () => void
 }

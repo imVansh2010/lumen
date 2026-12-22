@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Mood } from '../../story/types'
 import { STATIONS } from '../../story/districts'
 import { maxStars, sectionsOf } from '../../game/stations'
 import { STARS_PER_PART, hasTaskArt, promptFor } from '../../game/tasks'
 import { starsFor, trimOptions, type LevelRules } from '../../game/difficulty'
-import { cityLevels, districtLights, sectionStars } from '../../game/progress'
+import { districtLights, sectionStars } from '../../game/progress'
 import type { Progress } from '../../game/progress'
 import { sfx } from '../../game/audio'
 import type { DevStart } from '../../game/dev'
@@ -32,6 +32,12 @@ import PromptLab from '../tasks/PromptLab'
 import DebugPrompt from '../tasks/DebugPrompt'
 import ChatSim from '../tasks/ChatSim'
 import PasswordForge from '../tasks/PasswordForge'
+import TuneWeights from '../tasks/TuneWeights'
+import BuildFilter from '../tasks/BuildFilter'
+import FindSignal from '../tasks/FindSignal'
+import MessyTable from '../tasks/MessyTable'
+import Investigate from '../tasks/Investigate'
+import PackPrompt from '../tasks/PackPrompt'
 import {
   IconArrow,
   IconCheck,
@@ -84,6 +90,8 @@ export default function StationPlayer({
   const [selected, setSelected] = useState<number[]>([])
   const [attempt, setAttempt] = useState(0)
   const [hint, setHint] = useState<string | null>(null)
+  /** A pointer that isn't about a mistake. */
+  const [tip, setTip] = useState<string | null>(null)
   const [boltMood, setBoltMood] = useState<Mood>('blank')
   // A dev jump into a timed part starts with its clock already running.
   const startClock =
@@ -138,6 +146,17 @@ export default function StationPlayer({
     sfx.tick(secondsLeft <= 3)
   }, [secondsLeft, phase])
 
+  // Tall rounds push the feedback off the screen, so bring it into view.
+  const feedback = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (solved || hint) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [solved, hint, attempt])
+  // A new round starts at the top again.
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (phase === 'play') top.current?.scrollIntoView({ block: 'start' })
+  }, [taskIndex, sectionIndex, phase])
+
   const section = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))]
   const task = section?.tasks[Math.min(taskIndex, section.tasks.length - 1)]
 
@@ -174,6 +193,7 @@ export default function StationPlayer({
     setWrongIds([])
     setSelected([])
     setHint(null)
+    setTip(null)
     setBoltMood('blank')
   }
 
@@ -237,6 +257,13 @@ export default function StationPlayer({
       }
     }
     setHint(message)
+    setTip(null)
+  }
+
+  /** A right step on the way, so the last mistake is old news. */
+  const progressed = () => {
+    setHint(null)
+    setBoltMood('blank')
   }
 
   /** Expert players get no nudge on the pick-one tasks, just the miss. */
@@ -327,7 +354,7 @@ export default function StationPlayer({
   const checkSet = () => {
     if (solved || task.kind !== 'cleanSet') return
     if (selected.length === 0) {
-      setHint('Tap the ones that don’t belong, then press Check.')
+      setTip('Tap the ones that don’t belong, then press Check.')
       return
     }
     const wrong = selected.filter((i) => !task.oddOnes.includes(i))
@@ -337,7 +364,8 @@ export default function StationPlayer({
     }
     if (selected.length < task.oddOnes.length) {
       sfx.click()
-      setHint(level.nudges ? 'Good so far. There’s at least one more.' : 'Not done yet.')
+      setHint(null)
+      setTip(level.nudges ? 'Good so far. There’s at least one more.' : 'Not done yet.')
       setBoltMood('happy')
       return
     }
@@ -378,14 +406,23 @@ export default function StationPlayer({
 
   const boltLine = solved
     ? lineFor(BOLT_SOLVED, task.id)
-    : partSlips > 0
+    : hint
       ? 'Hmm. Let’s look again.'
       : lineFor(BOLT_IDLE, `${stationId}${task.id}`)
 
   const partStars = starsFor(partSlips, level)
   const lightsNow = Math.max(districtLights(progress, stationId), sectionIndex + 1)
-  const districtCompleteNow = lightsNow >= sections.length
-  const mech = { task, solved, level, onMistake: mistake, onSolved: succeed }
+  const lightsByDistrict = STATIONS.map((st) =>
+    st.id === stationId ? lightsNow : districtLights(progress, st.id),
+  )
+  const mech = {
+    task,
+    solved,
+    level,
+    onMistake: mistake,
+    onProgress: progressed,
+    onSolved: succeed,
+  }
   const mechKey = `${task.id}-${runKey}-${sectionIndex}`
 
   /* ------------------------------- Renders -------------------------------- */
@@ -454,15 +491,15 @@ export default function StationPlayer({
     return (
       <RelightCeremony
         district={station.name}
+        places={station.places}
         districtIndex={STATIONS.indexOf(station)}
-        levels={cityLevels(progress, stationId, lightsNow)}
+        lights={lightsByDistrict}
         lit={lightsNow}
         lightCount={sections.length}
         part={sectionIndex + 1}
         starsEarned={sectionStarsEarned}
         starsPossible={STARS_PER_PART}
         surgeLost={surgeLost}
-        districtComplete={districtCompleteNow}
         nextPartTitle={next?.title}
         nextDifficulty={next?.difficulty}
         nextSurge={Boolean(next?.surge)}
@@ -478,10 +515,7 @@ export default function StationPlayer({
     return (
       <StationResults
         station={station}
-        lights={STATIONS.map((st) =>
-          st.id === stationId ? lightsNow : districtLights(progress, st.id),
-        )}
-        levels={cityLevels(progress, stationId, lightsNow)}
+        lights={lightsByDistrict}
         stars={totalStars}
         starsPossible={starsPossible}
         onReplay={start}
@@ -491,7 +525,7 @@ export default function StationPlayer({
   }
 
   return (
-    <div className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
+    <div ref={top} className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
       <div className="m-auto w-full max-w-5xl">
         <div className="mb-5 flex items-center justify-between gap-3">
           <button
@@ -672,8 +706,15 @@ export default function StationPlayer({
           {task.kind === 'chat' && <ChatSim key={mechKey} {...mech} task={task} />}
           {task.kind === 'password' && <PasswordForge key={mechKey} {...mech} task={task} />}
 
+          {task.kind === 'tuneWeights' && <TuneWeights key={mechKey} {...mech} task={task} />}
+          {task.kind === 'buildFilter' && <BuildFilter key={mechKey} {...mech} task={task} />}
+          {task.kind === 'findSignal' && <FindSignal key={mechKey} {...mech} task={task} />}
+          {task.kind === 'messyTable' && <MessyTable key={mechKey} {...mech} task={task} />}
+          {task.kind === 'investigate' && <Investigate key={mechKey} {...mech} task={task} />}
+          {task.kind === 'packPrompt' && <PackPrompt key={mechKey} {...mech} task={task} />}
+
           {/* feedback */}
-          <div className="mt-6 min-h-[7.5rem]" aria-live="polite">
+          <div ref={feedback} className="mt-6 min-h-[7.5rem] scroll-mb-4" aria-live="polite">
             {solved ? (
               <div className="animate-fade-in rounded-3xl border border-white/40 bg-navy-700 p-4 sm:p-5">
                 <div className="flex items-center gap-2">
@@ -716,11 +757,12 @@ export default function StationPlayer({
               </div>
             ) : (
               <div className="p-4 text-center text-white/50">
-                {section.boss
-                  ? 'Every mistake costs a life'
-                  : remaining !== null
-                    ? 'Right answers add time to the clock'
-                    : 'Mistakes cost stars, but you can keep going'}
+                {tip ??
+                  (section.boss
+                    ? 'Every mistake costs a life'
+                    : remaining !== null
+                      ? 'Right answers add time to the clock'
+                      : 'Mistakes cost stars, but you can keep going')}
               </div>
             )}
           </div>

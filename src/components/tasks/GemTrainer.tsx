@@ -1,69 +1,10 @@
 import { useState } from 'react'
-import type { Gem, GemColor, TrainSorterTask } from '../../game/tasks'
+import type { Gem, TrainSorterTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { IconCheck, IconCross } from '../ui/icons'
+import GemIcon from './GemIcon'
+import { describeGem } from '../../game/gems'
 import type { MechanicProps } from './types'
-
-const FILL: Record<GemColor, [string, string]> = {
-  blue: ['#60A5FA', '#1D4ED8'],
-  green: ['#4ADE80', '#15803D'],
-  purple: ['#C084FC', '#7E22CE'],
-  red: ['#F87171', '#B91C1C'],
-}
-
-function GemIcon({ gem, className = 'h-14 w-14' }: { gem: Gem; className?: string }) {
-  const [light, dark] = FILL[gem.color]
-  const r = gem.size === 'big' ? 22 : 13
-  const id = `g-${gem.color}`
-  let shape
-  if (gem.shape === 'round') {
-    shape = <circle cx="30" cy="30" r={r} fill={`url(#${id})`} stroke={dark} strokeWidth="2" />
-  } else if (gem.shape === 'square') {
-    shape = (
-      <rect
-        x={30 - r}
-        y={30 - r}
-        width={r * 2}
-        height={r * 2}
-        rx="3"
-        fill={`url(#${id})`}
-        stroke={dark}
-        strokeWidth="2"
-      />
-    )
-  } else {
-    shape = (
-      <polygon
-        points={`30,${30 - r * 1.15} ${30 + r},30 30,${30 + r * 1.15} ${30 - r},30`}
-        fill={`url(#${id})`}
-        stroke={dark}
-        strokeWidth="2"
-      />
-    )
-  }
-  return (
-    <svg viewBox="0 0 60 60" className={className} aria-label={describeGem(gem)} role="img">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={light} />
-          <stop offset="1" stopColor={dark} />
-        </linearGradient>
-      </defs>
-      {shape}
-      <circle
-        cx={30 - r * 0.35}
-        cy={30 - r * 0.4}
-        r={Math.max(2, r * 0.18)}
-        fill="white"
-        opacity="0.7"
-      />
-    </svg>
-  )
-}
-
-function describeGem(g: Gem): string {
-  return `${g.size} ${g.color} ${g.shape} gem`
-}
 
 const FEATURES: (keyof Gem)[] = ['color', 'shape', 'size']
 
@@ -97,6 +38,7 @@ export default function GemTrainer({
   task,
   solved,
   onMistake,
+  onProgress,
   onSolved,
 }: MechanicProps<TrainSorterTask>) {
   const [picked, setPicked] = useState<number[]>([])
@@ -137,6 +79,7 @@ export default function GemTrainer({
     sfx.click()
     setResults(null)
     setLearned(null)
+    onProgress()
     setPicked([])
   }
 

@@ -11,6 +11,7 @@ export default function QuickSort({
   task,
   solved,
   onMistake,
+  onProgress,
   onSolved,
 }: MechanicProps<QuickSortTask>) {
   const [order] = useState(() => shuffle(task.cards.map((_, i) => i)))
@@ -35,6 +36,7 @@ export default function QuickSort({
     const next = index + 1
     setIndex(next)
     if (next >= order.length) onSolved()
+    else onProgress()
   }
 
   useEffect(() => {

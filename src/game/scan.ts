@@ -125,28 +125,28 @@ export const SCAN: ScanQuestion[] = [
     id: 'q7',
     module: 1,
     ...inOrder([
-      'It looks at the songs you’ve played',
-      'It finds what those songs have in common',
-      'It picks a new song you might like',
-      'You skip the song after ten seconds',
-      'It changes what it picks next time',
+      'The recording of your voice comes in',
+      'It takes out the background noise',
+      'It scores every song it knows against the recording',
+      'It picks the song with the highest score',
+      'It checks that the score is high enough to show you',
     ]),
-    q: 'A music app chooses a song for you. Put the steps in order.',
-    why: 'Your songs are the input, and what they have in common is the pattern. The pick is a guess. Your skip is feedback, and the app uses it for the next guess.',
+    q: 'You hum a tune, and an app names the song. Put its steps in order.',
+    why: 'That’s the decision loop: ingest, normalize, score, logic, validate. If the best score is too low, a good app says it isn’t sure.',
   },
   {
     id: 'q8',
     module: 1,
     kind: 'one',
-    q: 'You skip every slow song, but a month later the app still plays just as many. Which part of the loop is most likely broken?',
+    q: 'A delivery robot learned its route in summer and did great. In winter it keeps getting stuck. What’s the best name for the problem?',
     options: [
-      'Feedback: your skips aren’t changing its guesses',
-      'Input: it doesn’t have any songs to look at',
-      'Guess: it isn’t choosing anything to play',
-      'None of them: an app can’t learn from a skip',
+      'Distribution shift: the world changed after its training',
+      'Overfitting: it learned the route by heart',
+      'Training bias: somebody chose unfair examples',
+      'An edge case: one strange thing happened once',
     ],
-    answer: ['Feedback: your skips aren’t changing its guesses'],
-    why: 'It has songs and it’s making guesses, so those steps work. What’s missing is the step where your reaction changes the next guess.',
+    answer: ['Distribution shift: the world changed after its training'],
+    why: 'Snow isn’t a one-time surprise. The whole city looks different for months, and nothing in the training looked like that.',
   },
   {
     id: 'q9',
@@ -295,7 +295,7 @@ export interface ScanRecord {
 const KEY = 'lumen.scan'
 /** Bump when the questions change, so scores from different quizzes are never
     compared with each other. */
-const SCAN_VERSION = 2
+const SCAN_VERSION = 3
 
 export function loadScan(): ScanRecord {
   try {

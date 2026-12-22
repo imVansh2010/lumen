@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Beat, Mood } from '../../story/types'
 import { SPEAKERS } from '../../story/script'
-import { STATIONS } from '../../story/districts'
-import { sectionCount } from '../../game/stations'
 import { useTypewriter } from '../../hooks/useTypewriter'
 import { clearHush, hushMusic, sfx } from '../../game/audio'
 import SceneLayers from './SceneLayers'
@@ -111,8 +109,6 @@ export default function Stage({
   const [fromLaunch] = useState(arriving)
   const settle = fromLaunch ? 'rise-in 0.7s ease-out 0.7s backwards' : undefined
 
-  const levels = lights.map((lit, i) => lit / Math.max(1, sectionCount(STATIONS[i].id)))
-
   const speaker = SPEAKERS[beat.speaker]
   const shake = beat.fx?.includes('shake') ?? false
 
@@ -140,7 +136,13 @@ export default function Stage({
       >
         {/* On its own element: one element can't run both animations. */}
         <div className={`absolute inset-0 ${shake ? 'animate-shake' : ''}`}>
-          <SceneLayers visual={beat.visual} fx={beat.fx ?? []} beatId={beat.id} levels={levels} />
+          <SceneLayers
+            visual={beat.visual}
+            fx={beat.fx ?? []}
+            beatId={beat.id}
+            lights={lights}
+            still={reduced}
+          />
         </div>
       </div>
 

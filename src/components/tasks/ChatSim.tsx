@@ -4,11 +4,18 @@ import { sfx } from '../../game/audio'
 import { shuffle } from '../../game/shuffle'
 import type { MechanicProps } from './types'
 
-type Line = { who: 'them' | 'me' | 'note'; text: string; bad?: boolean }
+type Line = { who: 'them' | 'me' | 'note'; text: string; bad?: boolean; retry?: boolean }
 
 /** A chat that plays out one turn at a time. A bad reply shows what it would
-    lead to and costs a slip; the player then picks again. */
-export default function ChatSim({ task, solved, onMistake, onSolved }: MechanicProps<ChatTask>) {
+    lead to and costs a slip. A sensible one that settles nothing is free. Either way
+    the player picks again. */
+export default function ChatSim({
+  task,
+  solved,
+  onMistake,
+  onProgress,
+  onSolved,
+}: MechanicProps<ChatTask>) {
   const [turn, setTurn] = useState(0)
   const [lines, setLines] = useState<Line[]>(() =>
     task.turns[0].them.map((text) => ({ who: 'them' as const, text })),
@@ -27,21 +34,23 @@ export default function ChatSim({ task, solved, onMistake, onSolved }: MechanicP
     const r = task.turns[turn].replies[ri]
     if (!r.good) {
       setTried((t) => [...t, ri])
-      setLines((l) => [...l, { who: 'note', text: r.result, bad: true }])
-      onMistake(r.result)
+      setLines((l) => [...l, { who: 'note', text: r.result, bad: !r.okay, retry: true }])
+      if (r.okay) sfx.click()
+      else onMistake(r.result)
       return
     }
     sfx.tap(true)
     const nextTurn = turn + 1
     const add: Line[] = [{ who: 'me', text: r.text }]
     if (r.result) add.push({ who: 'note', text: r.result })
-    setLines((l) => [...l.filter((x) => !x.bad), ...add])
+    setLines((l) => [...l.filter((x) => !x.retry), ...add])
     setTried([])
     if (nextTurn >= task.turns.length) {
       onSolved()
       return
     }
     setTyping(true)
+    onProgress()
     window.setTimeout(() => {
       setTyping(false)
       setTurn(nextTurn)
@@ -122,7 +131,9 @@ export default function ChatSim({ task, solved, onMistake, onSolved }: MechanicP
                 onClick={() => reply(ri)}
                 className={`rounded-2xl border-2 px-4 py-2.5 text-left transition-all ${
                   used
-                    ? 'border-danger-500/50 bg-danger-600/15 text-white/50 line-through'
+                    ? r.okay
+                      ? 'border-white/10 bg-white/5 text-white/45'
+                      : 'border-danger-500/50 bg-danger-600/15 text-white/50 line-through'
                     : 'border-white/15 bg-white/5 text-white hover:border-glow/60 hover:bg-glow/10'
                 }`}
               >

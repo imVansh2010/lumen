@@ -13,6 +13,7 @@ export default function DebugPrompt({
   solved,
   level,
   onMistake,
+  onProgress,
   onSolved,
 }: MechanicProps<DebugPromptTask>) {
   const [found, setFound] = useState(false)
@@ -25,6 +26,7 @@ export default function DebugPrompt({
     if (key === task.missing) {
       sfx.stamp()
       setFound(true)
+      onProgress()
       return
     }
     setWrongKeys((w) => (w.includes(key) ? w : [...w, key]))

@@ -272,6 +272,19 @@ export const sfx = {
     tone(130, 0, 0.5, 'sine', 0.07, 55)
     noiseHit(0, 0.35, 0.016, 420, 'lowpass')
   },
+  /** Lights coming on one after another for `seconds`, climbing as they spread. */
+  cascade(seconds: number, step = 0) {
+    const COUNT = 14
+    for (let i = 0; i < COUNT; i++) {
+      const note = KEY_NOTES[i % KEY_NOTES.length] * (i >= COUNT / 2 ? 1 : 0.5)
+      glassTone(note * (1 + step * 0.12), (i / COUNT) ** 1.2 * seconds, 0.22, 0.014)
+    }
+  },
+  /** A firework far overhead: a soft thud and a crackle. */
+  firework() {
+    noiseHit(0, 0.45, 0.02, 260, 'lowpass')
+    noiseHit(0.12, 0.7, 0.006, 3400)
+  },
   /** One star landing during the relight ceremony, climbing with the count. */
   star(step = 0) {
     const f = 1174.66 * Math.pow(2, step / 12)

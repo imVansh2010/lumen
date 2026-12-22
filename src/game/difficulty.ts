@@ -6,7 +6,7 @@
    Tuning notes (measured with a script over every part, December 2026):
    - Text is written at about a 6th-7th grade reading level, so the level
      changes the pressure, not the reading.
-   - Timed parts need roughly 145s (Clean the Data) and 110s (Pattern Hunter)
+   - Timed parts need roughly 155s (Clean the Data) and 175s (Pattern Hunter)
      for a slow reader at 130 words a minute. Rookie gets about 40% extra,
      Expert has to read at about 200 words a minute.
    - Check-Ins are 6-7 rounds. Five lives made them nearly impossible to lose,

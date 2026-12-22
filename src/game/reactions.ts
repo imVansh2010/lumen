@@ -1,5 +1,5 @@
 /* The short reactions that show up every round. Picking one per task (and
-   keeping it for that task) keeps a 139-round game from saying the exact same
+   keeping it for that task) keeps a game of over 130 rounds from saying the exact same
    thing every time. */
 export const PRAISE = [
   'That’s it.',
