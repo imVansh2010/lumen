@@ -16,7 +16,7 @@ const textOf = (seg: Segment) => (typeof seg === 'string' ? seg : seg.text)
 
 /** The sender's place among the clues. Body pieces are "paragraph-piece". */
 const FROM = 'from'
-const PLAIN_SENDER = 'Nothing odd about the sender.'
+const PLAIN_SENDER = 'The sender looks normal.'
 
 /** The frame around the text: an inbox, a feed, a chatbot reply or a page. */
 function Frame({
@@ -32,8 +32,8 @@ function Frame({
   const h = task.header ?? {}
   if (task.frame === 'email') {
     return (
-      <div className="overflow-hidden rounded-2xl border-2 border-white/15 bg-white text-navy-950 shadow-hud">
-        <div className="flex items-center gap-2 border-b border-navy-950/10 bg-slate-100 px-4 py-2">
+      <div className="paper overflow-hidden rounded-2xl">
+        <div className="flex items-center gap-2 border-b border-navy-950/10 bg-navy-950/5 px-4 py-2">
           <span className="h-2.5 w-2.5 rounded-full bg-danger-500" />
           <span className="h-2.5 w-2.5 rounded-full bg-navy-500/40" />
           <span className="h-2.5 w-2.5 rounded-full bg-navy-500/20" />
@@ -54,7 +54,7 @@ function Frame({
   }
   if (task.frame === 'post') {
     return (
-      <div className="overflow-hidden rounded-2xl border-2 border-white/15 bg-white text-navy-950 shadow-hud">
+      <div className="paper overflow-hidden rounded-2xl">
         <div className="flex items-center gap-3 px-4 pt-4">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-navy-600 text-xl">
             {h.avatar ?? '🙂'}
@@ -80,7 +80,7 @@ function Frame({
     return (
       <div className="space-y-3">
         {h.subject && (
-          <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-navy-950">
+          <div className="paper ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm px-4 py-3">
             {h.subject}
           </div>
         )}
@@ -155,14 +155,14 @@ export default function Hotspot({
     } else {
       setCleared((c) => [...c, k])
       setShake(k)
-      onMistake(task.cleanNote ?? 'That part is normal. Look for something that gives it away.')
+      onMistake(task.cleanNote ?? 'That part isn’t a clue. Keep looking.')
     }
   }
 
   const callIt = (option: string) => {
     if (solved || !task.verdict) return
     if (option !== task.verdict.answer) {
-      onMistake(`"${option}" isn't the right call. Read it again, slowly.`)
+      onMistake(`It isn’t “${option}.” Look at the clues again.`)
       return
     }
     if (left > 0) {
@@ -171,8 +171,8 @@ export default function Hotspot({
       onProgress()
       setNote(
         level.clueCount
-          ? `Right call. Now show Bolt the evidence so he learns it: ${left} more ${left === 1 ? 'clue' : 'clues'}.`
-          : 'Right call. Now show Bolt every clue so he learns what gave it away.',
+          ? `Correct. Now tap the clues that prove it. ${left} left.`
+          : 'Correct. Now tap every clue that proves it.',
       )
       return
     }
@@ -227,7 +227,7 @@ export default function Hotspot({
             : level.clueCount && (!task.verdict || called)
               ? `${found.length} of ${flags.length} clues found`
               : task.verdict
-                ? `${found.length} found. Tap anything suspicious, then make the call.`
+                ? `${found.length} found. Tap every clue, then decide.`
                 : `${found.length} found. Keep looking.`}
         </p>
       </div>
@@ -247,7 +247,7 @@ export default function Hotspot({
 
       {task.verdict && !solved && (
         <div className="mt-5">
-          <p className="text-center text-sm text-glow/70">Make the call</p>
+          <p className="text-center text-sm text-glow/70">Your decision</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {task.verdict.options.map((o) => (
               <button

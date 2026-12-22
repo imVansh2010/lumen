@@ -4,7 +4,9 @@ import { random } from '../city/random'
    left: a building shows its front and, on the right, a narrow darker side. */
 
 export type Tone = 'steel' | 'navy' | 'pale'
-export type Facade = 'ribbon' | 'fins' | 'grid' | 'glass'
+/** A front is one smooth sheet of glass with at most one kind of light on it: nothing,
+    a few rooms, one bright floor, or one upright line. */
+export type Facade = 'plain' | 'rooms' | 'band' | 'line'
 
 interface Shades {
   /** Front of a building at the roof and at the street, then its side. */
@@ -20,6 +22,8 @@ interface Shades {
   mist: string
   /** Thin lines of light. */
   line: string
+  /** Warning light on the tip of a mast. */
+  beacon: string
 }
 
 /** Without power there is only the shape of things. */
@@ -33,22 +37,23 @@ export const DARK: Shades = {
   farPanes: [],
   mist: '18, 32, 60',
   line: '#1B2B47',
+  beacon: '#3A2434',
 }
 const LIT: Shades = {
-  steel: ['#2B4D84', '#3F6BAC', '#19325C'],
-  navy: ['#274882', '#3A63A4', '#1D3869'],
-  pale: ['#5F86BF', '#7FA6DB', '#34568C'],
-  edge: '#B5D3FA',
-  glass: '#152B50',
-  panes: ['#F6FAFF', '#D9E9FF', '#A9CDFA'],
-  farPanes: ['#8FB4E6', '#7299D2', '#5F86C0'],
-  mist: '74, 122, 190',
-  line: '#E8F2FF',
+  steel: ['#314664', '#4B658B', '#1D2C45'],
+  navy: ['#2B3F5E', '#445D82', '#1F304B'],
+  pale: ['#7F92AE', '#A3B5CF', '#46587A'],
+  edge: '#93A9C8',
+  glass: '#18263E',
+  panes: ['#FBFCFF', '#E6EEFA', '#BACCE6'],
+  farPanes: ['#9DB2CF', '#8299BA', '#6C84A8'],
+  mist: '112, 132, 166',
+  line: '#EEF4FF',
+  beacon: '#FF5B5B',
 }
 
-const FLOOR = 9
-/** A floor without windows every so often, for the machines. */
-const BLOCK = 15
+/** One room, with the wall around it. */
+const ROOM = [11, 14]
 
 export class Pen {
   readonly shades: Shades
@@ -91,81 +96,63 @@ export class Pen {
     return g
   }
 
-  /** A block with a front, a side and a bright roof edge. */
-  block(x: number, y: number, w: number, h: number, tone: Tone, side = Math.min(14, w * 0.2)) {
+  /** A block with a front, a side and, without a roof on top, a bright edge. */
+  block(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    tone: Tone,
+    side = Math.min(14, w * 0.2),
+    edge = true,
+  ) {
     this.box(x, y, w - side, h, this.front(tone, y, y + h))
     this.box(x + w - side, y, side, h, this.shades[tone][2])
-    this.box(x, y + h - 1.4, w - side, 1.4, this.shades.edge)
+    if (edge) this.box(x, y + h - 1.4, w - side, 1.4, this.shades.edge)
   }
 
-  /** Windows on a front. Tenants rent a few whole floors each, so light comes in bands. */
-  windows(x: number, y: number, w: number, h: number, kind: Facade, seed: number, far = false) {
+  /** The light on a front. Most of the wall stays empty on purpose: with windows all over,
+      the skyline turns into a field of stripes. */
+  accent(x: number, y: number, w: number, h: number, kind: Facade, seed: number, far = false) {
+    const pane = this.lit ? (far ? this.shades.farPanes : this.shades.panes)[1] : this.shades.glass
+    if (kind === 'band') this.box(x, y + h * 0.8, w, 5, pane)
+    if (kind === 'line') this.box(x + w * 0.24, y + h * 0.16, 3, h * 0.76, pane)
+    if (kind !== 'rooms' || !this.lit) return
     const rand = random(seed)
-    const { glass } = this.shades
-    const panes = far ? this.shades.farPanes : this.shades.panes
-    const [left, width] = [x + 4, w - 8]
-    const floors = Math.floor((h - 12) / FLOOR)
-    if (width < 6 || floors < 2) return
-    const base = y + 7
-
-    if (kind === 'fins') {
-      const bays = Math.max(2, Math.round(width / 7.5))
-      const step = width / bays
-      for (let f = 0; f < floors; f += BLOCK) {
-        const tall = Math.min(BLOCK - 1, floors - f) * FLOOR
-        if (tall < FLOOR * 2) break
-        for (let b = 0; b < bays; b++) {
-          const at = left + b * step + step * 0.24
-          this.box(at, base + f * FLOOR, step * 0.52, tall, glass)
-          if (!this.lit) continue
-          // Each bay is lit up to its own height
-          const from = Math.floor(rand() * 3) * FLOOR
-          const to = tall - Math.floor(rand() * 4) * FLOOR
-          this.box(at, base + f * FLOOR + from, step * 0.52, to - from, panes[b % 4 ? 2 : 1])
-        }
-      }
-      return
-    }
-
-    let left_ = 0
-    let [from, to, shade] = [0, 1, 0]
-    for (let f = 0; f < floors; f++) {
-      if (f % BLOCK === BLOCK - 1) continue
-      const at = base + f * FLOOR
-      if (left_-- <= 0) {
-        left_ = 1 + Math.floor(rand() * 3)
-        const empty = rand() < 0.2
-        const share = [1, 1, 0.7, 0.5][Math.floor(rand() * 4)]
-        from = rand() < 0.5 ? 0 : 1 - share
-        to = empty ? from : from + share
-        shade = Math.floor(rand() * 3)
-      }
-      if (kind === 'grid') {
-        const cols = Math.max(2, Math.round(width / 8))
-        const step = width / cols
-        for (let i = 0; i < cols; i++) {
-          const on = this.lit && (i + 0.5) / cols > from && (i + 0.5) / cols < to
-          this.box(left + i * step + step * 0.2, at, step * 0.6, 5.2, on ? panes[shade] : glass)
-        }
-      } else {
-        const tall = kind === 'glass' ? 7 : 4.4
-        this.box(left, at, width, tall, glass)
-        if (this.lit && to > from)
-          this.box(left + width * from, at, width * (to - from), tall, panes[shade])
-      }
-    }
-    if (kind === 'glass') {
-      const bays = Math.max(2, Math.round(width / 13))
-      for (let b = 1; b < bays; b++)
-        this.box(left + (b * width) / bays - 0.5, base, 1, floors * FLOOR, this.shades.steel[2])
+    const cols = Math.max(2, Math.floor((w - 10) / ROOM[0]))
+    const left = x + (w - cols * ROOM[0]) / 2
+    const floors = Math.floor((h - 30) / ROOM[1])
+    // Three small groups of rooms, one in each third of the building
+    for (let i = 0; i < 3; i++) {
+      const wide = Math.min(cols, 2 + Math.floor(rand() * 2))
+      const col = Math.floor(rand() * (cols - wide + 1))
+      const floor = Math.floor(((i + rand() * 0.8) / 3) * floors)
+      for (let r = 0; r < 2; r++)
+        for (let k = 0; k < wide - r; k++)
+          this.box(
+            left + (col + k) * ROOM[0] + 2.5,
+            y + 22 + (floor + r) * ROOM[1],
+            ROOM[0] - 5,
+            ROOM[1] - 6,
+            pane,
+          )
     }
   }
 
-  /** The usual: a block with windows. Navy ones stand in the back row. */
-  tower(x: number, y: number, w: number, h: number, tone: Tone, kind: Facade, seed: number) {
+  /** The usual: a block with its light. Navy ones stand in the back row. */
+  tower(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    tone: Tone,
+    kind: Facade,
+    seed: number,
+    edge = true,
+  ) {
     const side = Math.min(14, w * 0.2)
-    this.block(x, y, w, h, tone, side)
-    this.windows(x, y, w - side, h, kind, seed, tone === 'navy')
+    this.block(x, y, w, h, tone, side, edge)
+    this.accent(x, y, w - side, h, kind, seed, tone === 'navy')
   }
 
   /** A walkway between two towers. */
@@ -185,6 +172,15 @@ export class Pen {
 
   mast(x: number, y: number, h: number, w = 2) {
     this.box(x - w / 2, y, w, h, this.shades.edge)
-    this.box(x - w, y + h, w * 2, w * 1.5, this.shades.line)
+    this.beacon(x, y + h)
+  }
+
+  /** The red light that warns aircraft. */
+  beacon(x: number, y: number, r = 2.8) {
+    const { c } = this
+    c.fillStyle = this.shades.beacon
+    c.beginPath()
+    c.arc(x, y + r * 0.6, r, 0, Math.PI * 2)
+    c.fill()
   }
 }

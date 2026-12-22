@@ -11,7 +11,7 @@ interface Props {
     the map, and any time after from the map's level chip. */
 export default function LevelPicker({ current, onPick, onClose }: Props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-navy-950/90 px-4 py-8 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-navy-950/95 px-4 py-8">
       <div className="w-full max-w-4xl animate-fade-in">
         <div className="flex flex-col items-center text-center">
           <Bolt mood="happy" size="5.5rem" />
@@ -33,7 +33,7 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
                 type="button"
                 onClick={() => onPick(id)}
                 style={{ animation: `rise-in 0.5s ease-out ${0.3 + index * 0.12}s backwards` }}
-                className={`group relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl border-2 p-5 text-left transition-all hover:-translate-y-1 ${
+                className={`group relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl border-2 p-5 text-left transition-colors ${
                   on
                     ? 'border-white bg-white/15'
                     : id === 'expert'

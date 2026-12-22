@@ -10,7 +10,7 @@ import { AREAS, LANDMARK } from './shows'
 const RING = 74
 const RELAY = 5
 /** From the middle of a deck to its corners. */
-const CORNER = DECK / Math.cos(Math.PI / 6)
+export const CORNER = DECK / Math.cos(Math.PI / 6)
 
 export interface Spot {
   x: number
@@ -123,7 +123,6 @@ function bridges(m: Mesher) {
           m.box(x, -0.1, z, 0.22, 0.6, span / N, paint(C.steel))
           m.box(x * 1.06, -0.7, z, 0.06, 0.2, span / N, paint(LIGHT.blue, 'lamp'))
         }
-        m.box(0, -0.08, z, 0.14, 0.04, (span / N) * 0.6, paint(LIGHT.white, 'lamp'))
       }
     })
   }
@@ -158,8 +157,7 @@ export async function planCity(
       district.places.forEach((draw, area) =>
         m.place(0, 0, 0, TURNS[area], () => {
           const k = kit(d, area)
-          plot(m, 0.12, 1, 1.7, k.ground(C.steel))
-          plot(m, 0.16, 1.4, 2.1, k.ground(C.deck))
+          plot(m, 0.16, 1, 1.7, k.ground(C.deck))
           rim(m, { ...k.ground(LIGHT.blue), kind: 'lamp' })
           m.place(0, 0.16, 0, 0, () => draw(k))
         }),
@@ -173,7 +171,6 @@ export async function planCity(
             const delay = 0.1 + i * 0.05
             for (const x of [-1.15, 1.15])
               m.box(x, 0.02, z, 0.12, 0.05, 2.1, { ...core.lamp(LIGHT.blue, 0, z), delay })
-            m.box(0, 0.02, z, 0.16, 0.05, 1.2, { ...core.lamp(LIGHT.white, 0, z), delay })
           }
         })
       m.place(0, 0.1, 0, 0, () => district.landmark(core))

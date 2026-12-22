@@ -22,8 +22,8 @@ interface Props {
 
 const INSTRUCTIONS: Record<ScanQuestion['kind'], string> = {
   one: 'Pick one answer.',
-  many: 'Pick every answer that fits. There’s more than one.',
-  order: 'Tap the steps in order. Tap one again to take it back.',
+  many: 'Pick all the correct answers.',
+  order: 'Tap the steps in order. Tap a step again to undo it.',
 }
 
 /** The optional before-and-after quiz. Players can go back and change answers
@@ -77,11 +77,11 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-xl text-white/80">
               {mode === 'pre'
-                ? `Echo wants to know how much you already know about AI. Some of these ${SCAN.length} questions are hard, and you haven’t had the lessons yet, so make your best guess. You can take it again at the end and compare.`
-                : `You brought Lumen back! These are the same ${SCAN.length} questions you saw at the start. This time you’ll see every answer when you’re done.`}
+                ? `Answer ${SCAN.length} questions to see what you already know about AI. If you aren’t sure, make your best guess. You can take it again after the last district and compare your scores.`
+                : `Answer the same ${SCAN.length} questions again to see how much you’ve learned. You’ll get all the correct answers at the end.`}
             </p>
             <p className="mt-3 text-white/60">
-              It’s optional, takes about 8 minutes and has no timer.
+              It’s optional, it takes about 8 minutes and there’s no timer.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <button
@@ -111,7 +111,7 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-navy-700">
               <div
-                className="h-full rounded-full bg-glow transition-all"
+                className="h-full rounded-full bg-glow"
                 style={{ width: `${((index + 1) / SCAN.length) * 100}%` }}
               />
             </div>
@@ -201,14 +201,14 @@ function ScanResults({
       </h2>
       <p className="mx-auto mt-3 max-w-xl text-lg text-white/80">
         {!after
-          ? 'Echo won’t say which ones you missed yet. Take the scan again after the Relay Tower to see both scores and all the answers.'
+          ? 'Take the scan again after the last district to compare your scores and see all the answers.'
           : gain === null
-            ? 'Here’s how you did on each part of the course.'
+            ? 'This is how you did in each part of the course.'
             : gain > 0
-              ? `You started with ${before?.score}. That’s ${gain} more right than before.`
+              ? `Your first score was ${before?.score}. You got ${gain} more correct this time.`
               : gain === 0
-                ? 'That’s the same score as the start. Check the ones you missed below.'
-                : `You had ${before?.score} at the start. Have a look at the ones you missed below.`}
+                ? 'Your score is the same as the first time. The correct answers are below.'
+                : `Your first score was ${before?.score}. The correct answers are below.`}
       </p>
 
       <ul className="mx-auto mt-6 max-w-2xl space-y-3 text-left">
@@ -283,8 +283,8 @@ function Review({ q, picked }: { q: ScanQuestion; picked: string[] }) {
         )}
         <div className="min-w-0 space-y-2">
           <p className="text-lg font-semibold leading-snug text-white">{q.q}</p>
-          {!ok && <div className="text-danger-400">You said: {list(picked)}</div>}
-          <div className="text-glow">Answer: {list(q.answer)}</div>
+          {!ok && <div className="text-danger-400">Your answer: {list(picked)}</div>}
+          <div className="text-glow">Correct answer: {list(q.answer)}</div>
           <p className="text-white/70">{q.why}</p>
         </div>
       </div>

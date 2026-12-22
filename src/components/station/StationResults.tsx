@@ -7,7 +7,13 @@ import EchoOrb from '../visuals/EchoOrb'
 import PowerGrid from '../visuals/PowerGrid'
 import City from '../visuals/city/City'
 import Skyline from '../visuals/skyline/Skyline'
-import { FINALE_TIMES, finaleLanding } from '../visuals/city/shows'
+import {
+  FINALE_BURSTS,
+  FINALE_BURST_GAP,
+  FINALE_TIMES,
+  finaleLanding,
+  finaleLaunch,
+} from '../visuals/city/shows'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { IconChevron, IconReplay, IconStar } from '../ui/icons'
 
@@ -22,14 +28,11 @@ interface Props {
 }
 
 function rank(total: number, max: number): { title: string; blurb: string } {
+  if (total >= max) return { title: 'Perfect score', blurb: 'You earned every star here.' }
   const pct = max > 0 ? total / max : 0
-  if (pct >= 0.92)
-    return { title: 'Flawless', blurb: 'No slips at all. Bolt wants to know how you did that.' }
-  if (pct >= 0.72)
-    return { title: 'Strong run', blurb: 'A couple of slips, and you fixed every one.' }
-  if (pct >= 0.5)
-    return { title: 'Got there', blurb: 'You finished it. Replay a part to win back stars.' }
-  return { title: 'Rough one', blurb: 'The lights are on anyway. Run it again for a better score.' }
+  if (pct >= 0.75) return { title: 'Great job', blurb: 'You know this lesson well.' }
+  if (pct >= 0.5) return { title: 'Good work', blurb: 'Replay any part to earn more stars.' }
+  return { title: 'District complete', blurb: 'Replay any part to practice and earn more stars.' }
 }
 
 const TITLE_OUT = 0.5
@@ -60,24 +63,25 @@ export default function StationResults({
     const at = (s: number, fn: () => void) => window.setTimeout(fn, s * 1000)
     const f = FINALE_TIMES
     const timers = [
-      at(f.dark, () => sfx.powerDown(4)),
       at(f.tower, () => {
         sfx.land()
         sfx.lightOn(0)
-        sfx.rush(f.jump - f.tower)
       }),
-      ...STATIONS.slice(0, -1).map((_, d) =>
+      ...STATIONS.slice(0, -1).flatMap((_, d) => [
+        at(finaleLaunch(d), () => sfx.rush(f.flight)),
         at(finaleLanding(d), () => {
           sfx.land()
           sfx.lightOn(d + 1)
         }),
-      ),
+      ]),
       at(f.all, () => {
         sfx.land()
         sfx.fanfare()
         sfx.cascade(1.6)
       }),
-      ...Array.from({ length: 14 }, (_, i) => at(f.all + 0.2 + i * 0.24, () => sfx.firework())),
+      ...Array.from({ length: FINALE_BURSTS }, (_, i) =>
+        at(f.all + 0.2 + i * FINALE_BURST_GAP, () => sfx.firework()),
+      ),
       at(CONTENT + 1, () => setFinaleSeen(true)),
     ]
     return () => timers.forEach((t) => window.clearTimeout(t))
@@ -112,7 +116,7 @@ export default function StationResults({
           <p
             className="pointer-events-none absolute inset-x-0 top-[12vh] z-10 text-center font-display text-5xl font-extrabold uppercase tracking-[0.2em] text-white sm:text-6xl"
             style={{
-              textShadow: '0 0 40px rgba(156,200,255,0.8)',
+              textShadow: '0 2px 24px rgba(5,11,26,0.8)',
               animation: `title-arrive 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) ${FINALE_TIMES.all + 0.1}s backwards, title-leave ${TITLE_OUT}s ease-in ${CONTENT - TITLE_OUT}s forwards`,
             }}
           >
@@ -171,15 +175,15 @@ export default function StationResults({
             <p className="text-sm text-glow/80">Every district online</p>
             <p className="font-display text-2xl font-bold text-white">Lumen is back.</p>
             <p className="mx-auto mt-1 max-w-lg text-white/80">
-              Head back to the map. The final Brain Scan is open, so you can see how much you picked
-              up since the start.
+              You can take the Brain Scan on the map now to see how much you learned.
             </p>
           </div>
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={onReplay} className="btn btn-ghost gap-2">
-            <IconReplay className="h-5 w-5" /> Replay for more stars
+            <IconReplay className="h-5 w-5" />{' '}
+            {stars >= starsPossible ? 'Play again' : 'Replay for more stars'}
           </button>
           <button
             type="button"

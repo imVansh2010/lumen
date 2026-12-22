@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
-import Skyline from './visuals/skyline/Skyline'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { warmUpCity } from './visuals/city/load'
-import { FULL_POWER, NO_POWER } from './visuals/city/shows'
 import EchoOrb from './visuals/EchoOrb'
 import { StoryTopBar } from './story/Controls'
 import { useTypewriter } from '../hooks/useTypewriter'
@@ -15,6 +13,8 @@ interface Props {
   /** The jump into the story is playing over this screen. */
   launching: boolean
   onSkipToStations: () => void
+  /** Where Echo was on the login page. She flies from there to her place here. */
+  echoFrom?: DOMRect | null
   sound: boolean
   onToggleSound: () => void
 }
@@ -24,14 +24,13 @@ interface Props {
    The last line is the cue that the button is about to land. */
 const BOOT_LINES = ['> connecting to lumen', '> checking all six districts', '> ready when you are']
 
-/** Seconds until district `d` wakes up. */
-const wakeAt = (d: number) => 0.9 + d * 0.5
-
 const WORDMARK = 'LUMEN'
 /** Milliseconds per revealed character. */
 const TYPE_MS = 44
 /** Beat held after a line lands before the next one starts. */
 const LINE_GAP_MS = 320
+/** Echo's way over from the login page. */
+const FLIGHT_MS = 1000
 
 function BootLine({ text, caret = false }: { text: string; caret?: boolean }) {
   return (
@@ -48,15 +47,40 @@ export default function TitleScreen({
   onPlay,
   launching,
   onSkipToStations,
+  echoFrom,
   sound,
   onToggleSound,
 }: Props) {
   const reduced = useReducedMotion()
   const [lineIndex, setLineIndex] = useState(0)
+  // The log waits until Echo has landed.
+  const [landing, setLanding] = useState(Boolean(echoFrom) && !reduced)
+  const echo = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const el = echo.current
+    if (!el || !echoFrom || reduced) return
+    const to = el.getBoundingClientRect()
+    const dx = echoFrom.left + echoFrom.width / 2 - (to.left + to.width / 2)
+    const dy = echoFrom.top + echoFrom.height / 2 - (to.top + to.height / 2)
+    const flight = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${echoFrom.width / to.width})` },
+        { transform: 'none' },
+      ],
+      { duration: FLIGHT_MS, easing: 'cubic-bezier(0.65, 0, 0.2, 1)' },
+    )
+    flight.onfinish = () => setLanding(false)
+    return () => flight.cancel()
+  }, [echoFrom, reduced])
 
   const lastLine = BOOT_LINES.length - 1
   const line = BOOT_LINES[lineIndex]
-  const { shown, done } = useTypewriter(line, { interval: TYPE_MS, instant: reduced })
+  const { shown, done } = useTypewriter(line, {
+    interval: TYPE_MS,
+    instant: reduced,
+    hold: landing,
+  })
 
   // The button belongs to the end of the log, so it only arms once the last
   // line has landed. Declared above the effects that read it — an effect's
@@ -98,29 +122,23 @@ export default function TitleScreen({
 
   return (
     <div className="relative h-full w-full overflow-hidden">
+      {/* Shade over the city, darkest behind the text */}
       <div
-        className="absolute inset-0"
-        style={launching ? { animation: 'launch-zoom 1s ease-in both' } : undefined}
+        className="pointer-events-none absolute inset-0 bg-navy-950/25"
+        style={{ animation: 'appear 0.8s ease-out' }}
       >
-        {/* The city wakes up with the console: each district powers on in turn while the
-          boot log prints. */}
-        <Skyline lights={FULL_POWER} before={NO_POWER} at={wakeAt} still={reduced} />
+        <div
+          className="absolute inset-0"
+          style={{ boxShadow: 'inset 0 0 200px 30px rgba(5,11,26,0.8)' }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(680px 460px at 50% 50%, rgba(5,11,26,0.8), transparent 74%)',
+          }}
+        />
       </div>
-
-      {/* Dark scrim keeps the console text crisp over the busy sky */}
-      <div className="absolute inset-0 bg-navy-950/50" />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ boxShadow: 'inset 0 0 220px 70px rgba(5,11,26,0.92)' }}
-      />
-      {/* Extra pool of darkness behind the text */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(680px 460px at 50% 50%, rgba(5,11,26,0.92), transparent 74%)',
-        }}
-      />
 
       <StoryTopBar onSkip={onSkipToStations} sound={sound} onToggleSound={onToggleSound} />
 
@@ -135,15 +153,23 @@ export default function TitleScreen({
             scales with the root font-size and can never overlap the text. */}
         <h1
           className="font-display text-5xl font-extrabold leading-none tracking-[0.35em] text-white sm:text-8xl"
-          style={{ textShadow: '0 0 28px rgba(156,200,255,0.6)', paddingLeft: '0.35em' }}
+          style={{ paddingLeft: '0.35em' }}
           aria-label="Lumen"
         >
-          <NeonText text={WORDMARK} delay={0.25} step={0.18} duration={0.9} loose={3} />
+          <NeonText
+            text={WORDMARK}
+            delay={echoFrom ? 0.6 : 0.25}
+            step={0.18}
+            duration={0.9}
+            loose={3}
+          />
         </h1>
 
         <div className="pointer-events-none mb-2 mt-9">
-          <div className="animate-float-slow">
-            <EchoOrb mood="happy" size="7.5rem" />
+          <div ref={echo}>
+            <div className="animate-float-slow">
+              <EchoOrb mood="happy" size="7.5rem" />
+            </div>
           </div>
         </div>
 
@@ -161,30 +187,32 @@ export default function TitleScreen({
             {printed.map((text) => (
               <BootLine key={text} text={text} />
             ))}
-            {!reduced && <BootLine text={shown} caret={!done} />}
+            {!reduced && <BootLine text={shown} caret={!done && !landing} />}
           </div>
         </div>
 
         {/* An empty outline while the log prints; it fills white when the last
             line lands. Full size from the first frame, so nothing shifts. */}
-        <button
-          type="button"
-          onClick={onPlay}
-          disabled={!ready}
-          className="btn-start mt-12"
-          aria-label="Start the briefing"
-        >
-          <span className="relative">Start the briefing</span>
-          <IconArrow className="btn-start-arrow" />
-        </button>
+        <div className="flex flex-col items-center" style={{ animation: 'appear 0.8s ease-out' }}>
+          <button
+            type="button"
+            onClick={onPlay}
+            disabled={!ready}
+            className="btn-start mt-12"
+            aria-label="Start the briefing"
+          >
+            <span className="relative">Start the briefing</span>
+            <IconArrow className="btn-start-arrow" />
+          </button>
 
-        <button
-          type="button"
-          onClick={onSkipToStations}
-          className="mt-7 inline-flex items-center gap-2.5 text-lg sm:text-xl text-white/70 transition-colors hover:text-white"
-        >
-          <IconSkip className="h-6 w-6" /> Skip to the districts
-        </button>
+          <button
+            type="button"
+            onClick={onSkipToStations}
+            className="mt-7 inline-flex items-center gap-2.5 text-lg sm:text-xl text-white/70 transition-colors hover:text-white"
+          >
+            <IconSkip className="h-6 w-6" /> Skip to the districts
+          </button>
+        </div>
       </div>
     </div>
   )

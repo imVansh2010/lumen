@@ -3,16 +3,20 @@ import { IconArrow, IconChevron, IconSkip, IconSound } from '../ui/icons'
 /* ------------------------------- Top bar ---------------------------------- */
 
 interface TopBarProps {
-  onSkip: () => void
+  onSkip?: () => void
   sound: boolean
   onToggleSound: () => void
 }
 
 export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
-  const round = 'grid h-12 w-12 place-items-center rounded-full border-2 transition-colors'
+  // One height, one shape, one border, so the two read as a pair.
+  const button =
+    'inline-flex h-12 items-center justify-center rounded-xl border-2 font-display font-semibold transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40'
+  const quiet =
+    'border-white/20 bg-navy-900/80 text-white/80 hover:border-white/50 hover:text-white'
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-end gap-3 p-3 sm:p-4">
-      <div className="pointer-events-auto flex items-center gap-2">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-end p-4 sm:p-6">
+      <div className="pointer-events-auto flex items-center gap-3">
         <button
           type="button"
           onClick={(e) => {
@@ -22,21 +26,23 @@ export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
           aria-pressed={sound}
           aria-label={sound ? 'Turn sound off' : 'Turn sound on'}
           title={sound ? 'Sound: on' : 'Sound: off'}
-          className={`${round} ${sound ? 'border-white bg-white text-navy-950' : 'border-white/20 bg-navy-900/70 text-white/70 hover:border-white/50'}`}
+          className={`${button} w-12 ${sound ? 'border-white bg-white text-navy-950' : quiet}`}
         >
           <IconSound muted={!sound} className="h-6 w-6" />
         </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onSkip()
-          }}
-          className="btn btn-ghost gap-1.5 px-3 py-2 text-sm sm:px-4"
-          aria-label="Skip the story and go to the stations"
-        >
-          <IconSkip className="h-5 w-5" /> <span className="hidden sm:inline">Skip</span>
-        </button>
+        {onSkip && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSkip()
+            }}
+            className={`${button} ${quiet} gap-2.5 px-4 text-lg sm:px-6`}
+            aria-label="Skip the story and go to the stations"
+          >
+            <IconSkip className="h-6 w-6" /> Skip
+          </button>
+        )}
       </div>
     </div>
   )
@@ -90,7 +96,7 @@ export function StoryControls({
               key={i}
               className={`h-1.5 rounded-sm transition-all ${
                 i === chapterIndex
-                  ? 'w-8 bg-glow'
+                  ? 'w-8 bg-danger-500'
                   : i < chapterIndex
                     ? 'w-3 bg-glow/60'
                     : 'w-3 bg-white/15'

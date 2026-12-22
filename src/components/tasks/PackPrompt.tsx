@@ -36,7 +36,7 @@ export default function PackPrompt({
   return (
     <div className="mt-6 space-y-4">
       <p className="text-center text-white/80">{task.goal}</p>
-      <div className="rounded-2xl border-2 border-white/15 bg-white p-4 text-navy-950">
+      <div className="paper rounded-2xl p-4">
         <div className="flex items-center justify-between text-sm">
           <span className="font-semibold text-navy-950/50">Your prompt</span>
           <span className={`font-bold ${over ? 'text-danger-600' : 'text-navy-950/60'}`}>

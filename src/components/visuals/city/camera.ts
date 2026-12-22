@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { DISTRICTS } from './districts'
 import { ease } from './kit'
-import { CENTERS, middleOf } from './plan'
+import { CENTERS, CORNER, middleOf } from './plan'
 import { AREA_TIMES, DISTRICT_TIMES, FINALE_TIMES, type Show } from './shows'
 
 /* Camera moves. A pose says what the camera looks at, from which side, how high and
@@ -36,15 +36,6 @@ const bump = (t: number, at: number, wide: number) => Math.exp(-(((t - at) / wid
 /** Taller landmarks need the camera to look higher and stand further back. */
 const extra = (district: number) => Math.max(0, DISTRICTS[district].top - 46)
 
-/** One district by itself, for its card on the map. */
-export const portrait = (district: number): Pose => ({
-  ...CENTERS[district],
-  y: 14 + extra(district) * 0.4,
-  side: 0.3,
-  up: 0.5,
-  away: 106 + extra(district) * 1.7,
-})
-
 /** Which side the camera comes from to see a place without the landmark in front. */
 const CLOSE = [
   { side: -0.55, up: 0.42, away: 50 },
@@ -56,14 +47,16 @@ const CLOSE = [
 export function poseAt(show: Show, t: number): Pose {
   if (show.kind === 'finale') {
     const f = FINALE_TIMES
+    // High enough to see every roof, and never straight in front: the light has to be
+    // seen leaving the Relay Tower and landing on each of the others, also behind it.
     const u = smooth(t, 0, f.content + 1)
     return {
       x: 0,
-      y: 8 + 14 * u,
+      y: 4 + 13 * u,
       z: 0,
-      side: -0.42 + 0.42 * u,
-      up: 0.42 - 0.08 * u,
-      away: 176 + 64 * u - 34 * bump(t, f.tower + 0.6, 1.9),
+      side: -0.36 + 0.36 * u,
+      up: 0.64 - 0.26 * u,
+      away: 236 + 6 * u,
     }
   }
 
@@ -106,4 +99,34 @@ export function aim(camera: PerspectiveCamera, pose: Pose, w: number, h: number,
     .add(look)
   camera.lookAt(look)
   camera.setViewOffset(w, h, -w * aside, 0, w, h)
+}
+
+/** How much of a card's picture stays empty on each side. */
+const MARGIN = 0.03
+
+/** Points the camera at one district by itself, for its card on the map. However tall its
+    landmark is, all of it fits, exactly in the middle. */
+export function aimPortrait(camera: PerspectiveCamera, district: number, w: number, h: number) {
+  const { x, z } = CENTERS[district]
+  const { top } = DISTRICTS[district]
+  const outline = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3
+    return [x + Math.cos(a) * CORNER, -3.2, z + Math.sin(a) * CORNER]
+  }).concat([[x, top, z]])
+  const pose: Pose = { x, y: top * 0.35, z, side: 0.3, up: 0.5, away: 140 }
+  const room = 2 - MARGIN * 4
+  let [left, right, low, high] = [0, 0, 0, 0]
+  // The size on screen depends on the distance and the other way around, so it takes a few tries.
+  for (let i = 0; i < 6; i++) {
+    aim(camera, pose, w, h, 0)
+    camera.updateMatrixWorld()
+    const seen = outline.map(([px, py, pz]) => look.set(px, py, pz).project(camera).clone())
+    ;[left, right] = [Math.min(...seen.map((p) => p.x)), Math.max(...seen.map((p) => p.x))]
+    ;[low, high] = [Math.min(...seen.map((p) => p.y)), Math.max(...seen.map((p) => p.y))]
+    if (i < 5) pose.away *= Math.max((right - left) / room, (high - low) / room)
+  }
+  const aside = ((left + right) / 2) * (w / 2)
+  const down = -((low + high) / 2) * (h / 2)
+  camera.setViewOffset(w, h, aside, down, w, h)
+  return pose.away
 }

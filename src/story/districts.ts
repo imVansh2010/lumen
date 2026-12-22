@@ -21,8 +21,7 @@ export const STATIONS: Station[] = [
     id: 1,
     name: 'The Sorting Yard',
     lesson: 'What AI Is & How It Learns',
-    blurb:
-      'Spot the AI in an ordinary day and play spam detective. Then clean up the bad data that started this whole mess.',
+    blurb: 'Learn what uses AI and what doesn’t. Then stop spam and choose good data for Echo.',
     icon: 'sort',
     places: [
       'The container terminal is running',
@@ -30,80 +29,70 @@ export const STATIONS: Station[] = [
       'The freight towers are lit',
     ],
     arrive:
-      'This is where I sort everything people send me. Right now half of it has the wrong label on it, and I learned from all of it. Can you show Bolt how to do it properly?',
-    glitch:
-      'Glitch here. I like the yard messy, thanks. Bet you can’t clean it up before you run out of lives.',
-    relit:
-      'The Sorting Yard is lit up again, and I can tell a bee from a wasp. The bees were pretty upset about that one.',
+      'This is where I sort everything people send me. Half of it has the wrong label, and I learned from all of it. Can you teach Bolt to do it right?',
+    glitch: 'I’m the glitch, and I like the yard messy. You’ll run out of lives before you fix it.',
+    relit: 'Thank you! The Sorting Yard is lit again. Now I know that good answers need good data.',
   },
   {
     id: 2,
     name: 'Pattern Plaza',
     lesson: 'How AI Thinks & Decides',
-    blurb:
-      'Crack a few patterns, then train the Gemstone Sorter yourself and find out how a confident guess can still be wrong.',
+    blurb: 'Find patterns, train a gem sorter and learn why AI can be sure and still be wrong.',
     icon: 'pattern',
     places: ['The plaza is open', 'The arcades are open', 'The office towers are lit'],
     arrive:
-      "Pattern Plaza is where I make predictions. Lately I've been very sure and very wrong. I think I learned some shortcuts I shouldn't have.",
-    glitch:
-      'Shortcuts are the best part! Round means blue, snow means wolf. Prove me wrong, if you have the lives for it.',
-    relit:
-      'My predictions make sense again. I’ll still double-check the ones I’m really sure about.',
+      'Pattern Plaza is where I make predictions. Lately I’ve been sure of answers that were wrong. I think I learned some bad patterns.',
+    glitch: 'Round means blue, and snow means wolf. My patterns are always right!',
+    relit: 'My predictions make sense again. I’ll still double-check them, even when I feel sure.',
   },
   {
     id: 3,
     name: 'Signal Square',
     lesson: 'Checking AI’s Answers',
-    blurb:
-      'Some answers sound sure and are completely made up. Learn to catch them, and to keep your cool when a message tries to rush you.',
+    blurb: 'Learn to check facts, catch made-up answers and spot fake messages.',
     icon: 'truth',
     places: ['The big screens are on', 'The dishes are listening', 'The studios are on air'],
     arrive:
-      'Every message in the city comes through Signal Square. I passed along things that sounded sure, but nobody had checked them. Help Bolt learn to check first.',
-    glitch:
-      'Here’s a fact: I’m always right. Here’s another: the moon is made of cheese. Can you tell which one I made up?',
+      'Every message in the city comes through Signal Square. I shared things that nobody had checked. Help Bolt learn to check first.',
+    glitch: 'Everything I say is true. The moon is made of cheese. You don’t need to check!',
     relit: 'Signal Square is clear. If I’m not sure about something, I’ll say so from now on.',
   },
   {
     id: 4,
     name: 'Word Workshop',
     lesson: 'Talking to AI the Right Way',
-    blurb: 'Learn the PROMPT recipe, then use it to rebuild prompts that went wrong.',
+    blurb: 'Learn the PROMPT recipe and use it to write prompts that work.',
     icon: 'order',
     places: ['The print works is running', 'The archive is open', 'The newsrooms are lit'],
     arrive:
-      "People ask me for things in the Word Workshop. When the request is fuzzy, I guess, and my guesses haven't been great lately. Teach Bolt what a clear prompt looks like.",
-    glitch: 'Make it better. Do the thing. You know what I mean! Ha. Fix my prompts if you can.',
-    relit: 'The Workshop is running again. Ask me clearly and I’ll get it right more often.',
+      'People ask me for things in the Word Workshop. When a request isn’t clear, I have to guess. Teach Bolt how to write a clear prompt.',
+    glitch: 'Make it better! Do the thing! You know what I mean. Try to fix these prompts.',
+    relit: 'The Workshop is running again. When you ask clearly, I can give you a better answer.',
   },
   {
     id: 5,
     name: 'Vault Gate',
     lesson: 'Staying Safe & Smart',
-    blurb:
-      'Find what people give away online without meaning to. Then deal with a pushy stranger and build a strong password.',
+    blurb: 'Learn to protect private information, build strong passwords and stop scams.',
     icon: 'vault',
     places: ['The gates are guarded', 'The server halls are running', 'The bank towers are locked'],
     arrive:
-      "Vault Gate guards everyone's private stuff. During the Festival someone posted one of my codes, and that's how the break-in started. Bolt needs to know what stays private.",
+      'Vault Gate protects everyone’s private information. During the Festival, someone posted one of my codes. Teach Bolt what should stay private.',
     glitch: 'Psst. What’s your password? Your school? Where do you live? Just between us…',
-    relit: 'Vault Gate is locked again, and my codes stay with me this time.',
+    relit: 'Vault Gate is locked again. From now on, I’ll keep my codes private.',
   },
   {
     id: 6,
     name: 'The Relay Tower',
     lesson: 'Final Review',
-    blurb:
-      'Climb the tower floor by floor using everything you’ve learned. Make it to the top and Lumen comes back.',
+    blurb: 'Use everything you’ve learned to reach the top of the tower and bring Lumen back.',
     icon: 'relay',
     places: ['The power station is running', 'The switchyard is live', 'The city center has power'],
     arrive:
-      'The Relay Tower links every district. If Bolt gets through this with everything you taught him, I can take it all back in at once.',
-    glitch:
-      'You found me. Everything I learned from those uploads is up here. Last chance, Trainer.',
+      'The Relay Tower connects every district. If Bolt remembers everything you taught him, he can pass it all on to me.',
+    glitch: 'You found me. This is your last chance to give up, Trainer.',
     relit:
-      'All six districts are back on. Next Festival, I’m checking every upload before I learn from it, and I know who to ask for help.',
+      'All six districts are back on. At the next Festival, I’ll have people check every upload before I learn from it. Thank you, Trainer.',
   },
 ]
 

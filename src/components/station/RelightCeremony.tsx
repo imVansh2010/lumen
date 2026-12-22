@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { sfx } from '../../game/audio'
 import City from '../visuals/city/City'
+import { LAMP_OFF, LAMP_ON } from '../visuals/PowerGrid'
 import { AREA_TIMES, DISTRICT_TIMES, T_HIT, type Show } from '../visuals/city/shows'
 import { useWide } from '../../hooks/useWide'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
@@ -35,10 +36,9 @@ interface Props {
 }
 
 function nextNote(boss: boolean, surge: boolean): string {
-  if (boss)
-    return 'Next up is the glitch itself. Mistakes cost lives in this one, so read every word.'
-  if (surge) return 'This one is timed. Each right answer puts a few seconds back on the clock.'
-  return 'A little harder than the last one.'
+  if (boss) return 'Face the glitch. Every mistake costs a life.'
+  if (surge) return 'This part is timed. Every right answer adds a few seconds.'
+  return 'This part is a little harder.'
 }
 
 const T_STAR_GAP = 0.2
@@ -161,7 +161,7 @@ export default function RelightCeremony({
 
         {/* the district's bulbs, with the new one igniting */}
         <div
-          className="mt-6 flex items-center gap-4"
+          className="mt-6 flex items-center gap-3"
           aria-label={`${lit} of ${lightCount} lights on`}
         >
           {Array.from({ length: lightCount }, (_, i) => {
@@ -170,13 +170,17 @@ export default function RelightCeremony({
             return (
               <span
                 key={i}
-                className="relative grid h-8 w-8 place-items-center rounded-full bg-[#12264C]"
+                className="relative h-5 w-5 rounded-full"
+                style={{
+                  background: LAMP_OFF,
+                  boxShadow: 'inset 0 0 0 1px rgba(156,200,255,0.35)',
+                }}
               >
                 {on && (
                   <span
-                    className="absolute inset-0 rounded-full bg-glow"
+                    className="absolute inset-0 rounded-full"
                     style={{
-                      boxShadow: '0 0 18px 4px rgba(156,200,255,0.8)',
+                      background: LAMP_ON,
                       ...(fresh && {
                         animation: `power-rise 0.25s ease-out ${hit}s both, bulb-pulse 0.7s ease-out ${hit}s`,
                       }),
@@ -185,7 +189,7 @@ export default function RelightCeremony({
                 )}
                 {fresh && (
                   <span
-                    className="absolute inset-0 rounded-full border-2 border-white opacity-0"
+                    className="absolute inset-0 rounded-full border border-danger-400 opacity-0"
                     style={{ animation: `ring-out 0.9s ease-out ${hit}s` }}
                   />
                 )}
@@ -222,7 +226,7 @@ export default function RelightCeremony({
 
         {/* what's next, sliding up once the show is over */}
         <div
-          className="mt-8 w-full max-w-xl rounded-3xl border-2 border-white/20 bg-navy-950/85 p-4 backdrop-blur-sm sm:p-5"
+          className="mt-8 w-full max-w-xl rounded-3xl border-2 border-white/20 bg-navy-950/90 p-4 sm:p-5"
           style={enter('panel-in', times.panel, 0.5)}
           onClick={(e) => e.stopPropagation()}
         >
@@ -234,7 +238,7 @@ export default function RelightCeremony({
                     {nextStationName ? 'Unlocked' : 'Every part done'}
                   </p>
                   <p className="font-display text-xl font-bold text-white">
-                    {nextStationName ? `${nextStationName} is open` : 'That was the last one'}
+                    {nextStationName ? `${nextStationName} is open` : 'You finished every district'}
                   </p>
                 </>
               ) : (

@@ -6,9 +6,23 @@ import type { Facade, Pen, Tone } from './pen'
 /* The skyline, in units of one pixel on a 1600 x 900 screen. Six districts stand side
    by side in station order. It is low in the middle, where Echo is. */
 
-export const CITY_WIDTH = 1600
+const CITY_WIDTH = 1600
 const DISTRICT_WIDTH = 256
 const LEFT = (CITY_WIDTH - DISTRICT_WIDTH * LANDMARKS.length) / 2
+
+export interface Size {
+  w: number
+  h: number
+}
+
+/** Fits the city to the screen: pixels per unit, and where the street is. */
+export function fit({ w, h }: Size, zoom = 1) {
+  const [wide, tall] = [w / CITY_WIDTH, h / 900]
+  // Upright screens show the middle of the city instead of a very small one.
+  const scale = (wide < tall ? Math.max(wide, tall * 0.68) : tall) * zoom
+  return { scale, street: h * 0.86, left: (w - CITY_WIDTH * scale) / 2 }
+}
+
 /** Below the street: the deck the city stands on. */
 export const DECK = 26
 
@@ -24,7 +38,7 @@ interface Building {
   area: number
   tone: Tone
   kind: Facade
-  roof?: 'step' | 'mast' | 'slant' | 'plant' | 'crown' | 'taper'
+  roof?: 'step' | 'slant' | 'plant' | 'crown' | 'taper'
 }
 
 const b = (
@@ -47,93 +61,42 @@ const DISTRICTS: {
 }[] = [
   {
     landmark: 150,
-    bridges: [
-      [72, 132, 24],
-      [204, 186, 12],
-    ],
+    bridges: [[204, 186, 14]],
     back: [
-      b(4, 50, 318, 0, 'navy', 'ribbon', 'plant'),
-      b(62, 44, 372, 1, 'navy', 'ribbon', 'taper'),
-      b(204, 48, 316, 2, 'navy', 'fins', 'crown'),
+      b(0, 64, 300, 0, 'navy', 'plain', 'plant'),
+      b(196, 60, 336, 2, 'navy', 'rooms', 'slant'),
     ],
-    front: [
-      b(0, 74, 168, 0, 'steel', 'grid', 'plant'),
-      b(76, 24, 92, 1, 'pale', 'ribbon'),
-      b(212, 40, 208, 2, 'steel', 'ribbon', 'slant'),
-    ],
+    front: [b(6, 72, 176, 1, 'steel', 'rooms'), b(214, 42, 216, 2, 'pale', 'line')],
   },
   {
     landmark: 128,
-    bridges: [
-      [60, 178, 22],
-      [172, 120, 24],
-    ],
-    back: [
-      b(2, 46, 352, 0, 'navy', 'grid', 'slant'),
-      b(54, 40, 268, 1, 'navy', 'ribbon', 'plant'),
-      b(186, 50, 300, 2, 'navy', 'ribbon', 'taper'),
-    ],
-    front: [
-      b(4, 58, 226, 0, 'steel', 'fins', 'crown'),
-      b(192, 62, 178, 1, 'pale', 'glass', 'plant'),
-      b(62, 14, 70, 2, 'steel', 'ribbon'),
-    ],
+    back: [b(0, 58, 338, 0, 'navy', 'line', 'slant'), b(190, 62, 292, 2, 'navy', 'plain', 'taper')],
+    front: [b(10, 56, 206, 1, 'steel', 'plain', 'crown'), b(196, 54, 160, 2, 'pale', 'rooms')],
   },
   {
     landmark: 126,
-    back: [
-      b(4, 52, 250, 0, 'navy', 'ribbon', 'step'),
-      b(66, 34, 206, 1, 'navy', 'grid'),
-      b(196, 52, 232, 2, 'navy', 'grid', 'plant'),
-    ],
-    front: [
-      b(2, 56, 146, 0, 'pale', 'ribbon', 'plant'),
-      b(192, 28, 188, 1, 'steel', 'fins', 'slant'),
-      b(222, 32, 112, 2, 'steel', 'grid'),
-    ],
+    back: [b(0, 60, 244, 0, 'navy', 'plain', 'step'), b(194, 58, 226, 2, 'navy', 'rooms')],
+    front: [b(6, 52, 140, 1, 'pale', 'band'), b(206, 48, 172, 2, 'steel', 'plain', 'slant')],
   },
   {
     landmark: 128,
-    bridges: [[46, 96, 28]],
-    back: [
-      b(4, 44, 218, 0, 'navy', 'grid', 'plant'),
-      b(54, 44, 262, 1, 'navy', 'fins', 'slant'),
-      b(200, 48, 262, 2, 'navy', 'ribbon', 'taper'),
-    ],
-    front: [
-      b(2, 48, 128, 0, 'steel', 'glass'),
-      b(196, 58, 196, 1, 'steel', 'ribbon', 'crown'),
-      b(50, 12, 60, 2, 'pale', 'ribbon'),
-    ],
+    back: [b(2, 56, 222, 0, 'navy', 'rooms'), b(198, 54, 262, 2, 'navy', 'plain', 'taper')],
+    front: [b(4, 46, 126, 1, 'steel', 'plain'), b(202, 52, 180, 2, 'steel', 'band', 'crown')],
   },
   {
     landmark: 130,
-    bridges: [
-      [-4, 160, 56],
-      [204, 210, 12],
-    ],
     back: [
-      b(2, 44, 296, 0, 'navy', 'fins', 'step'),
-      b(108, 44, 388, 1, 'navy', 'ribbon', 'taper'),
-      b(214, 40, 336, 2, 'navy', 'ribbon', 'slant'),
+      b(-4, 56, 304, 0, 'navy', 'plain', 'step'),
+      b(208, 50, 336, 2, 'navy', 'rooms', 'slant'),
     ],
-    front: [
-      b(2, 46, 184, 0, 'pale', 'grid', 'plant'),
-      b(212, 42, 236, 1, 'steel', 'fins', 'crown'),
-    ],
+    front: [b(0, 46, 186, 1, 'steel', 'rooms'), b(214, 42, 232, 2, 'pale', 'line')],
   },
   {
     landmark: 118,
-    bridges: [[52, 168, 30]],
-    back: [
-      b(4, 48, 366, 0, 'navy', 'ribbon', 'taper'),
-      b(178, 50, 412, 1, 'navy', 'grid', 'plant'),
-      b(230, 24, 300, 2, 'navy', 'fins'),
-    ],
+    back: [b(0, 56, 352, 0, 'navy', 'plain', 'taper'), b(184, 62, 396, 2, 'navy', 'line', 'plant')],
     front: [
-      b(2, 54, 250, 0, 'steel', 'glass', 'slant'),
-      b(182, 40, 288, 1, 'steel', 'ribbon', 'crown'),
-      b(222, 34, 172, 2, 'pale', 'grid', 'plant'),
+      b(4, 50, 238, 1, 'steel', 'band', 'slant'),
+      b(200, 56, 256, 2, 'steel', 'rooms', 'crown'),
     ],
   },
 ]
@@ -143,21 +106,19 @@ const MORE: [number, Building[]][] = [
   [
     -300,
     [
-      b(0, 62, 214, 0, 'navy', 'grid', 'plant'),
-      b(70, 48, 296, 1, 'navy', 'ribbon', 'step'),
-      b(124, 70, 180, 2, 'steel', 'fins', 'slant'),
-      b(200, 54, 332, 0, 'navy', 'glass', 'plant'),
-      b(260, 70, 240, 1, 'steel', 'ribbon', 'step'),
+      b(0, 74, 214, 0, 'navy', 'plain', 'plant'),
+      b(84, 58, 296, 1, 'navy', 'rooms', 'step'),
+      b(150, 72, 180, 2, 'steel', 'plain', 'slant'),
+      b(232, 60, 318, 0, 'navy', 'line'),
     ],
   ],
   [
     DISTRICT_WIDTH,
     [
-      b(4, 60, 318, 1, 'navy', 'fins', 'step'),
-      b(70, 52, 226, 2, 'steel', 'grid', 'plant'),
-      b(128, 66, 286, 0, 'navy', 'ribbon', 'slant'),
-      b(200, 48, 204, 1, 'steel', 'glass'),
-      b(254, 74, 262, 2, 'navy', 'grid', 'step'),
+      b(6, 66, 318, 1, 'navy', 'plain', 'step'),
+      b(84, 62, 226, 2, 'steel', 'rooms'),
+      b(158, 64, 286, 0, 'navy', 'plain', 'slant'),
+      b(238, 80, 214, 1, 'steel', 'band'),
     ],
   ],
 ]
@@ -196,20 +157,14 @@ function draw(p: Pen, at: number, { x, w, h, tone, kind, roof }: Building) {
       ],
       s[tone][2],
     )
-    for (let y = h + 6; y < top - 8; y += 9) {
-      const u = (y - h) / (top - h)
-      const [from, to] = [l + 4 + (a - l) * u, l + w - side - 4 - (l + w - side - c) * u]
-      p.box(from, y, to - from, 4.4, p.lit ? s.farPanes[Math.floor(y / 27) % 3] : s.glass)
-    }
     p.box(a, top, e - a, 2.4, s.line)
     p.mast((a + e) / 2, top, 30, 1.6)
   }
   if (roof === 'step') {
-    p.tower(l + w * 0.16, h, w * 0.62, h * 0.12, tone, kind, seed + 1)
+    p.tower(l + w * 0.16, h, w * 0.62, h * 0.12, tone, 'plain', seed)
     p.box(l + w * 0.34, h * 1.12, w * 0.24, 7, s[tone][1])
   }
   if (roof === 'plant') p.block(l + w * 0.18, h, w * 0.42, 9, tone, 3)
-  if (roof === 'mast') p.mast(l + w * 0.4, h, h * 0.13)
   if (roof === 'slant') {
     p.shape(
       [
@@ -237,7 +192,7 @@ function draw(p: Pen, at: number, { x, w, h, tone, kind, roof }: Building) {
       s.edge,
     )
   }
-  p.tower(l, 0, w, h, tone, kind, seed)
+  p.tower(l, 0, w, h, tone, kind, seed, roof !== 'slant' && roof !== 'taper')
 }
 
 const leftOf = (district: number) => LEFT + district * DISTRICT_WIDTH
@@ -261,31 +216,80 @@ export function drawDistrict(d: number, pen: (area: number) => Pen) {
   for (const x of front) draw(pen(x.area), at, x)
   pen(0).mist(l, r - l, 120, 0.3)
 
-  // Street level: arcades with one long shop window, and the edge of the deck. The
-  // streets run on past every district, so only their lights change.
-  const { shades: bare } = pen(NO_AREA)
+  // Street level: a low wall and the edge of the deck, with one line of light. The deck
+  // runs on past every district, so only its light changes.
+  // A little too wide, so no gap shows where two pictures meet.
+  const bare = pen(NO_AREA)
+  bare.box(l - 2, -DECK, r - l + 4, DECK, bare.shades.navy[2])
+  bare.box(l - 2, 0, r - l + 4, 12, bare.shades.navy[1])
   for (let x = l, i = 0; x < r; x += 64, i++) {
     const p = pen(i % 4)
     const w = Math.min(64, r - x)
-    p.box(x, 0, w, 15, bare.navy[1])
-    p.box(x, 14, w, 1.4, bare.edge)
-    p.box(x + 3, 3, w - 6, 6.4, p.lit ? p.shades.panes[1] : p.shades.glass)
-    p.box(x, -DECK, w, DECK, bare.navy[2])
-    p.box(x, -5, w, 5, bare.steel[1])
-    p.box(x, -12, w, 2, p.shades.line)
-    // Elevated rail
-    p.box(x + 28, 14, 5, 30, bare.steel[2])
-    p.box(x, 42, w, 7, bare.pale[1])
-    p.box(x, 49, w, 1.4, bare.edge)
-    p.box(x, 40, w, 2, p.shades.line)
+    p.box(x - 1, -3, w + 2, 3, p.shades.line)
+  }
+}
+
+/** Stars. The brighter the city, the fewer can be seen. */
+function drawStars(c: CanvasRenderingContext2D, strength: number) {
+  const rand = random(77)
+  for (let i = 0; i < 170; i++) {
+    const [x, y, size] = [rand() * 3200 - 800, 360 + rand() ** 0.7 * 420, 0.6 + rand() ** 3 * 1.1]
+    c.fillStyle = `rgba(226, 235, 250, ${(0.25 + rand() * 0.6) * strength})`
+    c.beginPath()
+    c.arc(x, y, size, 0, Math.PI * 2)
+    c.fill()
+  }
+}
+
+/** Left, height, width and thickness. Lower in the middle, where Echo is. */
+const CLOUDS = [
+  [-420, 560, 620, 74],
+  [60, 640, 460, 52],
+  [330, 470, 380, 40],
+  [900, 500, 420, 44],
+  [1170, 610, 540, 66],
+  [1560, 520, 640, 80],
+  // A low bank between the far city and the near one
+  [-500, 330, 900, 70],
+  [420, 290, 760, 54],
+  [1120, 340, 960, 72],
+]
+
+/** Long night clouds: many soft puffs, flat below and rounder on top, lit from under. */
+export function drawClouds(c: CanvasRenderingContext2D, lit: boolean) {
+  const rand = random(31)
+  for (const [left, height, width, thick] of CLOUDS) {
+    for (let i = 0; i < 46; i++) {
+      const u = rand()
+      // Thin at both ends
+      const body = Math.sin(u * Math.PI) ** 0.8
+      const x = left + u * width
+      const y = height + (rand() * 0.9 - 0.15) * thick * body
+      const r = (0.45 + rand() * 0.75) * thick * (0.4 + body * 0.8)
+      const under = Math.max(0, 1 - (y - height + thick * 0.2) / thick)
+      const color = lit
+        ? `${142 + under * 40}, ${162 + under * 26}, ${190 + under * 10}`
+        : `${52 + under * 10}, ${68 + under * 8}, ${98}`
+      c.save()
+      c.translate(x, y)
+      c.scale(2.3, 0.62)
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
+      g.addColorStop(0, `rgba(${color}, 0.1)`)
+      g.addColorStop(0.55, `rgba(${color}, 0.045)`)
+      g.addColorStop(1, `rgba(${color}, 0)`)
+      c.fillStyle = g
+      c.fillRect(-r, -r, r * 2, r * 2)
+      c.restore()
+    }
   }
 }
 
 /** The rest of the city, far away in the haze. */
 export function drawFar(c: CanvasRenderingContext2D, lit: boolean) {
+  drawStars(c, lit ? 0.45 : 0.9)
   const layers = [
-    { seed: 5, step: 46, low: 210, high: 250, color: lit ? '#1D3866' : '#0D1830' },
-    { seed: 9, step: 58, low: 150, high: 210, color: lit ? '#24457B' : '#0F1C36' },
+    { seed: 5, step: 46, low: 210, high: 250, color: lit ? '#28395A' : '#0D1830' },
+    { seed: 9, step: 58, low: 150, high: 210, color: lit ? '#33486D' : '#0F1C36' },
   ]
   for (const { seed, step, low, high, color } of layers) {
     const rand = random(seed)
@@ -296,12 +300,7 @@ export function drawFar(c: CanvasRenderingContext2D, lit: boolean) {
       const w = step * (0.6 + rand() * 0.55)
       c.fillStyle = color
       c.fillRect(x, 0, w, h)
-      if (rand() > 0.7) c.fillRect(x + w * 0.45, h, 2, 26 + rand() * 30)
       if (rand() > 0.6) c.fillRect(x + w * 0.2, h, w * 0.5, 14)
-      if (!lit) continue
-      c.fillStyle = 'rgba(150, 192, 245, 0.34)'
-      for (let y = 16 + rand() * 20; y < h - 10; y += 12 + Math.floor(rand() * 3) * 12)
-        c.fillRect(x + 4, y, (w - 8) * (0.4 + rand() * 0.6), 2.6)
     }
   }
 }

@@ -10,10 +10,6 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --navy-950: #050b1a;
-    --navy-900: #081127;
-    --navy-800: #0c1b39;
-    --navy-700: #12264c;
     --red: #ef4444;
     --glow: #9cc8ff;
   }
@@ -91,10 +87,16 @@
   /* ---- Buttons --------------------------------------------------------
      Sentence case, so long answer options stay readable. */
   .btn {
-    @apply relative inline-flex select-none items-center justify-center gap-2 rounded-xl border border-transparent px-6 py-3 font-display text-base font-semibold tracking-wide transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply relative inline-flex select-none items-center justify-center gap-2 rounded-xl border border-transparent px-6 py-3 font-display text-base font-semibold tracking-wide transition-colors duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
     @apply bg-white text-navy-950;
+  }
+  /* Emails, posts and notes: an off-white page with one solid edge. */
+  .paper {
+    @apply text-navy-950;
+    background: #e4e9f1;
+    border: 2px solid #a9b6c9;
   }
   .btn-primary:hover:not(:disabled) {
     background: #dbe9ff;
@@ -191,7 +193,7 @@
     bottom: 0;
     width: 0.5ch;
     height: 1em;
-    background: currentColor;
+    background: var(--red);
     animation: lumen-caret 1s steps(1) infinite;
   }
 }
@@ -383,28 +385,24 @@
   }
 }
 
-/* A district holds its charge, surges once, then fizzles out for good. */
+/* A district's card stutters twice, then stays dim. */
 @keyframes district-cut {
-  0% {
-    filter: brightness(1);
-  }
-  10% {
-    filter: brightness(2.1) saturate(1.5);
+  0%,
+  10%,
+  28% {
+    opacity: 1;
   }
   18% {
-    filter: brightness(0.3);
+    opacity: 0.35;
   }
-  26% {
-    filter: brightness(1.85) saturate(1.3);
+  38% {
+    opacity: 0.45;
   }
-  34% {
-    filter: brightness(0.45);
-  }
-  44% {
-    filter: brightness(1.25);
+  48% {
+    opacity: 0.9;
   }
   100% {
-    filter: grayscale(0.85) brightness(0.42);
+    opacity: 0.5;
   }
 }
 
@@ -427,7 +425,7 @@
   }
   60% {
     opacity: 1;
-    transform: scale(1.3);
+    transform: scale(1.15);
   }
   100% {
     opacity: 1;
@@ -441,13 +439,11 @@
   }
   25% {
     opacity: 1;
-    transform: scale(1.35);
-    filter: brightness(1.6);
+    transform: scale(1.2);
   }
   100% {
     opacity: 0.55;
     transform: scale(0.85);
-    filter: none;
   }
 }
 
@@ -605,13 +601,23 @@
   }
 }
 
+/* Clouds behind the skyline, too slow to notice moving */
+@keyframes cloud-drift {
+  from {
+    transform: translateX(calc(var(--drift) * -1));
+  }
+  to {
+    transform: translateX(var(--drift));
+  }
+}
+
 @keyframes bulb-pulse {
   0%,
   100% {
     transform: scale(1);
   }
   25% {
-    transform: scale(1.3);
+    transform: scale(1.2);
   }
 }
 /* "Lumen is back" arrives with the light, and leaves before the results */
@@ -627,15 +633,15 @@
     transform: translateY(-1rem);
   }
 }
-/* A bulb on the relight screen: dark, a white flash, then a steady glow */
+/* One thin ring around a light that just came on */
 @keyframes ring-out {
   0% {
-    opacity: 0.9;
-    transform: scale(0.6);
+    opacity: 0.8;
+    transform: scale(0.8);
   }
   100% {
     opacity: 0;
-    transform: scale(3.2);
+    transform: scale(2);
   }
 }
 /* Stars drop in and bounce */
@@ -677,14 +683,9 @@
 @keyframes letter-on {
   0% {
     opacity: 0.08;
-    text-shadow: none;
   }
   30% {
     opacity: 1;
-    color: #ffffff;
-    text-shadow:
-      0 0 24px rgba(255, 255, 255, 0.95),
-      0 0 60px rgba(156, 200, 255, 0.8);
   }
   45% {
     opacity: 0.35;
@@ -769,15 +770,12 @@
 @keyframes glitch-recoil {
   0% {
     transform: translateX(0);
-    filter: brightness(2.4);
   }
   30% {
     transform: translateX(-9px) rotate(-14deg) scale(0.86);
-    filter: brightness(1.6);
   }
   60% {
     transform: translateX(4px) rotate(6deg) scale(1.04);
-    filter: none;
   }
 }
 
@@ -821,6 +819,23 @@
   }
   100% {
     transform: translateX(var(--out));
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Login page: the button fills while Echo checks, and the form leaves to the left */
+@keyframes login-check {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes login-leave {
+  to {
+    opacity: 0;
+    transform: translateX(-3rem);
   }
 }
 @keyframes arrive-in {

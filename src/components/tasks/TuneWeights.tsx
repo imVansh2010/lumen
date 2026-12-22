@@ -45,7 +45,7 @@ export default function TuneWeights({
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[20rem_1fr]">
       <div className="space-y-2 rounded-3xl border-2 border-white/15 bg-navy-900/70 p-4">
-        <p className="text-sm text-glow/80">What each clue is worth</p>
+        <p className="text-sm text-glow/80">The weight of each clue</p>
         {task.clues.map((clue, i) => (
           <div key={clue.name} className="flex items-center gap-2 rounded-2xl bg-white/5 px-3 py-2">
             <span className="flex-1 font-semibold text-white">{clue.name}</span>

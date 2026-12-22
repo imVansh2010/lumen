@@ -7,6 +7,10 @@ import { cutMs } from '../../game/blackout'
 /** Fallback bulb count for a district whose lessons are not written yet. */
 export const LIGHTS_PER_DISTRICT = 4
 
+/** A district's lights are flat red dots, here and on the light-up screen. */
+export const LAMP_ON = '#EF4444'
+export const LAMP_OFF = '#12264C'
+
 /** Bulbs a district really has — one per finished part. Districts still
     waiting on content fall back to LIGHTS_PER_DISTRICT so their card is never
     an empty row of zero bulbs. */
@@ -34,11 +38,9 @@ export function Bulbs({
             key={i}
             className={`${dim} inline-block rounded-full`}
             style={{
-              background: on ? '#9CC8FF' : '#12264C',
+              background: on ? LAMP_ON : LAMP_OFF,
               // Dark bulbs keep a faint rim so you can count how many are left.
-              boxShadow: on
-                ? '0 0 10px rgba(156,200,255,0.85)'
-                : 'inset 0 0 0 1px rgba(156,200,255,0.35)',
+              boxShadow: on ? undefined : 'inset 0 0 0 1px rgba(156,200,255,0.35)',
               animation: `${on ? 'bulb-on' : 'bulb-off'} 0.55s ease-out ${i * 0.22}s both`,
             }}
           />

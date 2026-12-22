@@ -7,18 +7,15 @@ export const GROUPS = 24
 const POWER = /* glsl */ `
 uniform float uTime;
 uniform float uOn[${GROUPS}];
-uniform float uOff[${GROUPS}];
 uniform float uSurge[${GROUPS}];
 uniform vec2 uCenter[6];
 /** 1 for districts that would stand between the camera and the show. */
 uniform float uHidden[6];
 const vec4 NOWHERE = vec4(2.0, 2.0, 2.0, 1.0);
 
-/** 0 off, 1 on. Goes out at uOff and comes back at uOn plus the light's own delay. */
-float powerAt(float on, float off, float late, float fade) {
-  float up = smoothstep(0.0, fade, uTime - on - late);
-  float down = 1.0 - smoothstep(0.0, 0.7, uTime - off - late * 0.25);
-  return max(up, down);
+/** 0 off, 1 on. Comes on at uOn plus the light's own delay. */
+float powerAt(float on, float late, float fade) {
+  return smoothstep(0.0, fade, uTime - on - late);
 }
 /** A short white flash right after a light comes on. */
 float flashAt(float at) {
@@ -57,7 +54,6 @@ varying vec3 vSun;
 varying float vLate;
 flat varying int vKind;
 flat varying float vOn;
-flat varying float vOff;
 varying float vSurge;
 
 void main() {
@@ -73,7 +69,6 @@ void main() {
   vKind = int(aInfo.x + 0.5);
   vLate = aInfo.z;
   vOn = uOn[g];
-  vOff = uOff[g];
   vSurge = surgeAt(g, world.xyz);
   gl_Position = uHidden[g / 4] > 0.5 ? NOWHERE : projectionMatrix * view;
 }
@@ -94,7 +89,6 @@ varying vec3 vSun;
 varying float vLate;
 flat varying int vKind;
 flat varying float vOn;
-flat varying float vOff;
 varying float vSurge;
 
 float hash(vec2 p) {
@@ -113,7 +107,8 @@ float open() {
 
 void main() {
   vec3 n = normalize(vNormal);
-  float key = max(0.0, dot(n, uSun)) * open();
+  float key = max(0.0, dot(n, uSun));
+  if (key > 0.0) key *= open();
   // Walls get darker toward the ground, which keeps everything standing on it.
   float corner = mix(0.74, 1.0, max(smoothstep(0.0, 3.0, vWorld.y), abs(n.y)));
 
@@ -124,7 +119,7 @@ void main() {
   vec3 day = vColor * (vec3(0.54, 0.59, 0.68) * corner + vec3(0.6, 0.63, 0.67) * key);
 
   float late = vLate + max(0.0, vWorld.y) * 0.03;
-  float lit = powerAt(vOn, vOff, late, 0.45);
+  float lit = powerAt(vOn, late, 0.45);
   float flash = max(flashAt(vOn + late), vSurge * 0.8);
   vec3 c = mix(night, day, lit) + lit * flash * vec3(0.12, 0.18, 0.3);
 
@@ -134,27 +129,25 @@ void main() {
     vec2 id = floor(vFace.xy);
     vec2 f = fract(vFace.xy);
     vec2 px = fwidth(vFace.xy);
-    // How much wall there is around the glass
-    vec2 rim = style < 0.5 ? vec2(-1.0, 0.24) : style < 1.5 ? vec2(0.2) : style < 2.5 ? vec2(0.26, -1.0) : vec2(0.06, 0.1);
-    // Every fifteenth floor is for machines and has no windows
-    float machines = step(13.5, mod(id.y, 15.0));
-    vec2 soft = px * 0.75 + 0.015;
-    vec2 e = smoothstep(rim - soft, rim + soft, f) * (1.0 - smoothstep(1.0 - rim - soft, 1.0 - rim + soft, f));
-    vec2 share = 1.0 - 2.0 * max(rim, 0.0);
-    float pane = mix(e.x * e.y, share.x * share.y, smoothstep(0.45, 1.1, max(px.x, px.y)));
-    pane *= (1.0 - machines) * step(0.0, vFace.y);
-    // Tenants rent a few floors each, so light comes in blocks
-    float tenant = floor(id.y / 3.0);
-    float suite = floor(id.x / 4.0);
-    float pick = hash(vec2(tenant, seed));
-    float rented = step(0.2, pick) * step(0.24, hash(vec2(suite + 17.0, tenant + seed)));
-    float wait = late + hash(vec2(seed, tenant)) * 0.3;
-    float on = powerAt(vOn, vOff, wait, 0.12) * rented;
-    vec3 tone = pick > 0.62 ? vec3(0.88, 0.94, 1.0) : pick > 0.4 ? vec3(0.7, 0.83, 0.98) : vec3(0.47, 0.63, 0.87);
-    vec3 glass = mix(vec3(0.02, 0.036, 0.075), vec3(0.075, 0.125, 0.215), lit);
-    c = mix(c, mix(glass, tone * (0.92 + 0.3 * flashAt(vOn + wait)), on), pane);
+    // Smooth glass: it gets lighter toward the sky, and that is most of what there is.
+    c *= mix(0.84, 1.16, smoothstep(0.0, 34.0, vWorld.y));
+    // A faint seam every four floors, for scale. Gone before it could flicker.
+    float row = fract(vFace.y / 4.0) * 4.0;
+    float seam = 1.0 - smoothstep(0.05, 0.05 + px.y * 1.5, min(row, 4.0 - row));
+    c *= 1.0 - 0.1 * seam * (1.0 - smoothstep(0.25, 0.7, px.y));
+    if (style > 0.5) {
+      // A few neighboring rooms with somebody in them
+      vec2 block = floor(id / vec2(3.0, 2.0));
+      float rented = step(0.86, hash(block + vec2(seed, seed * 1.7))) * step(0.0, vFace.y);
+      vec2 soft = px * 0.75 + 0.015;
+      vec2 rim = vec2(0.2, 0.24);
+      vec2 e = smoothstep(rim - soft, rim + soft, f) * (1.0 - smoothstep(1.0 - rim - soft, 1.0 - rim + soft, f));
+      float pane = mix(e.x * e.y, 0.31, smoothstep(0.45, 1.1, max(px.x, px.y)));
+      float wait = late + hash(vec2(seed, block.y)) * 0.3;
+      c = mix(c, vec3(0.8, 0.9, 1.0), pane * rented * powerAt(vOn, wait, 0.12));
+    }
   } else if (vKind == 2) {
-    float on = powerAt(vOn, vOff, vLate, 0.12);
+    float on = powerAt(vOn, vLate, 0.12);
     float spark = max(flashAt(vOn + vLate), vSurge);
     // Switched off, a lamp is just dark glass.
     vec3 glass = vec3(0.03, 0.05, 0.105) * (0.6 + key);
@@ -171,7 +164,8 @@ export const dotFragment = /* glsl */ `
 varying vec3 vColor;
 void main() {
   float r = 1.0 - min(1.0, length(gl_PointCoord - 0.5) * 2.0);
-  gl_FragColor = vec4(vColor * (r * r * 0.55 + pow(r, 6.0) * 1.2), 1.0);
+  vec3 c = vColor * (r * r * 0.55 + pow(r, 6.0) * 1.2);
+  gl_FragColor = vec4(c, min(1.0, max(c.r, max(c.g, c.b))));
 }
 `
 
@@ -187,11 +181,11 @@ attribute vec4 aFlight;
 varying vec3 vColor;
 void main() {
   float raw = (uTime - aFlight.x) / aFlight.y;
-  float u = clamp(raw - aFlight.z * 0.34, 0.0, 1.0);
-  u = u * u * (1.7 - 0.7 * u);
+  float u = clamp(raw - aFlight.z * 0.42, 0.0, 1.0);
+  u = u * (0.45 + u * (0.95 - 0.4 * u));
   float v = 1.0 - u;
   vec3 p = v * v * position + 2.0 * v * u * aMid + u * u * aTo;
-  float seen = step(aFlight.z * 0.34, raw) * (1.0 - smoothstep(1.0, 1.4, raw)) * step(u, 0.9999);
+  float seen = step(aFlight.z * 0.42, raw) * (1.0 - smoothstep(1.0, 1.4, raw)) * step(u, 0.9999);
   float tail = 1.0 - aFlight.z;
   vColor = aColor * seen * tail * tail;
   vec4 view = viewMatrix * vec4(p, 1.0);
@@ -274,7 +268,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   float up = vUv.y - uHorizon;
   vec3 dark = mix(vec3(0.035, 0.066, 0.138), vec3(0.012, 0.024, 0.055), smoothstep(0.0, 0.42, up));
-  vec3 light = vec3(0.1, 0.2, 0.42) * exp(-max(up, 0.0) * 6.5) * uGlow;
+  vec3 light = vec3(0.115, 0.17, 0.29) * exp(-max(up, 0.0) * 6.5) * uGlow;
   // hides the steps in such a slow gradient
   float grain = (hash(gl_FragCoord.xy) - 0.5) / 160.0;
   gl_FragColor = vec4(dark + light + grain, 1.0);
@@ -325,13 +319,13 @@ void main() {
   vec2 p = vWorld.xz * 0.012 + vec2(uTime * 0.006, 0.0);
   float n = noise(p) * 0.55 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1) * 0.15;
   float puff = smoothstep(0.3, 0.85, n);
-  vec3 c = mix(vec3(0.016, 0.03, 0.066), vec3(0.062, 0.105, 0.2), puff);
+  vec3 c = mix(vec3(0.016, 0.03, 0.062), vec3(0.075, 0.108, 0.18), puff);
   for (int i = 0; i < 6; i++) {
     float d = distance(vWorld.xz, uCenter[i]);
-    c += uLit[i] * vec3(0.055, 0.13, 0.32) * exp(-d * d / 3000.0) * (0.35 + 0.65 * puff);
+    c += uLit[i] * vec3(0.075, 0.12, 0.215) * exp(-d * d / 3000.0) * (0.35 + 0.65 * puff);
   }
   // Fades into the sky's own color at the horizon.
-  vec3 far = vec3(0.035, 0.066, 0.138) + vec3(0.1, 0.2, 0.42) * uGlow;
+  vec3 far = vec3(0.035, 0.066, 0.138) + vec3(0.115, 0.17, 0.29) * uGlow;
   gl_FragColor = vec4(mix(c, far, smoothstep(120.0, 760.0, length(vView))), 1.0);
 }
 `

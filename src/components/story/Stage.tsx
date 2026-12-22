@@ -9,6 +9,8 @@ import DialogueBox from './DialogueBox'
 import { StoryControls, StoryTopBar } from './Controls'
 
 interface Props {
+  /** The name from the login page, if there was one. */
+  player: string
   beat: Beat
   chapterIndex: number
   chapterCount: number
@@ -27,6 +29,7 @@ interface Props {
 }
 
 export default function Stage({
+  player,
   beat,
   chapterIndex,
   chapterCount,
@@ -109,7 +112,10 @@ export default function Stage({
   const [fromLaunch] = useState(arriving)
   const settle = fromLaunch ? 'rise-in 0.7s ease-out 0.7s backwards' : undefined
 
-  const speaker = SPEAKERS[beat.speaker]
+  const speaker =
+    beat.speaker === 'trainer' && player
+      ? { ...SPEAKERS.trainer, name: `${player} (you)` }
+      : SPEAKERS[beat.speaker]
   const shake = beat.fx?.includes('shake') ?? false
 
   const showGrid = beat.visual === 'blackout' || beat.visual === 'plan' || beat.visual === 'map'

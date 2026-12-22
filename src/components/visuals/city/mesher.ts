@@ -6,21 +6,21 @@ import { BufferAttribute, BufferGeometry, Color, ColorManagement, Matrix4, Vecto
 
 const KINDS = { plain: 0, wall: 1, lamp: 2 } as const
 
-/** Bands around the building, single windows, upright strips, or all glass. */
-const STYLES = { ribbon: 0, grid: 1, fins: 2, glass: 3 } as const
+/** Smooth glass, or smooth glass with a few lit rooms. */
+const STYLES = { plain: 0, rooms: 1 } as const
 export type Style = keyof typeof STYLES
 
 export interface Paint {
-  /** wall has windows, lamp shines when powered. */
+  /** wall is glass, lamp shines when powered. */
   kind: keyof typeof KINDS
   color: number
   /** Which area it is wired to (district * 4 + area). */
   group: number
   /** Seconds after its area gets power. Can depend on the place. */
   delay?: number | ((x: number, z: number) => number)
-  /** Decides which windows are lit, 0..99. */
+  /** Decides which rooms are lit, 0..99. */
   seed?: number
-  /** How the windows are laid out on a wall. */
+  /** What a wall has on it. */
   style?: Style
 }
 
@@ -29,7 +29,7 @@ export type P3 = [number, number, number]
 type Cell = [number, number]
 
 const COLOR = new Color()
-const CELL: Cell = [0.62, 0.66]
+const CELL: Cell = [0.8, 1.05]
 /** Bare wall around the windows, in cells. */
 const FRAME = 0.18
 
@@ -48,7 +48,7 @@ export class Mesher {
   private col: number[] = []
   /** kind, group, delay */
   private info: number[] = []
-  /** x and y on the surface, window style * 100 + seed */
+  /** x and y on the surface, wall style * 100 + seed */
   private face: number[] = []
   private idx: number[] = []
   private frame = new Matrix4()
@@ -97,7 +97,7 @@ export class Mesher {
       this.col.push(...color)
       const delay = typeof paint.delay === 'function' ? paint.delay(p[0], p[2]) : paint.delay
       this.info.push(KINDS[paint.kind], paint.group, delay ?? 0)
-      this.face.push(uv[i][0], uv[i][1], STYLES[paint.style ?? 'grid'] * 100 + (paint.seed ?? 0))
+      this.face.push(uv[i][0], uv[i][1], STYLES[paint.style ?? 'plain'] * 100 + (paint.seed ?? 0))
     })
     for (let i = 1; i < points.length - 1; i++) this.idx.push(first, first + i, first + i + 1)
   }

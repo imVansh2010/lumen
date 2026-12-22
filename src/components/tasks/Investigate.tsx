@@ -29,7 +29,7 @@ export default function Investigate({
       return
     }
     setRuledOut((r) => [...r, option])
-    onMistake('That doesn’t fit what you found. Read your notes again.')
+    onMistake('That doesn’t match what you found. Read your notes again.')
   }
 
   return (
@@ -77,7 +77,7 @@ export default function Investigate({
 
       {(used.length > 0 || solved) && (
         <div className="animate-fade-in">
-          <p className="text-center text-sm text-glow/80">Make the call</p>
+          <p className="text-center text-sm text-glow/80">Your decision</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {options.map((o) => (
               <button

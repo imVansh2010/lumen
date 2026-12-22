@@ -268,15 +268,25 @@ export interface FindSignalTask {
   why: string
 }
 
-/** Training data with mistakes in it. Tap every cell that is wrong. */
-export interface MessyTableTask {
-  kind: 'messyTable'
+/** Pick what an AI learns from, then test it. A test passes when its needed set
+    was picked and none of the sets that break it were. */
+export interface PickDataTask {
+  kind: 'pickData'
   id: string
   question: string
-  columns: string[]
-  rows: string[][]
-  /** Any one of `cells` ([row, column]) finds the mistake. */
-  mistakes: { cells: [number, number][]; label: string }[]
+  /** How many sets the player picks. As many as there are good ones. */
+  pick: number
+  /** `note` says what went wrong: without a good set, or because of a bad one. */
+  sets: { emoji: string; text: string; good: boolean; note: string }[]
+  tests: {
+    emoji: string
+    name: string
+    /** What the AI should say, and what it says when it gets this one wrong. */
+    truth: string
+    wrong: string
+    needs: number
+    breaks: number[]
+  }[]
   why: string
 }
 
@@ -328,7 +338,7 @@ export type Task =
   | TuneWeightsTask
   | BuildFilterTask
   | FindSignalTask
-  | MessyTableTask
+  | PickDataTask
   | InvestigateTask
   | PackPromptTask
 
@@ -372,9 +382,9 @@ export function hasTaskArt(task: Task): boolean {
 export function promptFor(task: Task): string {
   switch (task.kind) {
     case 'cleanSet':
-      return `Tap everything that doesn't belong in "${task.label}"`
+      return `Which of these aren’t ${task.label.toLowerCase()}? Tap them.`
     case 'debugPrompt':
-      return 'Which part of the prompt let this go wrong?'
+      return 'The reply isn’t what you wanted. Which part of the prompt is the problem?'
     default:
       return task.question
   }

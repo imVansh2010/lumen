@@ -9,6 +9,7 @@ interface Props {
   onJump: (stationId: number, start: DevStart) => void
   onMarkDone: (stationId: number) => void
   onFinale: () => void
+  onLogin: () => void
   onReset: () => void
 }
 
@@ -24,6 +25,7 @@ export default function DevPanel({
   onJump,
   onMarkDone,
   onFinale,
+  onLogin,
   onReset,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -43,7 +45,7 @@ export default function DevPanel({
   return (
     <div className="fixed bottom-3 left-3 z-[100] font-sans">
       {open ? (
-        <div className="w-[19rem] rounded-2xl border-2 border-glow/50 bg-navy-900/95 p-3 text-left shadow-2xl backdrop-blur">
+        <div className="w-[19rem] rounded-2xl border-2 border-glow/50 bg-navy-900/95 p-3 text-left shadow-2xl">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-glow">
               Test tools
@@ -134,7 +136,17 @@ export default function DevPanel({
             >
               City finale
             </button>
-            <button type="button" className={small} onClick={onReset}>
+            <button
+              type="button"
+              className={small}
+              onClick={() => {
+                setOpen(false)
+                onLogin()
+              }}
+            >
+              Login page
+            </button>
+            <button type="button" className={`${small} col-span-2`} onClick={onReset}>
               Wipe save
             </button>
           </div>

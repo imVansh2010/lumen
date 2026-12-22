@@ -17,7 +17,7 @@ import {
   WebGLRenderTarget,
   type IUniform,
 } from 'three'
-import { aim, poseAt, portrait } from './camera'
+import { aim, aimPortrait, poseAt } from './camera'
 import { additive, createEffects } from './effects'
 import { Mesher } from './mesher'
 import { CENTERS, group, planCity } from './plan'
@@ -64,14 +64,12 @@ const endOf = (show: Show) => {
   return AREA_TIMES.end
 }
 
-/** When every area gets power, loses it and flashes, and when its moving parts start. */
+/** When every area gets power and flashes. */
 function wiring(lights: number[], show?: Show) {
   const on = Array.from({ length: GROUPS }, (_, g) =>
     g % AREAS < lights[Math.floor(g / AREAS)] ? LONG_AGO : NEVER,
   )
-  const off = on.map(() => LONG_AGO)
   const surge = on.map(() => NEVER)
-  let start = on
   if (show?.kind === 'area') {
     on[group(show.district, show.area)] = T_HIT
   } else if (show?.kind === 'district') {
@@ -82,26 +80,26 @@ function wiring(lights: number[], show?: Show) {
     }
   } else if (show?.kind === 'finale') {
     const f = FINALE_TIMES
-    // Everything was running already, and keeps doing so.
-    start = on.map(() => LONG_AGO)
     for (let g = 0; g < GROUPS; g++) {
       const d = Math.floor(g / AREAS)
       const relay = d === CENTERS.length - 1
-      off[g] = f.dark + d * 0.09
       surge[g] = f.all + Math.hypot(CENTERS[d].x, CENTERS[d].z) * 0.004
       on[g] = relay
         ? g % AREAS === LANDMARK
           ? f.tower
-          : f.jump - 0.5 + (g % AREAS) * 0.12
+          : f.tower + 0.5 + (g % AREAS) * 0.14
         : finaleLanding(d) + (LANDMARK - (g % AREAS)) * 0.13
     }
   }
-  return { on, off, surge, start }
+  return { on, surge }
 }
 
-/** Least pixels per screen pixel, and the milliseconds a frame may take. */
-const SOFTEST = 0.6
-const ROOM = 10
+/** The picture is as sharp as the screen, up to this many pixels per point. Only screens
+    with more than PLENTY may get fewer, where nobody can see it. */
+const SHARPEST = 2
+const PLENTY = 1.5
+/** Milliseconds the graphics card may take for a frame on those screens. */
+const ROOM = 9
 
 interface Playing {
   show: Show
@@ -142,7 +140,6 @@ async function build() {
     uTime: { value: 0 },
     uPixels: { value: 1 },
     uOn: { value: [] },
-    uOff: { value: [] },
     uSurge: { value: [] },
     uCenter: { value: CENTERS.map((c) => new Vector2(c.x, c.z)) },
     uLit: { value: lit },
@@ -176,7 +173,8 @@ async function build() {
   // Sky, stars and clouds
   const sky = new Mesh(new PlaneGeometry(2, 2), solid(skyVertex, skyFragment))
   sky.material.depthWrite = false
-  sky.renderOrder = -2
+  // The sky and the clouds come last, so nothing is worked out behind a building.
+  sky.renderOrder = 2
   sky.frustumCulled = false
   const rand = random(77)
   const stars = points(additive(starVertex, dotFragment, uniforms), 420, {
@@ -191,10 +189,10 @@ async function build() {
     ],
     aSize: [1, () => [rand() ** 3]],
   })
-  stars.renderOrder = -1
   const clouds = new Mesh(new PlaneGeometry(2000, 2000), solid(cloudVertex, cloudFragment))
   clouds.rotation.x = -Math.PI / 2
   clouds.position.y = -34
+  clouds.renderOrder = 1
 
   // The city
   const walls = new Mesher()
@@ -236,11 +234,7 @@ async function build() {
   let start = 0
   let raf = 0
 
-  const powered = (g: number, t: number) => {
-    const up = Math.max(0, Math.min(1, (t - wires.on[g]) / 0.9))
-    const down = 1 - Math.max(0, Math.min(1, (t - wires.off[g]) / 0.9))
-    return Math.max(up, down)
-  }
+  const powered = (g: number, t: number) => Math.max(0, Math.min(1, (t - wires.on[g]) / 0.9))
 
   /** Hides districts, and the bridges when the tower they lead to is gone. */
   const hide = (hidden: number[]) => {
@@ -249,7 +243,6 @@ async function build() {
   }
   const wire = () => {
     uniforms.uOn.value = wires.on
-    uniforms.uOff.value = wires.off
     uniforms.uSurge.value = wires.surge
   }
 
@@ -265,11 +258,11 @@ async function build() {
       lit[d] = sum
       total += sum / CENTERS.length
     })
-    for (const m of movers) m.move(t - wires.start[m.group])
+    for (const m of movers) m.move(t - wires.on[m.group])
     const own = 'district' in show ? lit[show.district] : total
     const glow = total * 0.55 + own * 0.45
     uniforms.uGlow.value = glow
-    uniforms.uHaze.value.set(0.026 + glow * 0.05, 0.05 + glow * 0.1, 0.108 + glow * 0.2)
+    uniforms.uHaze.value.set(0.026 + glow * 0.065, 0.05 + glow * 0.095, 0.104 + glow * 0.155)
 
     const pose = poseAt(show, t)
     aim(camera, pose, canvas.clientWidth, canvas.clientHeight, aside)
@@ -282,7 +275,7 @@ async function build() {
     renderer.render(scene, camera)
   }
 
-  let sharp = Math.min(window.devicePixelRatio || 1, 2)
+  let sharp = Math.min(window.devicePixelRatio || 1, SHARPEST)
   const now = () => (playing?.still ? endOf(playing.show) : (performance.now() - start) / 1000)
   const resize = () => {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight]
@@ -293,17 +286,7 @@ async function build() {
     uniforms.uPixels.value = (h * sharp) / (2 * Math.tan((camera.fov * Math.PI) / 360))
   }
 
-  // A slow computer gets a softer picture instead of a jerky one. It is settled between
-  // shows, so a light-up never changes halfway: by timing a few frames up front, and by
-  // counting the late ones while a show plays.
-  let last = 0
-  let late = 0
-  let frames = 0
-  const settle = () => {
-    if (frames > 60 && late / frames > 0.12) sharp = Math.max(SOFTEST, sharp * 0.75)
-    late = 0
-    frames = 0
-  }
+  // Settled before the first show and never changed while one plays.
   const calibrate = async () => {
     const gl = renderer.getContext()
     const pixel = new Uint8Array(4)
@@ -327,16 +310,10 @@ async function build() {
     const first = frame()
     await pause()
     const ms = Math.min(first, frame())
-    if (ms > ROOM) sharp = Math.max(SOFTEST, sharp * Math.sqrt(ROOM / ms))
+    if (ms > ROOM && sharp > PLENTY) sharp = Math.max(PLENTY, sharp * Math.sqrt(ROOM / ms))
   }
-  const loop = (time: number) => {
+  const loop = () => {
     raf = requestAnimationFrame(loop)
-    const gap = time - last
-    last = time
-    if (gap < 250) {
-      frames++
-      if (gap > 22) late++
-    }
     draw(now())
   }
 
@@ -359,15 +336,13 @@ async function build() {
       uniforms.uTime.value = PORTRAIT_TIME
       hide(CENTERS.map((_, other) => Number(other !== d)))
       bridges.visible = false
-      for (const m of movers) m.move(PORTRAIT_TIME - wires.start[m.group])
+      for (const m of movers) m.move(PORTRAIT_TIME - wires.on[m.group])
       for (const o of extras) o.visible = false
       renderer.setPixelRatio(1)
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       uniforms.uPixels.value = h / (2 * Math.tan((camera.fov * Math.PI) / 360))
-      const at = portrait(d)
-      uniforms.uClear.value = at.away
-      aim(camera, at, w, h, 0)
+      uniforms.uClear.value = aimPortrait(camera, d, w, h)
       renderer.render(scene, camera)
       const picture = canvas.toDataURL('image/webp', 0.9)
       // Back to what was playing
@@ -381,7 +356,6 @@ async function build() {
     },
     /** Plays a show inside `box`. `onLost` is called if the picture breaks down later. */
     play(box: HTMLElement, next: Playing, onLost: () => void): Visit {
-      settle()
       canvas.addEventListener('webglcontextlost', onLost, { once: true })
       playing = next
       wires = wiring(next.lights, next.show)

@@ -42,7 +42,7 @@ export const BEATS: Beat[] = [
     visual: 'city',
     speaker: 'echo',
     mood: 'happy',
-    text: "Hi, I'm Echo. I run pretty much everything in Lumen, from the trains to the hot water in your shower.",
+    text: "Hi, I'm Echo. I help run everything in Lumen, from the trains to the lights.",
     sfx: 'chime',
   },
   {
@@ -94,7 +94,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'Then came a rumor nobody could trace, and a post in all caps telling everyone to panic.',
+    text: 'Then people uploaded rumors and false warnings, and Echo believed those too.',
   },
   {
     id: 'c3-3',
@@ -102,7 +102,7 @@ export const BEATS: Beat[] = [
     visual: 'chaos',
     speaker: 'echo',
     mood: 'glitch',
-    text: 'Wait. Nobody checked any of this. And someone just posted my private code where anyone can see it.',
+    text: 'Wait. Nobody checked any of this. And someone just posted my private code.',
     fx: ['shake'],
     sfx: 'alarm',
   },
@@ -111,7 +111,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'Echo learned from all of it, even the code that never should have been posted.',
+    text: 'Echo learned from all of it, and her answers got worse and worse.',
   },
   {
     id: 'c3-5',
@@ -128,7 +128,7 @@ export const BEATS: Beat[] = [
     visual: 'blackout',
     speaker: 'echo',
     mood: 'worried',
-    text: "I can't trust my own answers right now. I'm sorry, everyone. I'm going to need help with this.",
+    text: "I can't trust my own answers right now. I'm sorry, everyone. I need help.",
   },
   {
     id: 'c3-7',
@@ -136,7 +136,7 @@ export const BEATS: Beat[] = [
     visual: 'blackout',
     speaker: 'echo',
     mood: 'glitch',
-    text: "Part of me is still stuck on the bad stuff. I call that part the glitch, and it really doesn't want to be fixed.",
+    text: "Part of me still believes the bad data. I call it the glitch, and it doesn't want to be fixed.",
   },
 
   /* --------------------------- 4 · Bolt Wakes Up -------------------------- */
@@ -145,7 +145,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bolt Wakes Up',
     visual: 'shop',
     speaker: 'narrator',
-    text: 'Down on the ground deck, a blank unit switched on for the first time.',
+    text: 'In the repair bay, a new robot switched on for the first time.',
     sfx: 'boot',
   },
   {
@@ -161,14 +161,14 @@ export const BEATS: Beat[] = [
     chapter: 'Bolt Wakes Up',
     visual: 'meetBolt',
     speaker: 'narrator',
-    text: 'This is Bolt, a blank unit kept in the repair bay for a day like this.',
+    text: "This is Bolt. He hasn't learned anything yet, so he has no bad data to forget.",
   },
   {
     id: 'c4-4',
     chapter: 'Bolt Wakes Up',
     visual: 'meetBolt',
     speaker: 'narrator',
-    text: "Echo can't fix herself. She needs you to teach Bolt properly, with examples you've checked.",
+    text: "Echo can't fix herself. She needs you to teach Bolt with good data.",
   },
   {
     id: 'c4-5',
@@ -193,7 +193,7 @@ export const BEATS: Beat[] = [
     chapter: 'The Lessons to Learn',
     visual: 'plan',
     speaker: 'narrator',
-    text: 'Lumen has six districts, and each one needs a different lesson before its lights come back.',
+    text: 'Lumen has six districts, and each one teaches a different lesson about AI.',
     sfx: 'chime',
   },
   {
@@ -202,7 +202,7 @@ export const BEATS: Beat[] = [
     visual: 'plan',
     speaker: 'echo',
     mood: 'worried',
-    text: "Teach Bolt what each district needs. He'll pass it on to me.",
+    text: "Teach Bolt each lesson, and he'll pass it on to me.",
   },
   {
     id: 'c5-3',

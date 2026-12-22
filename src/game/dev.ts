@@ -21,6 +21,11 @@ export function readDevFlag(): boolean {
   }
 }
 
+/** `?login=0` starts at the title instead of the login page. */
+export function skipsLogin(): boolean {
+  return new URLSearchParams(window.location.search).get('login') === '0'
+}
+
 /** Where a dev jump drops you inside a station. */
 export interface DevStart {
   section: number

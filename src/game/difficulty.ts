@@ -41,8 +41,7 @@ export const LEVELS: Record<Level, LevelRules> = {
     id: 'rookie',
     name: 'Rookie',
     grade: 'Grade 6',
-    blurb:
-      'Three answers to pick from instead of four, extra time on the clock, and four lives in each Check-In. One slip per part is free.',
+    blurb: 'Fewer answers to choose from, extra time and four lives in each Check-In.',
     clock: 1.4,
     lives: 4,
     bonus: 4,
@@ -55,8 +54,7 @@ export const LEVELS: Record<Level, LevelRules> = {
     id: 'pro',
     name: 'Pro',
     grade: 'Grade 7',
-    blurb:
-      'The game as it was designed. Three lives in each Check-In, and the clock is fair but tight.',
+    blurb: 'The standard level. You get normal time and three lives in each Check-In.',
     clock: 1,
     lives: 3,
     bonus: 3,
@@ -69,8 +67,7 @@ export const LEVELS: Record<Level, LevelRules> = {
     id: 'expert',
     name: 'Expert',
     grade: 'Grade 8',
-    blurb:
-      'Every answer choice is on the table and the clock is faster. You get two lives, and nobody tells you how many clues are left.',
+    blurb: 'Less time, fewer hints and only two lives in each Check-In.',
     clock: 0.75,
     lives: 2,
     bonus: 2,

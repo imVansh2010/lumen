@@ -25,13 +25,7 @@ function LedFace({ mood }: { mood: Mood }) {
       : 'M94 76 h12'
 
   return (
-    <g
-      stroke={color}
-      strokeWidth="5"
-      fill="none"
-      strokeLinecap="round"
-      style={{ filter: `drop-shadow(0 0 6px ${color})` }}
-    >
+    <g stroke={color} strokeWidth="5" fill="none" strokeLinecap="round">
       {happy ? (
         <path d="M76 58 q8 -12 16 0 M108 58 q8 -12 16 0" />
       ) : (
@@ -103,12 +97,7 @@ export default function Bolt({ mood = 'happy', size, waving = false }: Props) {
         <rect x="54" y="112" width="92" height="86" rx="14" fill={SHELL} />
         <path d="M132 114Q144 116 144 128V182Q144 194 132 196Z" fill={SHADE} stroke="none" />
         <circle cx="100" cy="150" r="27" fill={SCREEN} strokeWidth="3" />
-        <path
-          d="M104 130l-16 23h11l-5 18 18-25h-11z"
-          fill="#EF4444"
-          stroke="none"
-          style={{ filter: 'drop-shadow(0 0 6px rgba(239,68,68,0.6))' }}
-        />
+        <path d="M104 130l-16 23h11l-5 18 18-25h-11z" fill="#EF4444" stroke="none" />
         <path d="M66 184H84M66 190H78" stroke={SHADE} />
       </svg>
     </div>

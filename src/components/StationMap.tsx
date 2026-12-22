@@ -20,6 +20,9 @@ import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
 interface Props {
+  /** The name from the login page, if there was one. */
+  player: string
+  onSignOut: () => void
   progress: Progress
   level: LevelRules | null
   scan: ScanRecord
@@ -34,6 +37,9 @@ interface Props {
   /** Test tools: finish a district without playing it. Turns the button on. */
   onSkipStation?: (id: number) => void
 }
+
+const chip =
+  'inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white lg:absolute lg:top-0'
 
 /** The Brain Scan strip above the districts: once before the first station, and
     again when the whole city is online. */
@@ -52,12 +58,12 @@ function ScanCard({
   if (!before && !allOnline) return null
 
   const text = before
-    ? `${SCAN.length} questions to see what you already know. It’s optional.`
+    ? `Answer ${SCAN.length} questions to see what you already know. It’s optional.`
     : scan.post
       ? `Last time you got ${scan.post.score} out of ${scan.post.total}.`
       : scan.pre
         ? `You got ${scan.pre.score} out of ${scan.pre.total} at the start. See how much you’ve learned.`
-        : 'See how much you’ve learned across the whole city.'
+        : 'Take the quiz to see how much you’ve learned.'
 
   return (
     <div className="flex flex-col items-center justify-between gap-3 rounded-3xl border-2 border-glow/40 bg-navy-800/90 px-6 py-4 text-center sm:flex-row sm:text-left">
@@ -79,6 +85,8 @@ function ScanCard({
 }
 
 export default function StationMap({
+  player,
+  onSignOut,
   progress,
   level,
   scan,
@@ -92,7 +100,7 @@ export default function StationMap({
   onSkipStation,
 }: Props) {
   const lightsOn = totalLights(progress)
-  const portraits = usePortraits(lightArray(progress), 440, 330)
+  const portraits = usePortraits(lightArray(progress), 360, 400)
   const lightsTotal = totalLightsPossible()
   const nextStation = STATIONS.find((s) => districtLights(progress, s.id) < sectionCount(s.id))
   // Wiping every light is destructive, so the control asks once before it
@@ -104,16 +112,20 @@ export default function StationMap({
       {/* Fits a laptop screen without scrolling, with open space around it. */}
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
-          {level && (
-            <button
-              type="button"
-              onClick={onChangeLevel}
-              className="mb-4 inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white md:absolute md:right-0 md:top-0 md:mb-0"
-            >
-              Level: <span className="font-bold text-white">{level.name}</span>
-              <span className="text-white/50">Change</span>
-            </button>
-          )}
+          <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
+            {player && (
+              <button type="button" onClick={onSignOut} className={`${chip} lg:left-0`}>
+                Player: <span className="font-bold text-white">{player}</span>
+                <span className="text-white/50">Sign out</span>
+              </button>
+            )}
+            {level && (
+              <button type="button" onClick={onChangeLevel} className={`${chip} lg:right-0`}>
+                Level: <span className="font-bold text-white">{level.name}</span>
+                <span className="text-white/50">Change</span>
+              </button>
+            )}
+          </div>
           <h2
             className="font-display text-4xl font-extrabold text-white sm:text-5xl"
             aria-label="Pick a district"
@@ -126,7 +138,7 @@ export default function StationMap({
           <div className="mx-auto mt-3 flex w-full max-w-lg items-center gap-3">
             <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
               <span
-                className="block h-full rounded-full bg-glow transition-all duration-700"
+                className="block h-full rounded-full bg-danger-500"
                 style={{
                   width: `${(lightsOn / lightsTotal) * 100}%`,
                   transformOrigin: 'left',
@@ -134,7 +146,7 @@ export default function StationMap({
                 }}
               />
             </span>
-            <span className="text-base font-medium text-glow">
+            <span className="text-base font-medium text-white/75">
               {lightsOn} of {lightsTotal} lights back on
             </span>
           </div>
@@ -186,9 +198,9 @@ export default function StationMap({
                   <img
                     src={portraits[index]}
                     alt=""
-                    className={`pointer-events-none absolute right-0 top-0 w-[42%] animate-fade-in lg:w-[33%] xl:w-[47%] [mask-image:linear-gradient(#000_74%,transparent_98%)] transition-transform duration-300 ${
+                    className={`pointer-events-none absolute bottom-3 right-5 top-3 h-[calc(100%-1.5rem)] w-[42%] object-contain object-right transition-transform duration-300 lg:w-[33%] xl:w-[45%] ${
                       unlocked ? 'group-hover:scale-105' : ''
-                    }`}
+                    } ${online ? 'opacity-55' : started ? 'opacity-75' : 'brightness-125'}`}
                   />
                 )}
                 <div className="relative flex items-center gap-4">

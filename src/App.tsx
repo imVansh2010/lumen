@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { readDevFlag, type DevStart } from './game/dev'
+import { readDevFlag, skipsLogin, type DevStart } from './game/dev'
 import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
 import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
@@ -10,6 +10,7 @@ import {
   loadProgress,
   resetProgress,
   saveProgress,
+  totalLights,
   type Progress,
 } from './game/progress'
 import { useReducedMotion } from './hooks/useReducedMotion'
@@ -18,15 +19,17 @@ import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/sca
 import { STATION_IDS } from './story/districts'
 import LevelPicker from './components/LevelPicker'
 import BrainScan from './components/BrainScan'
+import LoginScreen from './components/LoginScreen'
 import TitleScreen from './components/TitleScreen'
 import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
 import StationPlayer from './components/station/StationPlayer'
 import DevPanel from './components/DevPanel'
+import { NO_POWER } from './components/visuals/city/shows'
 import Skyline from './components/visuals/skyline/Skyline'
 import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/LaunchSequence'
 
-type Screen = 'title' | 'story' | 'map' | 'station' | 'scan'
+type Screen = 'login' | 'title' | 'story' | 'map' | 'station' | 'scan'
 
 const SOUND_KEY = 'lumen.sound'
 
@@ -49,7 +52,12 @@ function write(key: string, value: string): void {
 
 export default function App() {
   const reduced = useReducedMotion()
-  const [screen, setScreen] = useState<Screen>('title')
+  const [screen, setScreen] = useState<Screen>(() => (skipsLogin() ? 'title' : 'login'))
+  // Only a name for this visit. There are no accounts behind the login page.
+  const [player, setPlayer] = useState('')
+  const [echoFrom, setEchoFrom] = useState<DOMRect | null>(null)
+  /** What the city behind the login page, title and map looked like before it changed. */
+  const [cityBefore, setCityBefore] = useState<number[]>()
   const [launching, setLaunching] = useState(false)
   const launchTimers = useRef<number[]>([])
   const [beatIndex, setBeatIndex] = useState(0)
@@ -134,8 +142,25 @@ export default function App() {
   const skip = useCallback(() => {
     sfx.click()
     stopLaunch()
+    setCityBefore(NO_POWER)
     setScreen('map')
   }, [stopLaunch])
+
+  /** New players start at the title. Returning ones go straight to their stations. */
+  const enter = useCallback((name: string, isNew: boolean, echo: DOMRect) => {
+    setPlayer(name)
+    setEchoFrom(echo)
+    setCityBefore(NO_POWER)
+    setScreen(isNew ? 'title' : 'map')
+  }, [])
+
+  const signOut = useCallback(() => {
+    sfx.map()
+    stopLaunch()
+    setPlayer('')
+    setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
+    setScreen('login')
+  }, [progress, screen, stopLaunch])
 
   const openStation = useCallback((id: number) => {
     sfx.click()
@@ -166,6 +191,7 @@ export default function App() {
   /** The one way back to the station picker, with its own soft cue. */
   const backToMap = useCallback(() => {
     sfx.map()
+    setCityBefore(undefined)
     setScreen('map')
   }, [])
 
@@ -226,6 +252,7 @@ export default function App() {
       })
     }
     sfx.map()
+    setCityBefore(undefined)
     setScreen('map')
   }, [scanMode])
 
@@ -238,11 +265,48 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] max-h-screen w-full overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950">
+      {(screen === 'login' || screen === 'title' || screen === 'map') && (
+        /* One city for these three, so it stays put when they change. It is dark until
+           the map, where every finished part of a station keeps a piece of it lit. */
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={
+            launching && screen === 'title'
+              ? { animation: 'launch-zoom 1s ease-in both' }
+              : undefined
+          }
+          aria-hidden
+        >
+          <Skyline
+            lights={screen === 'map' ? lightArray(progress) : NO_POWER}
+            before={cityBefore}
+            at={screen === 'map' ? (d) => 0.1 + d * 0.12 : undefined}
+            still={reduced}
+          />
+          {screen === 'map' && (
+            <div
+              className="absolute inset-0 bg-gradient-to-b from-navy-950/90 to-navy-950/80"
+              style={{ animation: 'appear 0.9s ease-out' }}
+            />
+          )}
+        </div>
+      )}
+
+      {screen === 'login' && (
+        <LoginScreen
+          returning={totalLights(progress) > 0}
+          onEnter={enter}
+          sound={sound}
+          onToggleSound={toggleSound}
+        />
+      )}
+
       {screen === 'title' && (
         <TitleScreen
           onPlay={play}
           launching={launching}
           onSkipToStations={skip}
+          echoFrom={echoFrom}
           sound={sound}
           onToggleSound={toggleSound}
         />
@@ -250,6 +314,7 @@ export default function App() {
 
       {screen === 'story' && (
         <Stage
+          player={player}
           beat={beat}
           chapterIndex={chapterIndex}
           chapterCount={CHAPTERS.length}
@@ -267,17 +332,10 @@ export default function App() {
       )}
 
       {screen === 'map' && (
-        /* The city behind the map shows how far the player has got: every
-           finished part leaves another piece of it lit. */
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <Skyline lights={lightArray(progress)} />
-          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/90 to-navy-950/80" />
-        </div>
-      )}
-
-      {screen === 'map' && (
         <div className="relative h-full w-full animate-fade-in overflow-y-auto">
           <StationMap
+            player={player}
+            onSignOut={signOut}
             progress={progress}
             level={level ? LEVELS[level] : null}
             scan={scan}
@@ -333,6 +391,7 @@ export default function App() {
             const last = STATION_IDS[STATION_IDS.length - 1]
             devJump(last, { section: sectionCount(last) - 1, task: 0, phase: 'done' })
           }}
+          onLogin={signOut}
           onReset={resetStations}
         />
       )}

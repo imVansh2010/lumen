@@ -57,13 +57,11 @@ export default function PasswordForge({
     }
     const common = pieces.find((p) => p.common)
     if (common) {
-      onMistake(
-        `"${common.text}" shows up on every list of most-used passwords. It gets tried first.`,
-      )
+      onMistake(`"${common.text}" is one of the most common passwords, so hackers try it first.`)
       return
     }
     if (score < 75) {
-      onMistake('Still too easy to crack. Make it longer, and mix in a number or a symbol.')
+      onMistake('It’s still too easy to guess. Make it longer, and add a number or a symbol.')
       return
     }
     onSolved()
@@ -73,7 +71,7 @@ export default function PasswordForge({
 
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
-      <div className="rounded-3xl border-2 border-white/15 bg-white p-4 text-navy-950">
+      <div className="paper rounded-3xl p-4">
         <p className="text-sm text-navy-950/50">Public profile</p>
         <p className="mt-1 font-display text-xl font-bold">{task.profile.name}</p>
         <ul className="mt-2 space-y-1 text-sm">

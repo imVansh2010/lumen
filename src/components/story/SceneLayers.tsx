@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { BeatFx, VisualKey } from '../../story/types'
 import { cutSeconds } from '../../game/blackout'
+import { BEATS } from '../../story/script'
 import Skyline from '../visuals/skyline/Skyline'
 import { FULL_POWER, NO_POWER } from '../visuals/city/shows'
 import { RepairBay } from '../visuals/RepairBay'
@@ -17,11 +19,28 @@ interface Props {
   still: boolean
 }
 
+/** Seconds until district `d` lights up, once the launch clouds have parted. */
+const wakeAt = (d: number) => 0.9 + d * 0.32
+
+/** The title leaves the city dark. It lights up when the story opens, and stays lit when
+    somebody comes back to it from a later scene. */
+function OpeningCity({ opening, still }: { opening: boolean; still: boolean }) {
+  const [wake] = useState(opening)
+  return (
+    <Skyline
+      lights={FULL_POWER}
+      before={wake ? NO_POWER : FULL_POWER}
+      at={wake ? wakeAt : undefined}
+      still={still}
+    />
+  )
+}
+
 /** The backdrop of a story scene and whatever is moving in it. */
 export default function SceneLayers({ visual, fx, beatId, lights, still }: Props) {
   switch (visual) {
     case 'city':
-      return <Skyline lights={FULL_POWER} />
+      return <OpeningCity opening={beatId === BEATS[0].id} still={still} />
     case 'festival':
       return (
         <>

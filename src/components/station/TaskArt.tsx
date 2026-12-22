@@ -3,7 +3,8 @@ import { hasTaskArt } from '../../game/tasks'
 import type { Task } from '../../game/tasks'
 import EmojiGlyph from '../ui/EmojiGlyph'
 
-const FRAME = 'mx-auto w-full max-w-md overflow-hidden rounded-2xl bg-navy-950'
+const FRAME =
+  'mx-auto w-full max-w-md overflow-hidden rounded-2xl border-2 border-white/20 bg-navy-950'
 
 function Plate({ children }: { children: ReactNode }) {
   return (
@@ -62,7 +63,7 @@ export default function TaskArt({ task }: { task: Task }) {
       <img
         src={task.image}
         alt={`Sample photo tagged “${label}”`}
-        className={`${FRAME} aspect-[16/10] object-cover`}
+        className={`${FRAME} aspect-[3/2] object-cover`}
         draggable={false}
       />
     )

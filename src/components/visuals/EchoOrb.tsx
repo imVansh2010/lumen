@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import type { Mood } from '../../story/types'
 
 interface Props {
   mood?: Mood
   /** px number or a CSS length (use rem so the orb follows the global scale). */
   size?: number | string
+  /** Closes the lids. She only has lids where this is given. */
+  shut?: boolean
 }
 
 interface Look {
@@ -64,6 +67,10 @@ const LOOKS: Record<string, Look> = {
   },
 }
 
+/** Rings turn by the page's clock, so when Echo moves from one screen to the next, the new
+    one carries on where the old one was. */
+const useTurned = () => useState(() => `${-(performance.now() / 1000).toFixed(2)}s`)[0]
+
 /** One instrument ring: a hairline circle with graduated tick marks. It fills
     its positioned wrapper, so it scales exactly with the orb at every size. */
 function TickRing({
@@ -79,12 +86,14 @@ function TickRing({
   reverse?: boolean
   marks: number
 }) {
+  const turned = useTurned()
   return (
     <span
       className="absolute animate-spin"
       style={{
         inset,
         animationDuration: `${duration}s`,
+        animationDelay: turned,
         animationDirection: reverse ? 'reverse' : 'normal',
       }}
     >
@@ -116,10 +125,16 @@ function TickRing({
 /** The counter-rotating inner ring — three broken arcs that read as a slowly
     turning aperture housing. */
 function ArcRing({ color, inset, duration }: { color: string; inset: string; duration: number }) {
+  const turned = useTurned()
   return (
     <span
       className="absolute animate-spin"
-      style={{ inset, animationDuration: `${duration}s`, animationDirection: 'reverse' }}
+      style={{
+        inset,
+        animationDuration: `${duration}s`,
+        animationDelay: turned,
+        animationDirection: 'reverse',
+      }}
     >
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
         <circle
@@ -201,7 +216,7 @@ function Iris({ look, glitchy }: { look: Look; glitchy: boolean }) {
   )
 }
 
-export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
+export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
   const look = LOOKS[mood === 'proud' ? 'happy' : mood] ?? LOOKS.calm
   const glitchy = mood === 'glitch'
 
@@ -213,10 +228,11 @@ export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
     >
       {/* Soft bloom */}
       <span
-        className="absolute rounded-full blur-2xl"
+        className="absolute rounded-full"
         style={{
           inset: '-22%',
           background: `radial-gradient(circle, ${look.glow}, transparent 68%)`,
+          opacity: 0.45,
         }}
       />
 
@@ -243,7 +259,7 @@ export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
           background:
             'radial-gradient(circle at 34% 28%, rgba(150,185,235,0.30), #0A1730 46%, #04060D 100%)',
           border: `1px solid ${look.rim}`,
-          boxShadow: `inset 7px 9px 20px -8px ${look.rim}, inset -10px -12px 26px -10px rgba(0,0,0,0.9), 0 0 26px ${look.glow}`,
+          boxShadow: `inset 7px 9px 20px -8px ${look.rim}, inset -10px -12px 26px -10px rgba(0,0,0,0.9)`,
         }}
       >
         <span
@@ -256,13 +272,34 @@ export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
         />
       </span>
 
-      {/* The iris — Echo's gaze */}
+      {/* The iris — Echo's gaze. An element around her can turn it with --gaze-x and
+          --gaze-y, both from -1 to 1. */}
       <span
         className="absolute"
-        style={{ inset: '30%', filter: `drop-shadow(0 0 6px ${look.glow})` }}
+        style={{
+          inset: '30%',
+          transform: 'translate(calc(var(--gaze-x, 0) * 26%), calc(var(--gaze-y, 0) * 26%))',
+          transition: 'transform 180ms ease-out',
+        }}
       >
         <Iris look={look} glitchy={glitchy} />
       </span>
+
+      {shut !== undefined && (
+        <span className="absolute overflow-hidden rounded-full" style={{ inset: '12.5%' }}>
+          {[-1, 1].map((side) => (
+            <span
+              key={side}
+              className={`absolute inset-x-0 h-1/2 bg-navy-800 ${side < 0 ? 'top-0 border-b' : 'bottom-0 border-t'}`}
+              style={{
+                borderColor: look.rim,
+                transform: shut ? 'none' : `translateY(${side * 102}%)`,
+                transition: 'transform 260ms cubic-bezier(0.5, 0, 0.2, 1)',
+              }}
+            />
+          ))}
+        </span>
+      )}
 
       {/* Specular point on the shell */}
       <span
@@ -272,8 +309,7 @@ export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
           top: '23%',
           width: '9%',
           height: '9%',
-          background: 'rgba(255,255,255,0.45)',
-          filter: 'blur(1px)',
+          background: 'radial-gradient(circle, rgba(255,255,255,0.6), transparent 70%)',
         }}
       />
 

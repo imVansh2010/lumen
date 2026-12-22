@@ -61,10 +61,10 @@ export function SurgeClock({
       </div>
       <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-navy-800">
         <div
-          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+          className={`h-full origin-left rounded-full transition-transform duration-300 ease-linear ${
             urgent ? 'bg-danger-500' : 'bg-glow'
           }`}
-          style={{ width: `${ratio * 100}%` }}
+          style={{ transform: `scaleX(${ratio})` }}
         />
       </div>
     </div>

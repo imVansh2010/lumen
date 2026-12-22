@@ -57,7 +57,7 @@ export default function DebugPrompt({
       </div>
 
       <div className="space-y-3 rounded-3xl border-2 border-white/10 bg-navy-950/70 p-4">
-        <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-navy-950">
+        <div className="paper ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm px-4 py-3">
           {task.prompt}
         </div>
         <div className="flex items-start gap-2">
@@ -74,7 +74,7 @@ export default function DebugPrompt({
         <p className="mb-2 text-center text-sm text-white/60">
           {found || solved
             ? `Found it: ${recipeName(task.missing)}`
-            : 'Step 1: tap the weak letter'}
+            : 'Step 1: tap the part that needs work'}
         </p>
         <RecipeStrip onPick={found || solved ? undefined : pickKey} marks={marks} />
       </div>

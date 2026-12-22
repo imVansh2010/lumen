@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AREAS } from '../city/shows'
 import { Pen } from './pen'
-import { CITY_WIDTH, DECK, drawDistrict, drawFar, reach } from './plan'
+import { DECK, drawClouds, drawDistrict, drawFar, fit, reach, type Size } from './plan'
 
 /* Lumen from the side, behind the title, the story and the map. Everything is drawn
    once. When power comes or goes, finished pictures fade into each other, so nothing
@@ -20,20 +20,24 @@ interface Props {
   zoom?: number
 }
 
-interface Size {
-  w: number
-  h: number
-}
-
-/** Fits the city to the screen: pixels per unit, and where the street is. */
-function fit({ w, h }: Size, zoom: number) {
-  const [wide, tall] = [w / CITY_WIDTH, h / 900]
-  // Upright screens show the middle of the city instead of a very small one.
-  const scale = (wide < tall ? Math.max(wide, tall * 0.68) : tall) * zoom
-  return { scale, street: h * 0.86, left: (w - CITY_WIDTH * scale) / 2 }
-}
+/** Just after sunset: the last of the red is right above the street. */
+const LIT_SKY = 'linear-gradient(#0A1222, #17243D 38%, #344A6E 64%, #66708F 78%, #8D7686 87%)'
 
 type Paint = (c: CanvasRenderingContext2D) => void
+
+/** Many faint layers on top of each other leave a fine grid. A light blur takes it out. */
+function smooth(canvas: HTMLCanvasElement, c: CanvasRenderingContext2D) {
+  const copy = document.createElement('canvas')
+  copy.width = canvas.width
+  copy.height = canvas.height
+  const k = copy.getContext('2d')
+  if (!k) return
+  k.filter = 'blur(3px)'
+  k.drawImage(canvas, 0, 0)
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, canvas.width, canvas.height)
+  c.drawImage(copy, 0, 0)
+}
 
 /** One drawn picture, in the units of the skyline. */
 function Layer({
@@ -42,6 +46,7 @@ function Layer({
   from,
   to,
   paint,
+  soft = false,
   style,
 }: {
   size: Size
@@ -50,6 +55,8 @@ function Layer({
   from?: number
   to?: number
   paint: Paint
+  /** Nothing in it has an edge, so it needs no extra pixels. */
+  soft?: boolean
   style?: CSSProperties
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -62,11 +69,12 @@ function Layer({
     const canvas = ref.current
     const c = canvas?.getContext('2d')
     if (!canvas || !c || !width) return
-    const sharp = Math.min(2, window.devicePixelRatio || 1)
+    const sharp = soft ? 1 : Math.min(2, window.devicePixelRatio || 1)
     canvas.width = Math.round(width * sharp)
     canvas.height = Math.round(size.h * sharp)
     c.setTransform(scale * sharp, 0, 0, -scale * sharp, (left - x0) * sharp, street * sharp)
     paint(c)
+    if (soft) smooth(canvas, c)
     // `paint` is new on every render, but only depends on what is listed in `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width, size.h, scale, left, x0, street])
@@ -86,6 +94,29 @@ const district = (d: number, lit: number): Paint => {
     const [on, off] = [new Pen(c, true), new Pen(c, false)]
     drawDistrict(d, (area) => (area < lit ? on : off))
   }
+}
+
+/** How much wider the clouds are than the screen, so they have room to drift. */
+const DRIFT = 0.12
+
+function Clouds({ size, zoom, lit }: { size: Size; zoom: number; lit: boolean }) {
+  return (
+    <div
+      className="absolute inset-y-0"
+      style={{
+        left: `${-DRIFT * 50}%`,
+        ['--drift' as string]: `${size.w * DRIFT * 0.45}px`,
+        animation: 'cloud-drift 150s ease-in-out infinite alternate',
+      }}
+    >
+      <Layer
+        size={{ w: size.w * (1 + DRIFT), h: size.h }}
+        zoom={zoom}
+        paint={(c) => drawClouds(c, lit)}
+        soft
+      />
+    </div>
+  )
 }
 
 const total = (lights: number[]) => lights.reduce((a, b) => a + b, 0) / (lights.length * AREAS)
@@ -131,12 +162,11 @@ export default function Skyline({ lights, before = lights, at = () => 0, still, 
       {size && (
         <>
           <Layer size={size} zoom={zoom} paint={(c) => drawFar(c, false)} />
+          <Clouds size={size} zoom={zoom} lit={false} />
           <div className="absolute inset-0" style={air}>
-            <div
-              className="absolute inset-0"
-              style={{ background: 'linear-gradient(#0A1836, #16315F 45%, #3D6BAE 86%)' }}
-            />
+            <div className="absolute inset-0" style={{ background: LIT_SKY }} />
             <Layer size={size} zoom={zoom} paint={(c) => drawFar(c, true)} />
+            <Clouds size={size} zoom={zoom} lit />
           </div>
           {lights.map((lit, d) => {
             const [l, r] = reach(d)

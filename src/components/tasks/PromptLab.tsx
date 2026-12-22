@@ -97,14 +97,14 @@ export default function PromptLab({
     const first = task.slots[wrong[0]]
     const note = first.options[choice[wrong[0]] as number].note
     onMistake(
-      `${recipe(first.key).name}: ${note}${wrong.length > 1 ? ` (${wrong.length} parts need a tweak.)` : ''}`,
+      `${recipe(first.key).name}: ${note}${wrong.length > 1 ? ` (${wrong.length} parts need a change.)` : ''}`,
     )
   }
 
   return (
     <div className="mt-6 space-y-4">
       <div className="rounded-3xl border-2 border-glow/40 bg-glow/10 p-4">
-        <p className="text-sm text-glow/80">The job</p>
+        <p className="text-sm text-glow/80">What you need</p>
         <p className="mt-1 text-lg text-white">{task.goal}</p>
       </div>
 
@@ -161,7 +161,7 @@ export default function PromptLab({
       <div className="rounded-3xl border-2 border-white/15 bg-navy-950/80 p-4">
         <p className="text-sm text-white/50">Your prompt</p>
         <p className="mt-1 min-h-[3rem] font-mono text-sm leading-relaxed text-white/90 sm:text-base">
-          {assembled || 'Pick one piece for each letter.'}
+          {assembled || 'Pick one option for each part.'}
         </p>
       </div>
 
@@ -176,7 +176,7 @@ export default function PromptLab({
             <span className="font-extrabold text-danger-600">T</span> Test it
           </button>
           {ran && bad.length > 0 && (
-            <p className="text-sm text-white/60">Tweak the red part and test again.</p>
+            <p className="text-sm text-white/60">Change the red part and test again.</p>
           )}
         </div>
       )}

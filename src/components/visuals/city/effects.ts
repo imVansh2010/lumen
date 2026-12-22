@@ -2,8 +2,11 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  CustomBlending,
   Group,
   Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   Points,
   ShaderMaterial,
@@ -24,7 +27,16 @@ import {
   flareVertex,
   ringFragment,
 } from './shaders'
-import { DISTRICT_TIMES, FINALE_TIMES, T_HIT, finaleLanding, type Show } from './shows'
+import {
+  DISTRICT_TIMES,
+  FINALE_BURSTS,
+  FINALE_BURST_GAP,
+  FINALE_TIMES,
+  T_HIT,
+  finaleLanding,
+  finaleLaunch,
+  type Show,
+} from './shows'
 
 /* The light that flies: comets, rings, beams and fireworks. */
 
@@ -69,7 +81,7 @@ interface Effects {
 /** Fireworks spread over `width`, one after the other. */
 function fireworks(at: number, gap: number, center: P3, width: number, count: number): Burst[] {
   const rand = random(count * 13)
-  const colors = [LIGHT.white, LIGHT.blue, LIGHT.deep]
+  const colors = [LIGHT.white, LIGHT.red, LIGHT.blue]
   return Array.from({ length: count }, (_, i) => ({
     at: at + i * gap,
     pos: [
@@ -93,25 +105,29 @@ function effectsFor(show: Show): Effects {
     return {
       comets: CENTERS.slice(0, 5).map((c, d) => ({
         from: top,
-        mid: [c.x * 0.55, tops[5] + 34, c.z * 0.55],
+        // Flatter toward the back, so it never leaves the top of the picture
+        mid: [c.x * 0.5, tops[5] + 34 + Math.min(0, c.z) * 0.4, c.z * 0.5],
         to: [c.x, tops[d], c.z],
-        at: finaleLanding(d) - 0.7,
-        seconds: 0.7,
-        size: 5.5,
+        at: finaleLaunch(d),
+        seconds: f.flight,
+        size: 6,
       })),
       rings: [
         { at: f.tower, pos: [0, 1.4, 0], radius: 40, seconds: 1.4, color: LIGHT.blue },
-        ...CENTERS.slice(0, 5).map((c, d) => ({
-          at: finaleLanding(d),
-          pos: [c.x, 1.4, c.z] as P3,
-          radius: 40,
-          seconds: 1.4,
-          color: LIGHT.blue,
-        })),
-        { at: f.all, pos: [0, 1.6, 0], radius: 170, seconds: 2.4, color: LIGHT.white },
+        // One where the light leaves, one where it arrives
+        ...CENTERS.slice(0, 5).flatMap((c, d) => [
+          { at: finaleLaunch(d), pos: top, radius: 16, seconds: 0.7, color: LIGHT.white },
+          {
+            at: finaleLanding(d),
+            pos: [c.x, 1.4, c.z] as P3,
+            radius: 40,
+            seconds: 1.4,
+            color: LIGHT.blue,
+          },
+        ]),
+        { at: f.all, pos: [0, 1.6, 0], radius: 150, seconds: 2.4, color: LIGHT.deep },
       ],
       beams: [
-        { at: f.tower + 0.7, pos: top, height: 150, width: 9, seconds: 4.6, color: LIGHT.blue },
         ...CENTERS.map((c, d) => ({
           at: f.all + d * 0.06,
           pos: [c.x, tops[d] - 4, c.z] as P3,
@@ -121,7 +137,15 @@ function effectsFor(show: Show): Effects {
           color: d % 2 ? LIGHT.white : LIGHT.blue,
         })),
       ],
-      bursts: fireworks(f.all + 0.2, 0.24, [0, 72, -30], 210, 14),
+      bursts: [
+        ...CENTERS.slice(0, 5).map((c, d) => ({
+          at: finaleLanding(d),
+          pos: [c.x, tops[d], c.z] as P3,
+          radius: 13,
+          color: LIGHT.white,
+        })),
+        ...fireworks(f.all + 0.2, FINALE_BURST_GAP, [0, 72, -30], 210, FINALE_BURSTS),
+      ],
     }
   }
 
@@ -190,8 +214,8 @@ function effectsFor(show: Show): Effects {
 }
 
 const COMET_DOTS = 70
-const SPARKS = 240
-const STREAK = 7
+const SPARKS = 150
+const STREAK = 6
 
 function points(attributes: [string, number, number[]][], material: ShaderMaterial): Points {
   const g = new BufferGeometry()
@@ -215,6 +239,16 @@ export function additive(
     depthWrite: false,
     blending: AdditiveBlending,
   })
+}
+
+/** Sparks cover what is behind them instead of adding to it, so red stays red in front of
+    a blue sky. */
+function sparks(vertexShader: string, uniforms: Record<string, IUniform>) {
+  const material = additive(vertexShader, dotFragment, uniforms)
+  material.blending = CustomBlending
+  material.blendSrc = OneFactor
+  material.blendDst = OneMinusSrcAlphaFactor
+  return material
 }
 
 /** Builds the effects of one show. `update` moves the few that are not points. */
@@ -246,7 +280,7 @@ export function createEffects(
           ['aColor', 3, a.color],
           ['aFlight', 4, a.flight],
         ],
-        additive(cometVertex, dotFragment, uniforms),
+        sparks(cometVertex, uniforms),
       ),
     )
   }
@@ -276,7 +310,7 @@ export function createEffects(
           ['aColor', 3, a.color],
           ['aBurst', 4, a.burst],
         ],
-        additive(burstVertex, dotFragment, uniforms),
+        sparks(burstVertex, uniforms),
       ),
     )
   }

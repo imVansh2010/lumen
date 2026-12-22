@@ -12,15 +12,7 @@ const DIFFICULTY_STYLE: Record<Difficulty, string> = {
   'Check-In': 'text-danger-400',
 }
 
-function starRule(level: LevelRules): string {
-  const [three, two] = level.starSlips
-  const free =
-    three === 0 ? 'A part with no slips earns 3 stars.' : 'Your first slip in each part is free.'
-  const second = two === 1 ? 'One slip still earns 2.' : `Up to ${two} slips still earns 2.`
-  return `Each part is worth 3 stars. ${free} ${second}`
-}
-
-/** A district's opening screen: who needs help, its four parts, and the rules. */
+/** A district's opening screen: who needs help, and its four parts. */
 export default function Briefing({
   stationName,
   lesson,
@@ -129,8 +121,7 @@ export default function Briefing({
       </div>
 
       <p className="mt-5 text-center text-white/70">
-        {starRule(level)} The Check-In at the end is a fight with the glitch. Run out of lives and
-        you start that part over.
+        Beat the glitch in the Check-In to turn all the lights back on.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

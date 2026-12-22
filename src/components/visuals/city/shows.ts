@@ -27,9 +27,21 @@ export const AREA_TIMES = { text: 2.3, stars: 3.3, panel: 4.3, end: 5.8 }
 /** The three places send their power down the avenues before the landmark comes on. */
 export const DISTRICT_TIMES = { charge: 0.9, hit: 2.5, text: 3.1, stars: 4.6, panel: 6.6, end: 8.4 }
 
-/** The city goes dark, the Relay Tower charges, and its light jumps to one
-    district after the other. */
-export const FINALE_TIMES = { dark: 0.3, tower: 1.7, jump: 2.9, gap: 0.5, all: 6.3, content: 11 }
+/** The city is dark. The Relay Tower comes on, and its light flies to one district after
+    the other. Every flight lands before the next one leaves, so each can be followed. */
+export const FINALE_TIMES = {
+  tower: 1,
+  jump: 2.5,
+  flight: 0.95,
+  gap: 1,
+  all: 8,
+  content: 12.4,
+}
 
-/** When the finale's light lands on district `d` (0..4). */
-export const finaleLanding = (d: number) => FINALE_TIMES.jump + d * FINALE_TIMES.gap + 0.7
+/** When the finale's light leaves for district `d` (0..4), and when it lands. */
+export const finaleLaunch = (d: number) => FINALE_TIMES.jump + d * FINALE_TIMES.gap
+export const finaleLanding = (d: number) => finaleLaunch(d) + FINALE_TIMES.flight
+
+/** Fireworks at the end of the finale, and the seconds between them. */
+export const FINALE_BURSTS = 11
+export const FINALE_BURST_GAP = 0.27

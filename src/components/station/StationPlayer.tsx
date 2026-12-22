@@ -35,9 +35,9 @@ import PasswordForge from '../tasks/PasswordForge'
 import TuneWeights from '../tasks/TuneWeights'
 import BuildFilter from '../tasks/BuildFilter'
 import FindSignal from '../tasks/FindSignal'
-import MessyTable from '../tasks/MessyTable'
 import Investigate from '../tasks/Investigate'
 import PackPrompt from '../tasks/PackPrompt'
+import PickData from '../tasks/PickData'
 import {
   IconArrow,
   IconCheck,
@@ -136,7 +136,7 @@ export default function StationPlayer({
       setResults((r) => ({ ...r, [sectionIndex]: 1 }))
       recordPart?.(stationId, sectionIndex, 1)
       setPhase('relight')
-    }, 100)
+    }, 250)
     return () => window.clearInterval(id)
   }, [phase, clockEnd, pausedLeft, sectionIndex, stationId, recordPart])
 
@@ -332,17 +332,13 @@ export default function StationPlayer({
   const pickPrompt = (key: 'A' | 'B') => {
     if (solved || task.kind !== 'pickBetter') return
     if (key === task.answer) succeed()
-    else
-      registerMistake(
-        key,
-        nudge('That one leaves the AI guessing. Which prompt says exactly what you want?'),
-      )
+    else registerMistake(key, nudge('Which prompt fits what you need?'))
   }
 
   const pickCrate = (i: number) => {
     if (solved || task.kind !== 'sortCrate') return
     if (i === task.correctCrate) succeed()
-    else registerMistake(`crate-${i}`, nudge('Wrong crate. Go by the picture and ignore the tag.'))
+    else registerMistake(`crate-${i}`, nudge('Look at the picture, not the label.'))
   }
 
   const toggleTile = (i: number) => {
@@ -359,13 +355,20 @@ export default function StationPlayer({
     }
     const wrong = selected.filter((i) => !task.oddOnes.includes(i))
     if (wrong.length > 0) {
-      registerMistake(`set-${wrong.join('-')}`, nudge('One of those does belong. Look again.'))
+      registerMistake(
+        `set-${wrong.join('-')}`,
+        nudge('One of the things you picked does belong. Look again.'),
+      )
       return
     }
     if (selected.length < task.oddOnes.length) {
       sfx.click()
       setHint(null)
-      setTip(level.nudges ? 'Good so far. There’s at least one more.' : 'Not done yet.')
+      setTip(
+        level.nudges
+          ? 'Correct so far. There’s at least one more.'
+          : 'You haven’t found them all yet.',
+      )
       setBoltMood('happy')
       return
     }
@@ -407,7 +410,7 @@ export default function StationPlayer({
   const boltLine = solved
     ? lineFor(BOLT_SOLVED, task.id)
     : hint
-      ? 'Hmm. Let’s look again.'
+      ? 'Let’s try again.'
       : lineFor(BOLT_IDLE, `${stationId}${task.id}`)
 
   const partStars = starsFor(partSlips, level)
@@ -466,8 +469,8 @@ export default function StationPlayer({
           </h2>
           <p className="mx-auto mt-3 max-w-md text-white/80">
             {taskIndex === 0
-              ? 'It got you early. Read each round slowly this time and look for the trick.'
-              : `You beat ${taskIndex} of ${taskCount} rounds before it got you. Take another run at it.`}
+              ? 'Read each question carefully and try again.'
+              : `You finished ${taskIndex} of ${taskCount} rounds. Try again to beat it.`}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -691,7 +694,7 @@ export default function StationPlayer({
               onMistake={() =>
                 registerMistake(
                   task.id,
-                  nudge('Not quite the right order. What has to happen first?'),
+                  nudge('The order isn’t right yet. What has to happen first?'),
                 )
               }
               onSolved={succeed}
@@ -709,7 +712,7 @@ export default function StationPlayer({
           {task.kind === 'tuneWeights' && <TuneWeights key={mechKey} {...mech} task={task} />}
           {task.kind === 'buildFilter' && <BuildFilter key={mechKey} {...mech} task={task} />}
           {task.kind === 'findSignal' && <FindSignal key={mechKey} {...mech} task={task} />}
-          {task.kind === 'messyTable' && <MessyTable key={mechKey} {...mech} task={task} />}
+          {task.kind === 'pickData' && <PickData key={mechKey} {...mech} task={task} />}
           {task.kind === 'investigate' && <Investigate key={mechKey} {...mech} task={task} />}
           {task.kind === 'packPrompt' && <PackPrompt key={mechKey} {...mech} task={task} />}
 
@@ -762,7 +765,7 @@ export default function StationPlayer({
                     ? 'Every mistake costs a life'
                     : remaining !== null
                       ? 'Right answers add time to the clock'
-                      : 'Mistakes cost stars, but you can keep going')}
+                      : 'If you make a mistake, you can try again')}
               </div>
             )}
           </div>

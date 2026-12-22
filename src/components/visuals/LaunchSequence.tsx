@@ -33,9 +33,9 @@ function cloudSide(seed: number) {
 
 /* Back to front. The nearest layer starts furthest out, so it moves fastest. */
 const LAYERS = [
-  { fill: '#3F63A0', out: '-104%' },
-  { fill: '#2E5088', out: '-122%' },
-  { fill: '#1F3C6E', out: '-140%' },
+  { fill: '#4C6084', out: '-104%' },
+  { fill: '#384A6B', out: '-122%' },
+  { fill: '#26364F', out: '-140%' },
 ].flatMap((layer, i) => [
   { ...layer, right: false, ...cloudSide(20 + i) },
   { ...layer, right: true, ...cloudSide(40 + i) },
@@ -64,8 +64,8 @@ export default function LaunchSequence() {
 
       <svg className="absolute h-0 w-0">
         <radialGradient id="puff">
-          <stop stopColor="#BBD6FF" stopOpacity="0.16" />
-          <stop offset="1" stopColor="#BBD6FF" stopOpacity="0" />
+          <stop stopColor="#C9D6EA" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#C9D6EA" stopOpacity="0" />
         </radialGradient>
         {/* Soft rims from a gradient: a blur this large would drop frames. */}
         {LAYERS.filter((l) => !l.right).map((l) => (

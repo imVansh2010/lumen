@@ -30,11 +30,11 @@ export default function BuildFilter({
     setRan(true)
     if (blockedReal.length > 0) {
       onMistake(
-        `The filter threw out real mail: “${blockedReal[0].subject}” from ${blockedReal[0].from}. One of your rules is too strict.`,
+        `Your filter blocked a real message from ${blockedReal[0].from}: “${blockedReal[0].subject}.” One of your rules is too strict.`,
       )
     } else if (missedSpam.length > task.maxMissed) {
       onMistake(
-        `No real mail got blocked, but ${missedSpam.length} spam ${missedSpam.length === 1 ? 'email' : 'emails'} got through. You need another rule.`,
+        `${missedSpam.length} fake ${missedSpam.length === 1 ? 'message' : 'messages'} got through. Add another rule.`,
       )
     } else onSolved()
   }
@@ -43,7 +43,7 @@ export default function BuildFilter({
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[20rem_1fr]">
       <div className="space-y-2 rounded-3xl border-2 border-white/15 bg-navy-900/70 p-4">
-        <p className="text-sm text-glow/80">Send an email to spam if it…</p>
+        <p className="text-sm text-glow/80">Block a message if it…</p>
         {task.rules.map((rule, i) => {
           const active = on.includes(i)
           return (
@@ -64,7 +64,7 @@ export default function BuildFilter({
                 aria-hidden
               >
                 <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${active ? 'left-[1.125rem]' : 'left-0.5'}`}
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${active ? 'left-[1.125rem]' : 'left-0.5'}`}
                 />
               </span>
               {rule}
@@ -91,12 +91,12 @@ export default function BuildFilter({
             return (
               <li
                 key={mail.subject}
-                className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 ${
                   !shown
-                    ? 'border-transparent bg-white text-navy-950'
+                    ? 'paper'
                     : right
-                      ? 'border-glow/50 bg-glow/10 text-white'
-                      : 'border-danger-500 bg-danger-600/25 text-white'
+                      ? 'border-2 border-glow/50 bg-glow/10 text-white'
+                      : 'border-2 border-danger-500 bg-danger-600/25 text-white'
                 }`}
                 style={shown ? { animation: `fade-in 0.3s ease-out ${i * 0.06}s both` } : undefined}
               >
@@ -121,14 +121,14 @@ export default function BuildFilter({
         {shown && (
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {[
-              ['Spam blocked', task.mails.filter((m) => m.spam && isBlocked(m)).length, false],
+              ['Fakes blocked', task.mails.filter((m) => m.spam && isBlocked(m)).length, false],
               [
-                'Real mail let in',
+                'Real ones let in',
                 task.mails.filter((m) => !m.spam && !isBlocked(m)).length,
                 false,
               ],
-              ['Real mail blocked', blockedReal.length, blockedReal.length > 0],
-              ['Spam let in', missedSpam.length, missedSpam.length > task.maxMissed],
+              ['Real ones blocked', blockedReal.length, blockedReal.length > 0],
+              ['Fakes let in', missedSpam.length, missedSpam.length > task.maxMissed],
             ].map(([label, count, bad]) => (
               <div
                 key={String(label)}
