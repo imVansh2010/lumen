@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Mood } from '../../story/types'
+import { usePageClock } from '../../hooks/usePageClock'
 
 interface Props {
   mood?: Mood
@@ -67,10 +68,6 @@ const LOOKS: Record<string, Look> = {
   },
 }
 
-/** Rings turn by the page's clock, so when Echo moves from one screen to the next, the new
-    one carries on where the old one was. */
-const useTurned = () => useState(() => `${-(performance.now() / 1000).toFixed(2)}s`)[0]
-
 /** One instrument ring: a hairline circle with graduated tick marks. It fills
     its positioned wrapper, so it scales exactly with the orb at every size. */
 function TickRing({
@@ -86,7 +83,7 @@ function TickRing({
   reverse?: boolean
   marks: number
 }) {
-  const turned = useTurned()
+  const turned = usePageClock()
   return (
     <span
       className="absolute animate-spin"
@@ -125,7 +122,7 @@ function TickRing({
 /** The counter-rotating inner ring — three broken arcs that read as a slowly
     turning aperture housing. */
 function ArcRing({ color, inset, duration }: { color: string; inset: string; duration: number }) {
-  const turned = useTurned()
+  const turned = usePageClock()
   return (
     <span
       className="absolute animate-spin"
@@ -216,16 +213,15 @@ function Iris({ look, glitchy }: { look: Look; glitchy: boolean }) {
   )
 }
 
-export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
-  const look = LOOKS[mood === 'proud' ? 'happy' : mood] ?? LOOKS.calm
-  const glitchy = mood === 'glitch'
+/** Seconds one mood takes to fade into the next. The glitch hits at once. */
+const FADE = 0.6
+const GLITCH_IN = 0.12
 
+/** Everything that depends on her mood. */
+function Body({ look, glitchy }: { look: Look; glitchy: boolean }) {
+  const clock = usePageClock()
   return (
-    <div
-      className={`relative shrink-0 ${glitchy ? 'animate-shake' : ''}`}
-      style={{ width: size, height: size }}
-      aria-hidden
-    >
+    <>
       {/* Soft bloom */}
       <span
         className="absolute rounded-full"
@@ -268,6 +264,7 @@ export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
             background: `linear-gradient(to bottom, transparent, ${look.glow}, transparent)`,
             opacity: 0.22,
             animation: 'hud-scan 7.5s ease-in-out infinite',
+            animationDelay: clock,
           }}
         />
       </span>
@@ -285,6 +282,57 @@ export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
         <Iris look={look} glitchy={glitchy} />
       </span>
 
+      {/* A fault bleeds red through the shell while she is glitching */}
+      {glitchy && (
+        <span
+          className="absolute rounded-full mix-blend-screen"
+          style={{
+            inset: '12%',
+            background: 'radial-gradient(circle at 68% 72%, rgba(239,68,68,0.9), transparent 60%)',
+            opacity: 0.75,
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
+  const name = mood === 'proud' ? 'happy' : mood in LOOKS ? mood : 'calm'
+  const look = LOOKS[name]
+  const glitchy = name === 'glitch'
+
+  // The mood on top, and under it the one that is fading out.
+  const [moods, setMoods] = useState([{ id: 0, name }])
+  const top = moods[moods.length - 1]
+  if (top.name !== name) setMoods([top, { id: top.id + 1, name }])
+
+  return (
+    <div
+      className={`relative shrink-0 ${glitchy ? 'animate-shake' : ''}`}
+      style={{ width: size, height: size }}
+      aria-hidden
+    >
+      {moods.map((m) => {
+        const seconds = glitchy ? GLITCH_IN : FADE
+        return (
+          <span
+            key={m.id}
+            className="absolute inset-0"
+            style={{
+              animation:
+                m !== top
+                  ? `vanish ${seconds}s ease-in-out forwards`
+                  : m.id > 0
+                    ? `appear ${seconds}s ease-in-out`
+                    : undefined,
+            }}
+          >
+            <Body look={LOOKS[m.name]} glitchy={m.name === 'glitch'} />
+          </span>
+        )
+      })}
+
       {shut !== undefined && (
         <span className="absolute overflow-hidden rounded-full" style={{ inset: '12.5%' }}>
           {[-1, 1].map((side) => (
@@ -294,7 +342,7 @@ export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
               style={{
                 borderColor: look.rim,
                 transform: shut ? 'none' : `translateY(${side * 102}%)`,
-                transition: 'transform 260ms cubic-bezier(0.5, 0, 0.2, 1)',
+                transition: `transform 260ms cubic-bezier(0.5, 0, 0.2, 1), border-color ${FADE}s`,
               }}
             />
           ))}
@@ -312,18 +360,6 @@ export default function EchoOrb({ mood = 'calm', size = 180, shut }: Props) {
           background: 'radial-gradient(circle, rgba(255,255,255,0.6), transparent 70%)',
         }}
       />
-
-      {/* A fault bleeds red through the shell while she is glitching */}
-      {glitchy && (
-        <span
-          className="absolute rounded-full mix-blend-screen"
-          style={{
-            inset: '12%',
-            background: 'radial-gradient(circle at 68% 72%, rgba(239,68,68,0.9), transparent 60%)',
-            opacity: 0.75,
-          }}
-        />
-      )}
     </div>
   )
 }

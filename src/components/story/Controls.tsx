@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { IconArrow, IconChevron, IconSkip, IconSound } from '../ui/icons'
 
 /* ------------------------------- Top bar ---------------------------------- */
@@ -6,9 +7,25 @@ interface TopBarProps {
   onSkip?: () => void
   sound: boolean
   onToggleSound: () => void
+  /** The screen before had no Skip button: slide over for it instead of jumping. */
+  makeRoom?: boolean
 }
 
-export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
+export function StoryTopBar({ onSkip, sound, onToggleSound, makeRoom }: TopBarProps) {
+  const soundButton = useRef<HTMLButtonElement>(null)
+  const skipButton = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    const [a, b] = [soundButton.current, skipButton.current]
+    if (!makeRoom || !a || !b) return
+    const far = b.getBoundingClientRect().right - a.getBoundingClientRect().right
+    const slide = a.animate([{ transform: `translateX(${far}px)` }, { transform: 'none' }], {
+      duration: 600,
+      easing: 'cubic-bezier(0.65, 0, 0.2, 1)',
+    })
+    return () => slide.cancel()
+  }, [makeRoom])
+
   // One height, one shape, one border, so the two read as a pair.
   const button =
     'inline-flex h-12 items-center justify-center rounded-xl border-2 font-display font-semibold transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40'
@@ -18,6 +35,7 @@ export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
     <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-end p-4 sm:p-6">
       <div className="pointer-events-auto flex items-center gap-3">
         <button
+          ref={soundButton}
           type="button"
           onClick={(e) => {
             e.stopPropagation()
@@ -32,6 +50,8 @@ export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
         </button>
         {onSkip && (
           <button
+            ref={skipButton}
+            style={makeRoom ? { animation: 'appear 0.5s ease-out 0.35s backwards' } : undefined}
             type="button"
             onClick={(e) => {
               e.stopPropagation()

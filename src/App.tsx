@@ -32,6 +32,8 @@ import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/
 type Screen = 'login' | 'title' | 'story' | 'map' | 'station' | 'scan'
 
 const SOUND_KEY = 'lumen.sound'
+/** Set once somebody has signed up or in on this device. */
+const KNOWN_KEY = 'lumen.known'
 
 function readBool(key: string, fallback: boolean): boolean {
   try {
@@ -55,6 +57,9 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(() => (skipsLogin() ? 'title' : 'login'))
   // Only a name for this visit. There are no accounts behind the login page.
   const [player, setPlayer] = useState('')
+  const [known, setKnown] = useState(() => readBool(KNOWN_KEY, false))
+  /** The hello plays when the site opens, not after signing out. */
+  const [greeted, setGreeted] = useState(false)
   const [echoFrom, setEchoFrom] = useState<DOMRect | null>(null)
   /** What the city behind the login page, title and map looked like before it changed. */
   const [cityBefore, setCityBefore] = useState<number[]>()
@@ -149,6 +154,8 @@ export default function App() {
   /** New players start at the title. Returning ones go straight to their stations. */
   const enter = useCallback((name: string, isNew: boolean, echo: DOMRect) => {
     setPlayer(name)
+    setKnown(true)
+    write(KNOWN_KEY, 'true')
     setEchoFrom(echo)
     setCityBefore(NO_POWER)
     setScreen(isNew ? 'title' : 'map')
@@ -158,6 +165,7 @@ export default function App() {
     sfx.map()
     stopLaunch()
     setPlayer('')
+    setGreeted(true)
     setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
     setScreen('login')
   }, [progress, screen, stopLaunch])
@@ -294,7 +302,8 @@ export default function App() {
 
       {screen === 'login' && (
         <LoginScreen
-          returning={totalLights(progress) > 0}
+          greet={!greeted}
+          returning={known || totalLights(progress) > 0}
           onEnter={enter}
           sound={sound}
           onToggleSound={toggleSound}

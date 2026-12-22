@@ -39,6 +39,11 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Edge adds its own eye to password fields. The login page has one already. */
+  input::-ms-reveal {
+    display: none;
+  }
+
   ::selection {
     background: rgba(239, 68, 68, 0.5);
     color: #fff;
@@ -824,6 +829,37 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+/* The city coming out of the dark, down to however dark it should stay */
+@keyframes dawn {
+  from {
+    opacity: 1;
+  }
+}
+/* A letter of the password turning into a light, and back. --letter is how far the letter
+   is from the light's own place. */
+@keyframes dot-in {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--letter, 0)) scale(0.2);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes dot-out {
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(var(--letter, 0)) scale(0.2);
   }
 }
 /* Login page: the button fills while Echo checks, and the form leaves to the left */

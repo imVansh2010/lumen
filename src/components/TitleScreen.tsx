@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { warmUpCity } from './visuals/city/load'
 import EchoOrb from './visuals/EchoOrb'
 import { StoryTopBar } from './story/Controls'
+import { usePageClock } from '../hooks/usePageClock'
 import { useTypewriter } from '../hooks/useTypewriter'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { clearHush, hushMusic, sfx } from '../game/audio'
@@ -56,23 +57,33 @@ export default function TitleScreen({
   // The log waits until Echo has landed.
   const [landing, setLanding] = useState(Boolean(echoFrom) && !reduced)
   const echo = useRef<HTMLDivElement>(null)
+  const lens = useRef<HTMLDivElement>(null)
+  const clock = usePageClock()
+  // Coming from the login page she is drawn at the size she had there and scaled down, so
+  // the first frame here looks exactly like the last one there.
+  const flying = reduced ? null : (echoFrom ?? null)
 
   useLayoutEffect(() => {
-    const el = echo.current
-    if (!el || !echoFrom || reduced) return
-    const to = el.getBoundingClientRect()
-    const dx = echoFrom.left + echoFrom.width / 2 - (to.left + to.width / 2)
-    const dy = echoFrom.top + echoFrom.height / 2 - (to.top + to.height / 2)
-    const flight = el.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px) scale(${echoFrom.width / to.width})` },
-        { transform: 'none' },
-      ],
-      { duration: FLIGHT_MS, easing: 'cubic-bezier(0.65, 0, 0.2, 1)' },
+    const [place, orb] = [echo.current, lens.current]
+    if (!place || !orb || !flying) return
+    // Both places include her bobbing, so the first frame is exactly where she was.
+    const to = orb.parentElement!.getBoundingClientRect()
+    const dx = flying.left + flying.width / 2 - (to.left + to.width / 2)
+    const dy = flying.top + flying.height / 2 - (to.top + to.height / 2)
+    const small = `scale(${to.width / flying.width})`
+    orb.style.transform = small
+    const timing = { duration: FLIGHT_MS, easing: 'cubic-bezier(0.65, 0, 0.2, 1)' }
+    const move = place.animate(
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+      timing,
     )
-    flight.onfinish = () => setLanding(false)
-    return () => flight.cancel()
-  }, [echoFrom, reduced])
+    const shrink = orb.animate([{ transform: 'scale(1)' }, { transform: small }], timing)
+    move.onfinish = () => setLanding(false)
+    return () => {
+      move.cancel()
+      shrink.cancel()
+    }
+  }, [flying])
 
   const lastLine = BOOT_LINES.length - 1
   const line = BOOT_LINES[lineIndex]
@@ -140,7 +151,12 @@ export default function TitleScreen({
         />
       </div>
 
-      <StoryTopBar onSkip={onSkipToStations} sound={sound} onToggleSound={onToggleSound} />
+      <StoryTopBar
+        makeRoom={Boolean(flying)}
+        onSkip={onSkipToStations}
+        sound={sound}
+        onToggleSound={onToggleSound}
+      />
 
       {/* One centred column — Echo, the log it prints, then the button — sitting
           dead in the middle of the viewport, with generous gaps between the
@@ -153,7 +169,7 @@ export default function TitleScreen({
             scales with the root font-size and can never overlap the text. */}
         <h1
           className="font-display text-5xl font-extrabold leading-none tracking-[0.35em] text-white sm:text-8xl"
-          style={{ paddingLeft: '0.35em' }}
+          style={{ paddingLeft: '0.35em', animation: 'appear 0.6s ease-out' }}
           aria-label="Lumen"
         >
           <NeonText
@@ -167,8 +183,16 @@ export default function TitleScreen({
 
         <div className="pointer-events-none mb-2 mt-9">
           <div ref={echo}>
-            <div className="animate-float-slow">
-              <EchoOrb mood="happy" size="7.5rem" />
+            <div className="animate-float-slow" style={{ animationDelay: clock }}>
+              <div className="relative h-[7.5rem] w-[7.5rem]">
+                <div
+                  ref={lens}
+                  className="absolute left-1/2 top-1/2"
+                  style={flying ? { margin: -flying.width / 2 } : { margin: '-3.75rem' }}
+                >
+                  <EchoOrb mood="happy" size={flying?.width ?? '7.5rem'} />
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -58,6 +58,21 @@ export const IconLock = (p: P) => (
   </svg>
 )
 
+export const IconEye = ({ crossed = false, ...p }: P & { crossed?: boolean }) => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
+    <path
+      d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    />
+    <circle cx="12" cy="12" r="2.8" stroke="currentColor" strokeWidth="1.8" />
+    {crossed && (
+      <path d="M4.5 4.5l15 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    )}
+  </svg>
+)
+
 export const IconSound = ({ muted = false, ...p }: P & { muted?: boolean }) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
     <path
