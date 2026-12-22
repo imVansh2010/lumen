@@ -74,9 +74,7 @@ export default function PasswordForge({
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
       <div className="rounded-3xl border-2 border-white/15 bg-white p-4 text-navy-950">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-navy-950/50">
-          Public profile
-        </p>
+        <p className="text-sm text-navy-950/50">Public profile</p>
         <p className="mt-1 font-display text-xl font-bold">{task.profile.name}</p>
         <ul className="mt-2 space-y-1 text-sm">
           {task.profile.facts.map((f) => (
@@ -87,9 +85,7 @@ export default function PasswordForge({
 
       <div className="space-y-3">
         <div className="rounded-3xl border-2 border-white/15 bg-navy-950/80 p-4">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/50">
-            New password · up to {task.maxPieces} pieces
-          </p>
+          <p className="text-sm text-white/50">New password, up to {task.maxPieces} pieces</p>
           <p className="mt-1 min-h-[2.25rem] break-all font-mono text-2xl text-white">
             {pieces.map((p) => p.text).join('') || '…'}
           </p>

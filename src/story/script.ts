@@ -4,26 +4,18 @@ export const SPEAKERS: Record<SpeakerId, Speaker> = {
   narrator: {
     name: 'Narrator',
     accent: 'text-white/70',
-    avatarBg: 'bg-white/10',
-    emoji: '▣',
   },
   echo: {
     name: 'Echo',
     accent: 'text-glow',
-    avatarBg: 'bg-glow/20',
-    emoji: '◉',
   },
   bolt: {
     name: 'Bolt',
     accent: 'text-white',
-    avatarBg: 'bg-white/20',
-    emoji: '⬢',
   },
   trainer: {
     name: 'You (Trainer)',
     accent: 'text-white',
-    avatarBg: 'bg-white/20',
-    emoji: '▶',
   },
 }
 
@@ -95,7 +87,6 @@ export const BEATS: Beat[] = [
     visual: 'chaos',
     speaker: 'narrator',
     text: 'It started with a fake photo. Someone uploaded it as real, and Echo believed it.',
-    fx: ['shake'],
     sfx: 'whoosh',
   },
   {
@@ -104,7 +95,6 @@ export const BEATS: Beat[] = [
     visual: 'chaos',
     speaker: 'narrator',
     text: 'Then came a rumor nobody could trace, and a post in all caps telling everyone to panic.',
-    fx: ['alert'],
   },
   {
     id: 'c3-3',
@@ -129,7 +119,7 @@ export const BEATS: Beat[] = [
     visual: 'blackout',
     speaker: 'narrator',
     text: 'Then she cut the wrong power line, and every district went dark.',
-    fx: ['blackout', 'sparks'],
+    fx: ['blackout'],
     sfx: 'blackout',
   },
   {
@@ -147,7 +137,6 @@ export const BEATS: Beat[] = [
     speaker: 'echo',
     mood: 'glitch',
     text: "Part of me is still stuck on the bad stuff. I call that part the glitch, and it really doesn't want to be fixed.",
-    fx: ['shake'],
   },
 
   /* --------------------------- 4 · Bolt Wakes Up -------------------------- */
@@ -214,7 +203,6 @@ export const BEATS: Beat[] = [
     speaker: 'echo',
     mood: 'worried',
     text: "Teach Bolt what each district needs. He'll pass it on to me.",
-    fx: ['sparks'],
   },
   {
     id: 'c5-3',

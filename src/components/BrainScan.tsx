@@ -1,9 +1,17 @@
 import { useState } from 'react'
-import { SCAN, scoreScan, type ScanRecord, type ScanResult } from '../game/scan'
-import { shuffle } from '../game/shuffle'
+import {
+  SCAN,
+  SCAN_MODULES,
+  isRight,
+  scanOptions,
+  scoreScan,
+  type ScanQuestion,
+  type ScanRecord,
+  type ScanResult,
+} from '../game/scan'
 import { sfx } from '../game/audio'
 import EchoOrb from './visuals/EchoOrb'
-import { IconCheck, IconChevron, IconCross, IconStations } from './ui/icons'
+import { IconArrow, IconCheck, IconChevron, IconCross, IconStations } from './ui/icons'
 
 interface Props {
   mode: 'pre' | 'post'
@@ -12,27 +20,44 @@ interface Props {
   onExit: () => void
 }
 
-/** The optional before-and-after quiz. The first scan gives no feedback, so it
-    measures where the player starts. The second one shows every answer and how
-    the score changed. */
+const INSTRUCTIONS: Record<ScanQuestion['kind'], string> = {
+  one: 'Pick one answer.',
+  many: 'Pick every answer that fits. There’s more than one.',
+  order: 'Tap the steps in order. Tap one again to take it back.',
+}
+
+/** The optional before-and-after quiz. Players can go back and change answers
+    until they hand it in. The first scan never says which ones were wrong, so
+    the second is a fair comparison. The second one goes over every answer. */
 export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
   const [stage, setStage] = useState<'intro' | 'quiz' | 'result'>('intro')
   const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const [orders] = useState(() => SCAN.map((q) => shuffle(q.options)))
+  const [answers, setAnswers] = useState<Record<string, string[]>>({})
+  const [orders] = useState(() => SCAN.map(scanOptions))
   const [result, setResult] = useState<ScanResult | null>(null)
+  // Kept from before this run, because finishing overwrites the record.
+  const [before] = useState(record.pre)
 
   const q = SCAN[index]
+  const picked = answers[q.id] ?? []
+  const complete = q.kind === 'order' ? picked.length === q.options.length : picked.length > 0
+  const last = index === SCAN.length - 1
 
-  const choose = (option: string) => {
-    sfx.tap(true)
-    const next = { ...answers, [q.id]: option }
-    setAnswers(next)
-    if (index < SCAN.length - 1) {
+  const toggle = (option: string) => {
+    const has = picked.includes(option)
+    sfx.tap(!has)
+    const next =
+      q.kind === 'one' ? [option] : has ? picked.filter((o) => o !== option) : [...picked, option]
+    setAnswers({ ...answers, [q.id]: next })
+  }
+
+  const forward = () => {
+    if (!last) {
+      sfx.click()
       setIndex(index + 1)
       return
     }
-    const r = scoreScan(next)
+    const r = scoreScan(answers)
     setResult(r)
     setStage('result')
     sfx.success()
@@ -40,23 +65,23 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
   }
 
   return (
-    <div className="scanlines flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
-      <div className="m-auto w-full max-w-3xl">
+    <div className="flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
+      <div className="m-auto w-full max-w-4xl">
         {stage === 'intro' && (
           <div className="animate-fade-in text-center">
             <div className="flex justify-center">
-              <EchoOrb mood={mode === 'pre' ? 'calm' : 'proud'} size="6rem" />
+              <EchoOrb mood={mode === 'pre' ? 'calm' : 'proud'} size="7rem" />
             </div>
-            <p className="mt-4 font-mono text-xs uppercase tracking-[0.28em] text-glow">
-              Optional · {SCAN.length} questions · about 3 minutes
-            </p>
-            <h2 className="mt-1 font-display text-4xl font-extrabold text-white">
+            <h2 className="mt-4 font-display text-5xl font-extrabold text-white">
               {mode === 'pre' ? 'Brain Scan: Before' : 'Brain Scan: After'}
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-lg text-white/80">
+            <p className="mx-auto mt-3 max-w-2xl text-xl text-white/80">
               {mode === 'pre'
-                ? 'Before you start, Echo wants to know how much you already know about AI. It’s 12 questions and it doesn’t count for anything, so just guess if you’re not sure. You can take it again at the end and compare.'
-                : 'You brought Lumen back! These are the same 12 questions you saw at the start.'}
+                ? `Echo wants to know how much you already know about AI. Some of these ${SCAN.length} questions are hard, and you haven’t had the lessons yet, so make your best guess. You can take it again at the end and compare.`
+                : `You brought Lumen back! These are the same ${SCAN.length} questions you saw at the start. This time you’ll see every answer when you’re done.`}
+            </p>
+            <p className="mt-3 text-white/60">
+              It’s optional, takes about 8 minutes and has no timer.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <button
@@ -78,38 +103,77 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
 
         {stage === 'quiz' && (
           <div key={index} className="animate-fade-in">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs uppercase tracking-[0.22em] text-white/60">
+            <div className="flex items-center justify-between gap-4 text-white/60">
+              <span>
                 Question {index + 1} of {SCAN.length}
               </span>
-              <span className="font-mono text-xs uppercase tracking-[0.22em] text-glow/70">
-                {q.topic}
-              </span>
+              <span className="text-right">{SCAN_MODULES[q.module]}</span>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-navy-800">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-navy-700">
               <div
                 className="h-full rounded-full bg-glow transition-all"
-                style={{ width: `${(index / SCAN.length) * 100}%` }}
+                style={{ width: `${((index + 1) / SCAN.length) * 100}%` }}
               />
             </div>
-            <p className="mt-8 text-center font-display text-2xl font-bold text-white">{q.q}</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {orders[index].map((o) => (
-                <button
-                  key={o}
-                  type="button"
-                  onClick={() => choose(o)}
-                  className="btn btn-ghost min-h-[4.5rem] px-5 py-4 text-left font-body text-base"
-                >
-                  {o}
-                </button>
-              ))}
+
+            <h2 className="mt-8 text-2xl font-bold leading-snug text-white">{q.q}</h2>
+            <p className="mt-2 text-lg text-glow">{INSTRUCTIONS[q.kind]}</p>
+
+            <div className="mt-5 grid gap-3">
+              {orders[index].map((o) => {
+                const at = picked.indexOf(o)
+                const on = at >= 0
+                return (
+                  <button
+                    key={o}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(o)}
+                    className={`flex items-center gap-4 rounded-2xl border-2 px-5 py-3.5 text-left text-lg leading-snug transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 ${
+                      on
+                        ? 'border-white bg-navy-600 text-white'
+                        : 'border-white/15 bg-navy-900/80 text-white/85 hover:border-glow/60'
+                    }`}
+                  >
+                    <span
+                      className={`grid h-7 w-7 shrink-0 place-items-center border-2 font-display text-base font-bold ${
+                        q.kind === 'one' ? 'rounded-full' : 'rounded-xl'
+                      } ${on ? 'border-white bg-white text-navy-950' : 'border-white/35'}`}
+                    >
+                      {on && (q.kind === 'order' ? at + 1 : <IconCheck className="h-4 w-4" />)}
+                    </span>
+                    {o}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-7 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click()
+                  if (index === 0) setStage('intro')
+                  else setIndex(index - 1)
+                }}
+                className="btn btn-ghost gap-2"
+              >
+                <IconArrow dir="left" className="h-5 w-5" /> Back
+              </button>
+              <button
+                type="button"
+                disabled={!complete}
+                onClick={forward}
+                className="btn btn-primary gap-2 px-8 text-lg"
+              >
+                {last ? 'Finish the scan' : 'Next question'} <IconChevron className="h-5 w-5" />
+              </button>
             </div>
           </div>
         )}
 
         {stage === 'result' && result && (
-          <ScanResults mode={mode} result={result} before={record.pre} onExit={onExit} />
+          <ScanResults mode={mode} result={result} before={before} onExit={onExit} />
         )}
       </div>
     </div>
@@ -127,94 +191,103 @@ function ScanResults({
   before?: ScanResult
   onExit: () => void
 }) {
-  const gain = before ? result.score - before.score : null
+  const after = mode === 'post'
+  const gain = after && before ? result.score - before.score : null
   return (
     <div className="animate-fade-in text-center">
-      <p className="font-mono text-xs uppercase tracking-[0.28em] text-glow">Scan complete</p>
-      {mode === 'pre' ? (
-        <>
-          <h2 className="mt-1 font-display text-4xl font-extrabold text-white">
-            Starting point saved
-          </h2>
-          <p className="mx-auto mt-3 max-w-lg text-lg text-white/80">
-            You got {result.score} of {result.total}. Echo won’t show you the answers yet. Take the
-            scan again after the Relay Tower and you’ll see both scores side by side.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2 className="mt-1 font-display text-4xl font-extrabold text-white">
-            {result.score} / {result.total}
-          </h2>
-          {before && (
-            <div className="mx-auto mt-4 flex max-w-md items-end justify-center gap-6">
-              <Bar label="Before" value={before.score} total={result.total} />
-              <Bar label="After" value={result.score} total={result.total} highlight />
-            </div>
-          )}
-          <p className="mx-auto mt-3 max-w-lg text-lg text-white/80">
-            {gain === null
-              ? 'Nice work. Here’s how you did on each idea.'
-              : gain > 0
-                ? `That’s ${gain} more right than when you started.`
-                : gain === 0
-                  ? 'Same score as the start. Check the ones you missed below.'
-                  : 'A little lower than the start. Have a look at the ones you missed below.'}
-          </p>
-          <ul className="mt-6 space-y-2 text-left">
-            {SCAN.map((q) => {
-              const ok = result.answers[q.id] === q.answer
-              return (
-                <li
-                  key={q.id}
-                  className={`rounded-2xl border-2 p-3 ${ok ? 'border-glow/30 bg-glow/5' : 'border-danger-500/50 bg-danger-600/10'}`}
-                >
-                  <p className="flex items-start gap-2 font-semibold text-white">
-                    {ok ? (
-                      <IconCheck className="mt-0.5 h-5 w-5 shrink-0 text-glow" />
-                    ) : (
-                      <IconCross className="mt-0.5 h-5 w-5 shrink-0 text-danger-400" />
-                    )}
-                    {q.q}
-                  </p>
-                  {!ok && <p className="ml-7 mt-1 text-sm text-white/80">Answer: {q.answer}</p>}
-                  <p className="ml-7 mt-1 text-sm text-white/60">{q.why}</p>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+      <p className="text-lg text-glow">{after ? 'Brain Scan: After' : 'Starting point saved'}</p>
+      <h2 className="mt-1 font-display text-5xl font-extrabold text-white">
+        {result.score} out of {result.total}
+      </h2>
+      <p className="mx-auto mt-3 max-w-xl text-lg text-white/80">
+        {!after
+          ? 'Echo won’t say which ones you missed yet. Take the scan again after the Relay Tower to see both scores and all the answers.'
+          : gain === null
+            ? 'Here’s how you did on each part of the course.'
+            : gain > 0
+              ? `You started with ${before?.score}. That’s ${gain} more right than before.`
+              : gain === 0
+                ? 'That’s the same score as the start. Check the ones you missed below.'
+                : `You had ${before?.score} at the start. Have a look at the ones you missed below.`}
+      </p>
+
+      <ul className="mx-auto mt-6 max-w-2xl space-y-3 text-left">
+        {SCAN_MODULES.map((name, m) => {
+          const total = SCAN.filter((q) => q.module === m).length
+          return (
+            <li key={name}>
+              <div className="flex justify-between gap-4 text-white/85">
+                <span>{name}</span>
+                <span className="shrink-0">
+                  {after && before && (
+                    <span className="mr-3 text-white/50">{before.modules[m]} before</span>
+                  )}
+                  <span className="font-bold text-white">
+                    {result.modules[m]} of {total}
+                  </span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-navy-700">
+                <div
+                  className="h-full rounded-full bg-glow"
+                  style={{ width: `${(result.modules[m] / total) * 100}%` }}
+                />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
+      {after && (
+        <ol className="mt-8 space-y-3 text-left">
+          {SCAN.map((q) => (
+            <Review key={q.id} q={q} picked={result.answers[q.id] ?? []} />
+          ))}
+        </ol>
       )}
-      <div className="mt-7 flex justify-center">
+
+      <div className="mt-8 flex justify-center">
         <button type="button" onClick={onExit} className="btn btn-primary gap-2 px-8 py-4 text-xl">
-          <IconStations className="h-5 w-5" /> To the map <IconChevron className="h-5 w-5" />
+          <IconStations className="h-5 w-5" /> To the map
         </button>
       </div>
     </div>
   )
 }
 
-function Bar({
-  label,
-  value,
-  total,
-  highlight = false,
-}: {
-  label: string
-  value: number
-  total: number
-  highlight?: boolean
-}) {
+/** One question on the results page: what the player said and what was right. */
+function Review({ q, picked }: { q: ScanQuestion; picked: string[] }) {
+  const ok = isRight(q, picked)
+  const list = (options: string[]) =>
+    options.length === 1 ? (
+      options[0]
+    ) : (
+      <span className="mt-1 block">
+        {options.map((o, i) => (
+          <span key={o} className="block">
+            {q.kind === 'order' ? `${i + 1}. ` : '• '}
+            {o}
+          </span>
+        ))}
+      </span>
+    )
   return (
-    <div className="flex flex-col items-center gap-1">
-      <span className="font-display text-xl font-bold text-white">{value}</span>
-      <div className="flex h-28 w-14 items-end overflow-hidden rounded-xl bg-navy-800">
-        <div
-          className={`w-full rounded-xl ${highlight ? 'bg-glow' : 'bg-white/40'}`}
-          style={{ height: `${(value / total) * 100}%`, transition: 'height 0.8s ease-out' }}
-        />
+    <li
+      className={`rounded-2xl border-2 bg-navy-900/80 p-4 ${ok ? 'border-white/15' : 'border-danger-500/50'}`}
+    >
+      <div className="flex items-start gap-3">
+        {ok ? (
+          <IconCheck className="mt-1 h-5 w-5 shrink-0 text-glow" />
+        ) : (
+          <IconCross className="mt-1 h-5 w-5 shrink-0 text-danger-400" />
+        )}
+        <div className="min-w-0 space-y-2">
+          <p className="text-lg font-semibold leading-snug text-white">{q.q}</p>
+          {!ok && <div className="text-danger-400">You said: {list(picked)}</div>}
+          <div className="text-glow">Answer: {list(q.answer)}</div>
+          <p className="text-white/70">{q.why}</p>
+        </div>
       </div>
-      <span className="font-mono text-xs uppercase tracking-[0.2em] text-white/60">{label}</span>
-    </div>
+    </li>
   )
 }

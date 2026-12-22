@@ -11,11 +11,9 @@ export type Mood = 'calm' | 'happy' | 'worried' | 'glitch' | 'blank' | 'proud'
 export type SpeakerId = 'narrator' | 'echo' | 'bolt' | 'trainer'
 
 /** Extra one-shot effects a beat can trigger on the stage. */
-export type BeatFx =
-  'confetti' | 'shake' | 'alert' | 'blackout' | 'sparks' | 'dimDistricts' | 'relight'
+export type BeatFx = 'confetti' | 'shake' | 'blackout'
 
-export type SfxKey =
-  'whoosh' | 'chime' | 'upload' | 'alarm' | 'blackout' | 'boot' | 'click' | 'success'
+type SfxKey = 'whoosh' | 'chime' | 'upload' | 'alarm' | 'blackout' | 'boot' | 'click' | 'success'
 
 export interface Beat {
   id: string
@@ -33,7 +31,4 @@ export interface Speaker {
   name: string
   /** Tailwind text color for the name plate. */
   accent: string
-  /** Ring / bubble color behind the small avatar. */
-  avatarBg: string
-  emoji: string
 }

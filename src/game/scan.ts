@@ -1,169 +1,287 @@
 /* Brain Scan: the optional before-and-after quiz.
 
-   Twelve questions, one per big idea in the course. Players can take it once
-   before Station 1 and again after the Relay Tower, and the game shows how the
-   two compare. It is never required and has no stars attached. The questions
-   are different from the ones inside the stations, so it measures what stuck
-   rather than what was memorized. */
+   Sixteen questions, four per course module. Players can take it once before
+   Station 1 and again after the Relay Tower, and the game shows how the two
+   compare. It is never required and has no stars attached. Every question puts
+   an idea from the course into a situation the stations don't use, so it
+   measures what stuck instead of what was memorized. Wrong options are common
+   mix-ups, never jokes. */
+
+import { shuffle } from './shuffle'
+
+export const SCAN_MODULES = [
+  'What AI is and how it learns',
+  'How AI thinks and decides',
+  'Talking to AI',
+  'Staying safe and smart',
+] as const
 
 export interface ScanQuestion {
   id: string
-  topic: string
+  /** Index into SCAN_MODULES. */
+  module: number
+  /** `one` right option, `many` right options, or put every option in `order`. */
+  kind: 'one' | 'many' | 'order'
   q: string
   options: string[]
-  answer: string
+  /** The right option or options. For `order`, all of them in sequence. */
+  answer: string[]
   why: string
 }
 
+const inOrder = (steps: string[]) => ({ kind: 'order' as const, options: steps, answer: steps })
+
 export const SCAN: ScanQuestion[] = [
   {
-    id: 's1',
-    topic: 'Spotting AI',
-    q: 'Which of these uses AI?',
+    id: 'q1',
+    module: 0,
+    kind: 'many',
+    q: 'Which of these had to learn from examples to do their job?',
     options: [
-      'A video app that picks the next video based on what you watched',
-      'A kitchen timer',
-      'A light that turns on when you flip the switch',
-      'A vending machine that drops a snack when you press B4',
+      'A keyboard that suggests your next word',
+      'A phone that unlocks when it sees your face',
+      'A photo app that finds every picture of your dog',
+      'A calculator that solves 48 × 17',
+      'An alarm that rings at 7:00 on school days',
     ],
-    answer: 'A video app that picks the next video based on what you watched',
-    why: 'It learned from what you and lots of other people watched, and it guesses what you’ll want next.',
+    answer: [
+      'A keyboard that suggests your next word',
+      'A phone that unlocks when it sees your face',
+      'A photo app that finds every picture of your dog',
+    ],
+    why: 'The keyboard, the face unlock and the dog search all learned from lots of examples. A calculator and an alarm just follow rules that somebody typed in.',
   },
   {
-    id: 's2',
-    topic: 'How AI learns',
-    q: 'What are the three basic steps of how AI learns and decides?',
+    id: 'q2',
+    module: 0,
+    kind: 'one',
+    q: 'An AI learned from 5,000 bird photos. Now it gets a photo of a bird that wasn’t in any of them. How does it decide what the bird is?',
     options: [
-      'Data, patterns, guesses',
-      'Code, click, done',
-      'Think, feel, decide',
-      'Search, copy, paste',
+      'It compares the photo with patterns it found in the other 5,000',
+      'It searches the 5,000 photos until it finds the same one',
+      'It follows a list of bird rules that a programmer wrote',
+      'It understands what a bird is, the same way you do',
     ],
-    answer: 'Data, patterns, guesses',
-    why: 'AI looks at lots of examples (the data) and finds what they have in common (the patterns). Then it uses those patterns to guess about something new.',
+    answer: ['It compares the photo with patterns it found in the other 5,000'],
+    why: 'Training leaves an AI with patterns like beak shapes and feather colors. It checks a new photo against those, so it can make a guess about a bird it has never seen.',
   },
   {
-    id: 's3',
-    topic: 'Good data',
-    q: 'An AI learned from animal photos where lots of the labels were wrong. What happens?',
+    id: 'q3',
+    module: 0,
+    kind: 'one',
+    q: 'An AI learned from 1,000 pet photos, but 300 of the cats were labeled “dog.” Now it keeps getting cats wrong. What’s the best fix?',
     options: [
-      'It learns the wrong patterns and makes more mistakes',
-      'It notices the wrong labels and fixes them itself',
-      'Nothing, because AI ignores labels',
-      'It refuses to learn from them',
+      'Correct the labels, then train it again',
+      'Train it for longer on the same photos',
+      'Add 1,000 more photos of dogs',
+      'Tell it to be more careful with cats',
     ],
-    answer: 'It learns the wrong patterns and makes more mistakes',
-    why: 'The AI has no way to tell which labels were wrong, so it learns the mistakes along with everything else.',
+    answer: ['Correct the labels, then train it again'],
+    why: 'The AI learned exactly what the labels told it. More time with the same wrong labels only makes the mistake stronger.',
   },
   {
-    id: 's4',
-    topic: 'Bias',
-    q: 'A sorter only ever saw round red apples. What might it do with a green apple?',
+    id: 'q4',
+    module: 0,
+    kind: 'one',
+    q: 'A school tries an AI that reads handwriting. Every sample it learned from was written by an adult. What will probably go wrong?',
     options: [
-      'Say it isn’t an apple',
-      'Know it’s an apple right away',
-      'Turn the apple red',
-      'Ask the apple what it is',
+      'It will make more mistakes on kids’ handwriting',
+      'It will only read words it has already seen',
+      'It will be slower with kids’ handwriting but just as accurate',
+      'Nothing, because the alphabet is the same for everyone',
     ],
-    answer: 'Say it isn’t an apple',
-    why: 'It may think being red is part of being an apple. When examples are missing, an AI picks up shortcuts like that, and that’s called bias.',
+    answer: ['It will make more mistakes on kids’ handwriting'],
+    why: 'Kids’ writing was missing from the examples, so the AI has weaker patterns for it. When one group gets worse results because of missing data, that’s bias.',
   },
   {
-    id: 's5',
-    topic: 'Confidence',
-    q: 'An AI says it’s 95% sure. What does that mean?',
+    id: 'q5',
+    module: 1,
+    kind: 'one',
+    q: 'In every boat photo an AI learned from, the boat was on water. You show it a boat parked in a driveway. What will it most likely do?',
     options: [
-      'Its answer fits its patterns well, but it can still be wrong',
-      'It’s definitely right',
-      'A person checked the answer',
-      'It will be wrong 95% of the time',
+      'Miss the boat, because water was part of its pattern',
+      'Spot the boat, because the boat itself looks the same',
+      'Spot the boat, because it learned to ignore the background',
+      'Give no answer, because driveways weren’t in its training',
     ],
-    answer: 'Its answer fits its patterns well, but it can still be wrong',
-    why: 'The 95% only tells you how well the answer matches what it learned. If what it learned was wrong, it can be very sure and still wrong.',
+    answer: ['Miss the boat, because water was part of its pattern'],
+    why: 'Nobody told the AI that the water didn’t matter. It was in every photo, so it became part of what “boat” means to the AI.',
   },
   {
-    id: 's6',
-    topic: 'The decision loop',
-    q: 'Which step of the loop helps an AI get better over time?',
-    options: ['Feedback', 'Input', 'Guessing', 'Waiting'],
-    answer: 'Feedback',
-    why: 'Feedback tells the AI whether its guess was right, so it can do better next time.',
-  },
-  {
-    id: 's7',
-    topic: 'Clear prompts',
-    q: 'Which prompt will most likely get a useful answer?',
+    id: 'q6',
+    module: 1,
+    kind: 'one',
+    q: 'An AI looks at a wild mushroom and says it’s 92% sure the mushroom is safe to eat. What does the 92% tell you?',
     options: [
-      'List 4 healthy breakfast ideas that take under 5 minutes, for a 12-year-old.',
-      'Breakfast.',
-      'Tell me some food stuff.',
-      'Help me eat better please.',
+      'How well the photo fits its patterns for safe mushrooms',
+      'That there’s only an 8% chance it would make you sick',
+      'That 92 out of 100 experts would agree with it',
+      'That it checked its answer against a mushroom guide',
     ],
-    answer: 'List 4 healthy breakfast ideas that take under 5 minutes, for a 12-year-old.',
-    why: 'It says how many ideas, how much time and who they’re for. The AI barely has to guess at all.',
+    answer: ['How well the photo fits its patterns for safe mushrooms'],
+    why: 'The number is about its patterns, and those could be wrong. A dangerous mushroom that looks like a safe one could score 92% too.',
   },
   {
-    id: 's8',
-    topic: 'The PROMPT recipe',
-    q: 'In a prompt, “Act as a patient math tutor” is an example of which ingredient?',
-    options: ['Role', 'Purpose', 'Output', 'Parameters'],
-    answer: 'Role',
-    why: 'The role tells the AI who to be. A patient tutor explains things differently than a textbook does.',
+    id: 'q7',
+    module: 1,
+    ...inOrder([
+      'It looks at the songs you’ve played',
+      'It finds what those songs have in common',
+      'It picks a new song you might like',
+      'You skip the song after ten seconds',
+      'It changes what it picks next time',
+    ]),
+    q: 'A music app chooses a song for you. Put the steps in order.',
+    why: 'Your songs are the input, and what they have in common is the pattern. The pick is a guess. Your skip is feedback, and the app uses it for the next guess.',
   },
   {
-    id: 's9',
-    topic: 'Checking AI',
-    q: 'A chatbot gives you a quote for your essay. What should you do first?',
+    id: 'q8',
+    module: 1,
+    kind: 'one',
+    q: 'You skip every slow song, but a month later the app still plays just as many. Which part of the loop is most likely broken?',
     options: [
-      'Find the quote in a trusted source before using it',
-      'Use it. Chatbots don’t make things up',
-      'Ask the chatbot if it’s sure',
-      'Change a few words and use it',
+      'Feedback: your skips aren’t changing its guesses',
+      'Input: it doesn’t have any songs to look at',
+      'Guess: it isn’t choosing anything to play',
+      'None of them: an app can’t learn from a skip',
     ],
-    answer: 'Find the quote in a trusted source before using it',
-    why: 'Chatbots sometimes invent quotes that sound completely real.',
+    answer: ['Feedback: your skips aren’t changing its guesses'],
+    why: 'It has songs and it’s making guesses, so those steps work. What’s missing is the step where your reaction changes the next guess.',
   },
   {
-    id: 's10',
-    topic: 'Digital footprint',
-    q: 'Which detail in a public post is the riskiest to share?',
+    id: 'q9',
+    module: 2,
+    kind: 'one',
+    q: 'You have a test on the water cycle on Friday. Which prompt will help you study the most?',
     options: [
-      'The street you live on',
-      'Your favorite movie',
-      'A drawing you made',
-      'Your favorite color',
+      'Quiz me on the water cycle, 7th-grade level. Ask one question at a time and explain what I miss.',
+      'Explain the water cycle in lots of detail and make sure you include everything that’s important.',
+      'You are the best science teacher in the world. Tell me about the water cycle for my test.',
+      'Write a perfect study guide for my science test. It’s really important that I get an A.',
     ],
-    answer: 'The street you live on',
-    why: 'Your street helps a stranger find you. Nobody can find you from your favorite movie.',
+    answer: [
+      'Quiz me on the water cycle, 7th-grade level. Ask one question at a time and explain what I miss.',
+    ],
+    why: 'It names the topic, the level and exactly how the AI should help. The others sound serious, but the AI still has to guess what you need.',
   },
   {
-    id: 's11',
-    topic: 'SAFE',
-    q: 'Someone online keeps asking for your photo after you said no. What should you do?',
+    id: 'q10',
+    module: 2,
+    kind: 'one',
+    q: '“Act as a soccer coach. Plan a 10-minute warm-up for my team. We’re 12, and two of us have sore knees.” In the PROMPT recipe, which part is “two of us have sore knees”?',
+    options: ['More info', 'Parameters', 'Purpose', 'Output'],
+    answer: ['More info'],
+    why: 'It’s background the coach needs to know about you. The 10-minute limit is the parameter.',
+  },
+  {
+    id: 'q11',
+    module: 2,
+    kind: 'one',
+    q: 'You ask an AI for a poem about your dog. It’s way too long and very serious. What should you do next?',
     options: [
-      'Exit the chat and tell a trusted adult',
-      'Send a photo of something else',
-      'Keep saying no in the same chat',
-      'Ask for their photo first',
+      'Reply, “Make it 8 lines long and funny”',
+      'Reply, “That was bad, try harder”',
+      'Send the same prompt again and hope for a better one',
+      'Try the same prompt in a different AI app',
     ],
-    answer: 'Exit the chat and tell a trusted adult',
-    why: 'You already said no. When someone keeps pushing after that, leave and tell an adult you trust.',
+    answer: ['Reply, “Make it 8 lines long and funny”'],
+    why: 'That’s the “Test & tweak” step. The AI can only fix the poem if you say what to change.',
   },
   {
-    id: 's12',
-    topic: 'Passwords',
-    q: 'Which password is strongest?',
-    options: ['Tundra$Pickle7Orbit', 'Buddy2012', 'password123', 'qwerty'],
-    answer: 'Tundra$Pickle7Orbit',
-    why: 'It’s long and random, with symbols and a number mixed in. The others are on every list of passwords hackers try first.',
+    id: 'q12',
+    module: 2,
+    kind: 'one',
+    q: 'A chatbot gives you a surprising fact for a report and names the book it came from. What’s the best way to check it?',
+    options: [
+      'Find the book and see if it really says that',
+      'Ask the chatbot if it’s sure about the book',
+      'Ask a second chatbot and see if they agree',
+      'Search the title, and trust the fact if the book is real',
+    ],
+    answer: ['Find the book and see if it really says that'],
+    why: 'Chatbots can make up a fact and pin it on a real book. Two chatbots can also share the same mistake, so go to the source.',
+  },
+  {
+    id: 'q13',
+    module: 3,
+    kind: 'many',
+    q: 'Which of these public posts could help a stranger find you in real life?',
+    options: [
+      'A photo in your team shirt with the school name on it',
+      '“Same skate park every Tuesday at 4, come say hi!”',
+      'A video of your new bike that shows your house number',
+      'Your review of a movie you watched last night',
+      'A drawing you made of a dragon',
+    ],
+    answer: [
+      'A photo in your team shirt with the school name on it',
+      '“Same skate park every Tuesday at 4, come say hi!”',
+      'A video of your new bike that shows your house number',
+    ],
+    why: 'Those three give away your school, where you’ll be and when, and your address. The movie review and the dragon don’t point to a place.',
+  },
+  {
+    id: 'q14',
+    module: 3,
+    kind: 'one',
+    q: '“Your game account will be deleted in 10 minutes. Log in here to save it.” The link looks almost like the real one. What should you do?',
+    options: [
+      'Open the game yourself and check your account there',
+      'Open the link, but only to see if the page looks real',
+      'Reply and ask them to prove they’re from the game',
+      'Log in to save it, then change your password right away',
+    ],
+    answer: ['Open the game yourself and check your account there'],
+    why: 'Going there yourself skips the link completely. If the warning were real, you’d see it in the game too.',
+  },
+  {
+    id: 'q15',
+    module: 3,
+    kind: 'one',
+    q: 'Someone you only know from a game asks which school you go to. What does the A in SAFE tell you to do?',
+    options: [
+      'Ask yourself if that’s too much to share',
+      'Ask them which school they go to first',
+      'Ask them why they want to know',
+      'Answer, but keep it short',
+    ],
+    answer: ['Ask yourself if that’s too much to share'],
+    why: 'The A stands for “Ask if too much.” Your school tells a stranger where you are five days a week, so it is.',
+  },
+  {
+    id: 'q16',
+    module: 3,
+    kind: 'one',
+    q: 'Leo was born in 2013 and posts a lot about his cat, Mochi. Which password is the hardest to guess?',
+    options: ['copper-violin-tugboat-58', 'M0ch!_2013', 'LeoLovesMochi!!', 'P@ssw0rd#2013'],
+    answer: ['copper-violin-tugboat-58'],
+    why: 'It’s long, and nothing in it is about Leo. Swapping letters for symbols doesn’t help much, because password-cracking programs try those swaps too.',
   },
 ]
+
+/** Options in the order the player sees them. An order question never starts
+    out already solved. */
+export function scanOptions(q: ScanQuestion): string[] {
+  let options = shuffle(q.options)
+  while (q.kind === 'order' && isRight(q, options)) options = shuffle(q.options)
+  return options
+}
+
+/** All or nothing: every right option and no wrong ones. */
+export function isRight(q: ScanQuestion, picked: string[] = []): boolean {
+  if (picked.length !== q.answer.length) return false
+  return q.kind === 'order'
+    ? q.answer.every((a, i) => picked[i] === a)
+    : q.answer.every((a) => picked.includes(a))
+}
 
 export interface ScanResult {
   score: number
   total: number
-  /** question id → chosen option */
-  answers: Record<string, string>
+  /** Right answers in each module, in SCAN_MODULES order. */
+  modules: number[]
+  /** question id → chosen options */
+  answers: Record<string, string[]>
   at: string
 }
 
@@ -175,11 +293,17 @@ export interface ScanRecord {
 }
 
 const KEY = 'lumen.scan'
+/** Bump when the questions change, so scores from different quizzes are never
+    compared with each other. */
+const SCAN_VERSION = 2
 
 export function loadScan(): ScanRecord {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as ScanRecord) : {}
+    if (!raw) return {}
+    const saved = JSON.parse(raw) as ScanRecord & { version?: number }
+    if (saved.version !== SCAN_VERSION) return {}
+    return { pre: saved.pre, post: saved.post, skippedPre: saved.skippedPre }
   } catch {
     return {}
   }
@@ -187,13 +311,19 @@ export function loadScan(): ScanRecord {
 
 export function saveScan(record: ScanRecord): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(record))
+    localStorage.setItem(KEY, JSON.stringify({ version: SCAN_VERSION, ...record }))
   } catch {
     /* storage unavailable */
   }
 }
 
-export function scoreScan(answers: Record<string, string>): ScanResult {
-  const score = SCAN.filter((q) => answers[q.id] === q.answer).length
-  return { score, total: SCAN.length, answers, at: new Date().toISOString() }
+export function scoreScan(answers: Record<string, string[]>): ScanResult {
+  const right = SCAN.filter((q) => isRight(q, answers[q.id]))
+  return {
+    score: right.length,
+    total: SCAN.length,
+    modules: SCAN_MODULES.map((_, m) => right.filter((q) => q.module === m).length),
+    answers,
+    at: new Date().toISOString(),
+  }
 }

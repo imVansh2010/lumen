@@ -111,9 +111,7 @@ export default function PowerGrid({
               /* During the blackout each card holds its charge, surges, then
                  fizzles out on its own delayed beat — matching the sound. */
               className={`rounded-xl border px-2.5 py-2 text-center transition-colors ${
-                online
-                  ? 'border-glow/60 bg-glow/10 shadow-glow-white'
-                  : 'border-white/15 bg-navy-900/70'
+                online ? 'border-glow/60 bg-glow/10' : 'border-white/15 bg-navy-900/70'
               }`}
               style={
                 shutdown
@@ -123,18 +121,18 @@ export default function PowerGrid({
                   : undefined
               }
             >
-              <div className="font-display text-[0.6875rem] font-semibold uppercase leading-tight tracking-[0.1em] text-white sm:text-xs">
+              <div className="font-display text-sm font-semibold leading-tight text-white">
                 {s.name}
               </div>
               <div className="my-1.5">
                 <Bulbs lit={lit} total={total} />
               </div>
               <div
-                className={`font-mono text-[0.625rem] font-medium uppercase tracking-[0.18em] ${
+                className={`text-sm font-medium ${
                   online ? 'text-glow' : lit > 0 ? 'text-white/70' : 'text-white/45'
                 }`}
               >
-                {online ? 'online' : lit > 0 ? `${lit}/${total} online` : 'no power'}
+                {online ? 'Online' : lit > 0 ? `${lit} of ${total} on` : 'No power'}
               </div>
             </div>
           )

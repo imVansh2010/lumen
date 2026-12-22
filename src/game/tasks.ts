@@ -4,7 +4,7 @@
    district. The last part of every station is a Check-In: a boss round against
    Echo's glitch, played with lives instead of free retries. */
 
-export interface FixLabelTask {
+interface FixLabelTask {
   kind: 'fixLabel'
   id: string
   emoji: string
@@ -18,9 +18,9 @@ export interface FixLabelTask {
   why: string
 }
 
-export type CrateIndex = 0 | 1 | 2
+type CrateIndex = 0 | 1 | 2
 
-export interface SortCrateTask {
+interface SortCrateTask {
   kind: 'sortCrate'
   id: string
   emoji: string
@@ -45,7 +45,7 @@ export interface CleanSetTask {
 }
 
 /** A situation with one best response. */
-export interface JudgeClaimTask {
+interface JudgeClaimTask {
   kind: 'judgeClaim'
   id: string
   emoji: string
@@ -60,7 +60,7 @@ export interface JudgeClaimTask {
 }
 
 /** A pattern the AI has learned. The player predicts what comes next. */
-export interface PredictNextTask {
+interface PredictNextTask {
   kind: 'predictNext'
   id: string
   emoji: string
@@ -83,7 +83,7 @@ export interface OrderStepsTask {
 }
 
 /** Two prompts for the same job. The player picks the stronger one. */
-export interface PickBetterTask {
+interface PickBetterTask {
   kind: 'pickBetter'
   id: string
   emoji: string
@@ -130,8 +130,8 @@ export interface QuickSortTask {
 }
 
 export type GemColor = 'blue' | 'green' | 'purple' | 'red'
-export type GemShape = 'round' | 'square' | 'diamond'
-export type GemSize = 'big' | 'small'
+type GemShape = 'round' | 'square' | 'diamond'
+type GemSize = 'big' | 'small'
 
 export interface Gem {
   color: GemColor
@@ -281,45 +281,6 @@ export function promptFor(task: Task): string {
       return 'Which part of the prompt let this go wrong?'
     default:
       return task.question
-  }
-}
-
-export function roundFor(task: Task): string {
-  switch (task.kind) {
-    case 'fixLabel':
-      return 'Fix the label'
-    case 'sortCrate':
-      return 'Check the tag, then sort'
-    case 'cleanSet':
-      return 'Clean the data'
-    case 'judgeClaim':
-      return 'Make the call'
-    case 'predictNext':
-      return 'Find the pattern'
-    case 'orderSteps':
-      return 'Put it in order'
-    case 'pickBetter':
-      return 'Pick the better prompt'
-    case 'hotspot':
-      return task.frame === 'email'
-        ? 'Inspect the email'
-        : task.frame === 'post'
-          ? 'Inspect the post'
-          : task.frame === 'answer'
-            ? 'Check the answer'
-            : 'Find the clues'
-    case 'quickSort':
-      return 'Quick sort'
-    case 'trainSorter':
-      return 'Train the sorter'
-    case 'promptLab':
-      return 'Build the prompt'
-    case 'debugPrompt':
-      return 'Debug the prompt'
-    case 'chat':
-      return 'Safe or not?'
-    case 'password':
-      return 'Forge a password'
   }
 }
 

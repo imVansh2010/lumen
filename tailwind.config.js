@@ -16,13 +16,10 @@ export default {
           400: '#FF7A7A',
           500: '#EF4444',
           600: '#DC2626',
-          700: '#B91C1C',
         },
         glow: '#9CC8FF',
       },
-      /* Sharper corner scale: the interface is a deployed control system, so
-         modules and controls trade the rounded, toy-like corners for clipped
-         instrument panels. `rounded-full` is left alone so pills stay pills. */
+      /* Tighter corners than Tailwind's defaults. */
       borderRadius: {
         lg: '0.25rem',
         xl: '0.375rem',
@@ -35,8 +32,6 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        'glow-white': '0 0 18px rgba(255,255,255,0.3), 0 0 40px rgba(156,200,255,0.25)',
-        'glow-red': '0 0 18px rgba(239,68,68,0.5), 0 0 44px rgba(239,68,68,0.28)',
         hud: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 44px rgba(0,0,0,0.5)',
       },
       keyframes: {
@@ -53,10 +48,6 @@ export default {
           '0%,100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-10px)' },
         },
-        'orb-pulse': {
-          '0%,100%': { transform: 'scale(1)', opacity: '0.9' },
-          '50%': { transform: 'scale(1.06)', opacity: '1' },
-        },
         shake: {
           '0%,100%': { transform: 'translate(0,0)' },
           '20%': { transform: 'translate(-4px,2px)' },
@@ -69,7 +60,6 @@ export default {
         'fade-in': 'fade-in 0.6s ease-out both',
         'pop-in': 'pop-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both',
         'float-slow': 'float-slow 6s ease-in-out infinite',
-        'orb-pulse': 'orb-pulse 3.5s ease-in-out infinite',
         shake: 'shake 0.4s ease-in-out both',
       },
     },

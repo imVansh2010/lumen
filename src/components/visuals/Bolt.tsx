@@ -2,193 +2,114 @@ import type { Mood } from '../../story/types'
 
 interface Props {
   mood?: Mood
-  /** px number or a CSS length (use rem so Bolt follows the global scale). */
-  size?: number | string
+  /** CSS length. Use rem so Bolt follows the global scale. */
+  size: string
   waving?: boolean
-  className?: string
 }
 
-/* A clean composite-shell training unit: near-white panels with navy edges,
-   a dark visor screen and a single red power core. No cardboard, no tape. */
 const SHELL = '#E8EEF6'
-const SHELL_SHADE = '#C3D2E6'
+const SHADE = '#B9CAE2'
+const JOINT = '#5D7BA8'
 const EDGE = '#24467F'
 const SCREEN = '#050B1A'
 
+/** Bolt's face is drawn in light on a dark screen, one set of strokes per mood. */
 function LedFace({ mood }: { mood: Mood }) {
-  const glow = mood === 'glitch' || mood === 'worried' ? '#FFC9C9' : '#9CC8FF'
-  const stroke = glow
-  if (mood === 'happy' || mood === 'proud') {
-    return (
-      <g
-        stroke={stroke}
-        strokeWidth="5"
-        fill="none"
-        strokeLinecap="round"
-        style={{ filter: `drop-shadow(0 0 6px ${glow})` }}
-      >
-        <path d="M76 58 q8 -12 16 0" />
-        <path d="M108 58 q8 -12 16 0" />
-        <path d="M86 74 q14 16 28 0" />
-      </g>
-    )
-  }
-  if (mood === 'worried') {
-    return (
-      <g
-        stroke={stroke}
-        strokeWidth="5"
-        fill="none"
-        strokeLinecap="round"
-        style={{ filter: `drop-shadow(0 0 6px ${glow})` }}
-      >
-        <circle cx="84" cy="58" r="6" fill={stroke} stroke="none" />
-        <circle cx="116" cy="58" r="6" fill={stroke} stroke="none" />
-        <path d="M84 78 q10 -8 20 0 q10 8 20 0" />
-      </g>
-    )
-  }
-  if (mood === 'blank') {
-    return (
-      <g
-        stroke={stroke}
-        strokeWidth="5"
-        fill="none"
-        strokeLinecap="round"
-        style={{ filter: `drop-shadow(0 0 6px ${glow})` }}
-      >
-        <circle cx="84" cy="56" r="7" />
-        <circle cx="116" cy="56" r="7" />
-        <path d="M94 76 h12" />
-      </g>
-    )
-  }
+  const happy = mood === 'happy' || mood === 'proud'
+  const worried = mood === 'worried' || mood === 'glitch'
+  const color = worried ? '#FFC9C9' : '#9CC8FF'
+  const mouth = happy
+    ? 'M86 74 q14 16 28 0'
+    : worried
+      ? 'M84 78 q10 -8 20 0 q10 8 20 0'
+      : 'M94 76 h12'
+
   return (
     <g
-      stroke={stroke}
+      stroke={color}
       strokeWidth="5"
       fill="none"
       strokeLinecap="round"
-      style={{ filter: `drop-shadow(0 0 6px ${glow})` }}
+      style={{ filter: `drop-shadow(0 0 6px ${color})` }}
     >
-      <circle cx="84" cy="56" r="7" />
-      <circle cx="116" cy="56" r="7" />
-      <path d="M88 76 q12 10 24 0" />
+      {happy ? (
+        <path d="M76 58 q8 -12 16 0 M108 58 q8 -12 16 0" />
+      ) : (
+        <g className="bolt-eyes">
+          <circle cx="84" cy="56" r={worried ? 4 : 7} />
+          <circle cx="116" cy="56" r={worried ? 4 : 7} />
+        </g>
+      )}
+      <path d={mouth} />
     </g>
   )
 }
 
-export default function Bolt({
-  mood = 'happy',
-  size = 200,
-  waving = false,
-  className = '',
-}: Props) {
+export default function Bolt({ mood = 'happy', size, waving = false }: Props) {
   return (
-    <div
-      className={`relative ${className}`}
-      style={{
-        width: size,
-        height: typeof size === 'number' ? size * 1.2 : `calc(${size} * 1.2)`,
-      }}
-      aria-hidden
-    >
+    <div style={{ width: size, height: `calc(${size} * 1.2)` }} aria-hidden>
       <svg
         viewBox="0 0 200 240"
-        className="h-full w-full"
+        className="h-full w-full overflow-visible"
         style={{ animation: 'bolt-bob 3.4s ease-in-out infinite', transformOrigin: '50% 90%' }}
+        stroke={EDGE}
+        strokeWidth="4"
       >
-        {/* Antenna */}
-        <line x1="100" y1="22" x2="100" y2="4" stroke={EDGE} strokeWidth="4" />
+        {/* antenna, ears and neck, tucked behind the head */}
+        <path d="M100 22V8" />
         <circle
           cx="100"
           cy="4"
           r="7"
           fill="#EF4444"
+          stroke="none"
           style={{ animation: 'twinkle 1.6s ease-in-out infinite' }}
         />
+        <rect x="38" y="46" width="16" height="30" rx="6" fill={JOINT} />
+        <rect x="146" y="46" width="16" height="30" rx="6" fill={JOINT} />
+        <rect x="86" y="98" width="28" height="18" fill={JOINT} />
 
-        {/* Head */}
-        <rect
-          x="48"
-          y="20"
-          width="104"
-          height="82"
-          rx="14"
-          fill={SHELL}
-          stroke={EDGE}
-          strokeWidth="4"
-        />
-        <rect
-          x="60"
-          y="32"
-          width="80"
-          height="58"
-          rx="10"
-          fill={SCREEN}
-          stroke={EDGE}
-          strokeWidth="3"
-        />
-        <LedFace mood={mood} />
-        {/* Moulded panel seam + status indicator lights */}
-        <line x1="100" y1="20" x2="100" y2="30" stroke="rgba(36,70,127,0.35)" strokeWidth="2" />
-        <circle cx="66" cy="94" r="3" fill="#9CC8FF" />
-        <circle cx="80" cy="94" r="3" fill={EDGE} opacity="0.5" />
-        <circle cx="94" cy="94" r="3" fill={EDGE} opacity="0.5" />
+        {/* legs and boots */}
+        <rect x="70" y="192" width="16" height="26" fill={JOINT} />
+        <rect x="114" y="192" width="16" height="26" fill={JOINT} />
+        <path d="M60 230V222Q60 212 72 212H84Q92 212 92 222V230Z" fill={SHELL} />
+        <path d="M108 230V222Q108 212 116 212H128Q140 212 140 222V230Z" fill={SHELL} />
 
-        {/* Body */}
-        <rect
-          x="54"
-          y="112"
-          width="92"
-          height="86"
-          rx="12"
-          fill={SHELL}
-          stroke={EDGE}
-          strokeWidth="4"
-        />
-        {/* intake vents */}
-        <line x1="62" y1="176" x2="84" y2="176" stroke={SHELL_SHADE} strokeWidth="4" />
-        <line x1="62" y1="184" x2="84" y2="184" stroke={SHELL_SHADE} strokeWidth="4" />
+        {/* left arm */}
+        <rect x="32" y="124" width="18" height="52" rx="9" fill={SHELL} />
+        <circle cx="41" cy="182" r="10" fill={JOINT} />
+        <circle cx="45" cy="126" r="11" fill={JOINT} />
 
-        {/* Chest power core */}
-        <path
-          d="M104 128 l-16 24 h12 l-6 22 l20 -28 h-12 z"
-          fill="#EF4444"
-          style={{ filter: 'drop-shadow(0 0 6px rgba(239,68,68,0.6))' }}
-        />
-
-        {/* Left arm */}
-        <g stroke={EDGE} strokeWidth="4">
-          <rect x="30" y="120" width="22" height="56" rx="11" fill={SHELL} />
-          <circle cx="41" cy="182" r="10" fill={SHELL} />
-        </g>
-
-        {/* Right arm (waving) */}
+        {/* right arm, raised from the shoulder when he waves */}
         <g
           style={{
-            transformOrigin: '168px 124px',
-            animation: waving ? 'bolt-wave 1.2s ease-in-out infinite' : undefined,
+            transformOrigin: '157px 126px',
+            animation: waving ? 'bolt-wave 1.3s ease-in-out infinite' : undefined,
           }}
         >
-          <rect
-            x="148"
-            y="120"
-            width="22"
-            height="56"
-            rx="11"
-            fill={SHELL}
-            stroke={EDGE}
-            strokeWidth="4"
-          />
-          <circle cx="159" cy="182" r="10" fill={SHELL} stroke={EDGE} strokeWidth="4" />
+          <rect x="150" y="124" width="18" height="52" rx="9" fill={SHELL} />
+          <circle cx="159" cy="182" r="10" fill={JOINT} />
         </g>
+        <circle cx="155" cy="126" r="11" fill={JOINT} />
 
-        {/* Legs */}
-        <g stroke={EDGE} strokeWidth="4">
-          <rect x="66" y="196" width="22" height="30" rx="8" fill={SHELL} />
-          <rect x="112" y="196" width="22" height="30" rx="8" fill={SHELL} />
-        </g>
+        {/* head */}
+        <rect x="48" y="20" width="104" height="82" rx="16" fill={SHELL} />
+        <path d="M138 22Q150 24 150 38V84Q150 98 138 100Z" fill={SHADE} stroke="none" />
+        <rect x="60" y="32" width="80" height="58" rx="11" fill={SCREEN} strokeWidth="3" />
+        <path d="M68 40H92" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.18" />
+        <LedFace mood={mood} />
+
+        {/* body */}
+        <rect x="54" y="112" width="92" height="86" rx="14" fill={SHELL} />
+        <path d="M132 114Q144 116 144 128V182Q144 194 132 196Z" fill={SHADE} stroke="none" />
+        <circle cx="100" cy="150" r="27" fill={SCREEN} strokeWidth="3" />
+        <path
+          d="M104 130l-16 23h11l-5 18 18-25h-11z"
+          fill="#EF4444"
+          stroke="none"
+          style={{ filter: 'drop-shadow(0 0 6px rgba(239,68,68,0.6))' }}
+        />
+        <path d="M66 184H84M66 190H78" stroke={SHADE} />
       </svg>
     </div>
   )

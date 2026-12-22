@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { readDevFlag, type DevStart } from './game/dev'
 import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
@@ -6,25 +6,26 @@ import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game
 import {
   cityLevels,
   completeSection,
+  districtOnline,
   lightArray,
   loadProgress,
   resetProgress,
   saveProgress,
+  type Progress,
 } from './game/progress'
-import type { Progress } from './game/progress'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { LEVELS, loadLevel, saveLevel, type Level } from './game/difficulty'
 import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
-import { districtOnline } from './game/progress'
 import { STATION_IDS } from './story/districts'
 import LevelPicker from './components/LevelPicker'
 import BrainScan from './components/BrainScan'
 import TitleScreen from './components/TitleScreen'
-import Stage from './components/Stage'
+import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
-import StationPlayer from './components/StationPlayer'
+import StationPlayer from './components/station/StationPlayer'
 import DevPanel from './components/DevPanel'
-import SkyCity from './components/visuals/SkyCity'
+import SkyCity from './components/visuals/city/SkyCity'
+import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/LaunchSequence'
 
 type Screen = 'title' | 'story' | 'map' | 'station' | 'scan'
 
@@ -50,6 +51,8 @@ function write(key: string, value: string): void {
 export default function App() {
   const reduced = useReducedMotion()
   const [screen, setScreen] = useState<Screen>('title')
+  const [launching, setLaunching] = useState(false)
+  const launchTimers = useRef<number[]>([])
   const [beatIndex, setBeatIndex] = useState(0)
   const [stationId, setStationId] = useState(1)
   const [progress, setProgress] = useState<Progress>(loadProgress)
@@ -58,7 +61,7 @@ export default function App() {
   const [pickingLevel, setPickingLevel] = useState(false)
   const [scan, setScan] = useState<ScanRecord>(loadScan)
   const [scanMode, setScanMode] = useState<'pre' | 'post'>('pre')
-  // Test tools (only with ?dev in the address).
+  // Test tools (see game/dev.ts for when they are on).
   const [dev] = useState(readDevFlag)
   const [devUnlock, setDevUnlock] = useState(false)
   const [devStart, setDevStart] = useState<DevStart | null>(null)
@@ -90,11 +93,30 @@ export default function App() {
   const chapterIndex = CHAPTERS.indexOf(beat.chapter)
   const isLast = beatIndex === BEATS.length - 1
 
-  const play = useCallback(() => {
-    sfx.click()
-    setBeatIndex(0)
-    setScreen('story')
+  const stopLaunch = useCallback(() => {
+    launchTimers.current.forEach((t) => window.clearTimeout(t))
+    launchTimers.current = []
+    setLaunching(false)
   }, [])
+
+  /* Title to story in one move: the camera dives into a cloud bank, the screens
+     swap while the clouds cover everything, and they part on the story's city.
+     The overlay lives here because it has to outlast the title screen. */
+  const play = useCallback(() => {
+    if (launchTimers.current.length > 0) return
+    setBeatIndex(0)
+    if (reduced) {
+      sfx.click()
+      setScreen('story')
+      return
+    }
+    sfx.launch()
+    setLaunching(true)
+    launchTimers.current = [
+      window.setTimeout(() => setScreen('story'), LAUNCH_SWAP_MS),
+      window.setTimeout(stopLaunch, LAUNCH_MS),
+    ]
+  }, [reduced, stopLaunch])
 
   const next = useCallback(() => {
     sfx.click()
@@ -112,8 +134,9 @@ export default function App() {
 
   const skip = useCallback(() => {
     sfx.click()
+    stopLaunch()
     setScreen('map')
-  }, [])
+  }, [stopLaunch])
 
   const openStation = useCallback((id: number) => {
     sfx.click()
@@ -146,6 +169,14 @@ export default function App() {
     sfx.map()
     setScreen('map')
   }, [])
+
+  const skipStation = useCallback(
+    (id: number) => {
+      devMarkDone(id)
+      backToMap()
+    },
+    [devMarkDone, backToMap],
+  )
 
   const replay = useCallback(() => {
     sfx.click()
@@ -207,10 +238,11 @@ export default function App() {
   }, [])
 
   return (
-    <div className="relative h-[100dvh] max-h-screen w-full overflow-hidden bg-navy-950">
+    <div className="relative h-[100dvh] max-h-screen w-full overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950">
       {screen === 'title' && (
         <TitleScreen
           onPlay={play}
+          launching={launching}
           onSkipToStations={skip}
           sound={sound}
           onToggleSound={toggleSound}
@@ -230,6 +262,7 @@ export default function App() {
           sound={sound}
           onToggleSound={toggleSound}
           reduced={reduced}
+          arriving={launching}
           lights={lightArray(progress)}
         />
       )}
@@ -238,7 +271,7 @@ export default function App() {
         /* The city behind the map shows how far the player has got: every
            finished part leaves more windows lit. */
         <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <SkyCity levels={cityLevels(progress)} clearTop={0.5} />
+          <SkyCity levels={cityLevels(progress)} clearTop="50vh" />
           <div className="absolute inset-0 bg-gradient-to-b from-navy-950/90 via-navy-950/75 to-navy-950/40" />
         </div>
       )}
@@ -256,6 +289,7 @@ export default function App() {
             onReplayIntro={replay}
             onResetProgress={resetStations}
             unlockAll={devUnlock}
+            onSkipStation={dev ? devMarkDone : undefined}
           />
           {(level === null || pickingLevel) && (
             <LevelPicker
@@ -283,10 +317,12 @@ export default function App() {
             onBack={backToMap}
             onSectionComplete={handleSectionComplete}
             start={devStart ?? undefined}
-            dev={dev}
+            onSkipStation={dev ? () => skipStation(stationId) : undefined}
           />
         </div>
       )}
+
+      {launching && <LaunchSequence />}
 
       {dev && (
         <DevPanel

@@ -499,7 +499,7 @@ export const STATION_1_SECTIONS: Section[] = [
             why: 'It changes every 60 seconds whether anyone is waiting or not.',
           },
           {
-            emoji: '🎮',
+            emoji: '🎧',
             text: 'A music app that builds a playlist from the songs you replay most',
             bin: 0,
             why: 'It learns from what you replay and guesses what you’ll want next.',

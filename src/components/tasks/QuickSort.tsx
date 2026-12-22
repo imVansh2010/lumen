@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { QuickSortTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { shuffle } from '../../game/shuffle'
-import EmojiGlyph from '../EmojiGlyph'
+import EmojiGlyph from '../ui/EmojiGlyph'
 import { IconArrow } from '../ui/icons'
 import type { MechanicProps } from './types'
 
@@ -105,7 +105,7 @@ export default function QuickSort({
           onFlashEnd={() => setFlash(null)}
         />
       </div>
-      <p className="mt-3 hidden text-center font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-white/40 sm:block">
+      <p className="mt-3 hidden text-center text-sm text-white/40 sm:block">
         Tip: the ← and → keys sort too
       </p>
     </div>

@@ -17,7 +17,7 @@ const field =
 const small =
   'rounded-lg border border-white/20 bg-navy-800 px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-wider text-white hover:border-glow hover:text-glow'
 
-/** Floating test panel. Only mounted when the game was opened with `?dev`. */
+/** Floating test panel. Only mounted when the test tools are on (see game/dev.ts). */
 export default function DevPanel({
   unlockAll,
   onToggleUnlock,
@@ -139,8 +139,8 @@ export default function DevPanel({
             </button>
           </div>
           <p className="mt-2 text-[0.6875rem] leading-snug text-white/50">
-            Anything you play after a jump is not saved. &quot;Finish district&quot; is the only
-            button that changes the save. Turn this off with ?dev=0.
+            Parts you play after a jump are not saved. &quot;Finish district&quot;, &quot;Skip
+            station&quot; and &quot;Wipe save&quot; change the save. Turn this off with ?dev=0.
           </p>
         </div>
       ) : (

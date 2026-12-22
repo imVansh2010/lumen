@@ -5,8 +5,6 @@ export interface Station {
   name: string
   lesson: string
   blurb: string
-  /** Shown while the station is still locked. */
-  hint: string
   icon: StationIcon
   /** Echo's line on the station briefing. */
   arrive: string
@@ -23,7 +21,6 @@ export const STATIONS: Station[] = [
     lesson: 'What AI Is & How It Learns',
     blurb:
       'Spot the AI in an ordinary day and play spam detective. Then clean up the bad data that started this whole mess.',
-    hint: '',
     icon: 'sort',
     arrive:
       'This is where I sort everything people send me. Right now half of it has the wrong label on it, and I learned from all of it. Can you show Bolt how to do it properly?',
@@ -38,7 +35,6 @@ export const STATIONS: Station[] = [
     lesson: 'How AI Thinks & Decides',
     blurb:
       'Crack a few patterns, then train the Gemstone Sorter yourself and find out how a confident guess can still be wrong.',
-    hint: 'Light up District 1 first.',
     icon: 'pattern',
     arrive:
       "Pattern Plaza is where I make predictions. Lately I've been very sure and very wrong. I think I learned some shortcuts I shouldn't have.",
@@ -53,7 +49,6 @@ export const STATIONS: Station[] = [
     lesson: 'Checking AI’s Answers',
     blurb:
       'Some answers sound sure and are completely made up. Learn to catch them, and to keep your cool when a message tries to rush you.',
-    hint: 'Light up District 2 first.',
     icon: 'truth',
     arrive:
       'Every message in the city comes through Signal Square. I passed along things that sounded sure, but nobody had checked them. Help Bolt learn to check first.',
@@ -66,7 +61,6 @@ export const STATIONS: Station[] = [
     name: 'Word Workshop',
     lesson: 'Talking to AI the Right Way',
     blurb: 'Learn the PROMPT recipe, then use it to rebuild prompts that went wrong.',
-    hint: 'Light up District 3 first.',
     icon: 'order',
     arrive:
       "People ask me for things in the Word Workshop. When the request is fuzzy, I guess, and my guesses haven't been great lately. Teach Bolt what a clear prompt looks like.",
@@ -78,8 +72,7 @@ export const STATIONS: Station[] = [
     name: 'Vault Gate',
     lesson: 'Staying Safe & Smart',
     blurb:
-      'Find what people give away online without meaning to. Later you’ll deal with a pushy stranger and build a password nobody can guess.',
-    hint: 'Light up District 4 first.',
+      'Find what people give away online without meaning to. Then deal with a pushy stranger and build a strong password.',
     icon: 'vault',
     arrive:
       "Vault Gate guards everyone's private stuff. During the Festival someone posted one of my codes, and that's how the break-in started. Bolt needs to know what stays private.",
@@ -92,7 +85,6 @@ export const STATIONS: Station[] = [
     lesson: 'Final Review',
     blurb:
       'Climb the tower floor by floor using everything you’ve learned. Make it to the top and Lumen comes back.',
-    hint: 'Light up District 5 first.',
     icon: 'relay',
     arrive:
       'The Relay Tower links every district. If Bolt gets through this with everything you taught him, I can take it all back in at once.',

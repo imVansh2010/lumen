@@ -11,7 +11,7 @@ const FILL: Record<GemColor, [string, string]> = {
   red: ['#F87171', '#B91C1C'],
 }
 
-export function GemIcon({ gem, className = 'h-14 w-14' }: { gem: Gem; className?: string }) {
+function GemIcon({ gem, className = 'h-14 w-14' }: { gem: Gem; className?: string }) {
   const [light, dark] = FILL[gem.color]
   const r = gem.size === 'big' ? 22 : 13
   const id = `g-${gem.color}`
@@ -145,8 +145,8 @@ export default function GemTrainer({
       {/* training pool */}
       <div className="rounded-3xl border-2 border-white/15 bg-navy-900/70 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-glow/80">
-            Training tray · pick {task.pick} examples of “{task.target.name}”
+          <p className="text-sm text-glow/80">
+            Pick {task.pick} examples of “{task.target.name}”
           </p>
           <p className="font-mono text-xs text-white/60">
             {picked.length} / {task.pick}
@@ -164,7 +164,7 @@ export default function GemTrainer({
                 aria-pressed={on}
                 className={`grid aspect-square place-items-center rounded-2xl border-2 transition-all ${
                   on
-                    ? 'border-white bg-white/20 shadow-glow-white'
+                    ? 'border-white bg-white/20'
                     : 'border-white/15 bg-white/5 hover:border-white/50'
                 }`}
               >
@@ -190,9 +190,7 @@ export default function GemTrainer({
       {/* test belt */}
       {results && (
         <div className="mt-4 rounded-3xl border-2 border-white/15 bg-navy-900/70 p-4 animate-fade-in">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-glow/80">
-            Test belt · Bolt learned: {learned ? ruleText(learned) : ''}
-          </p>
+          <p className="text-sm text-glow/80">Bolt learned: {learned ? ruleText(learned) : ''}</p>
           <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
             {results.map((r, i) => {
               const ok = r.said === r.truth

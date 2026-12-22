@@ -11,9 +11,11 @@ import {
 } from '../game/progress'
 import type { Progress } from '../game/progress'
 import type { LevelRules } from '../game/difficulty'
-import type { ScanRecord } from '../game/scan'
+import { SCAN, type ScanRecord } from '../game/scan'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
-import { IconCheck, IconChevron, IconLock, IconReplay, IconStation, IconSparkle } from './ui/icons'
+import TestBar from './TestBar'
+import NeonText from './ui/NeonText'
+import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
 interface Props {
   progress: Progress
@@ -27,8 +29,12 @@ interface Props {
   onResetProgress: () => void
   /** Test tools: open every district regardless of progress. */
   unlockAll?: boolean
+  /** Test tools: finish a district without playing it. Turns the button on. */
+  onSkipStation?: (id: number) => void
 }
 
+/** The Brain Scan strip above the districts: once before the first station, and
+    again when the whole city is online. */
 function ScanCard({
   scan,
   allOnline,
@@ -40,47 +46,34 @@ function ScanCard({
   started: boolean
   onOpenScan: (mode: 'pre' | 'post') => void
 }) {
-  // Before: offered until the player takes it, skips it, or starts playing.
-  if (!scan.pre && !scan.skippedPre && !started) {
-    return (
-      <div className="mt-6 flex flex-col items-center gap-3 rounded-3xl border-2 border-glow/40 bg-glow/10 p-5 text-center sm:flex-row sm:text-left">
-        <div className="flex-1">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow">
-            Optional · 3 minutes
-          </p>
-          <p className="font-display text-xl font-bold text-white">Brain Scan: Before</p>
-          <p className="text-white/75">
-            Twelve quick questions to see what you already know. Take it again at the end and
-            compare.
-          </p>
-        </div>
-        <button type="button" onClick={() => onOpenScan('pre')} className="btn btn-primary">
-          Take the scan
-        </button>
-      </div>
-    )
-  }
-  if (allOnline) {
-    return (
-      <div className="mt-6 flex flex-col items-center gap-3 rounded-3xl border-2 border-white bg-white/10 p-5 text-center shadow-glow-white sm:flex-row sm:text-left">
-        <div className="flex-1">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow">
-            {scan.post ? `Last result · ${scan.post.score} / ${scan.post.total}` : 'Unlocked'}
-          </p>
-          <p className="font-display text-xl font-bold text-white">Brain Scan: After</p>
-          <p className="text-white/75">
-            {scan.pre
-              ? `You scored ${scan.pre.score} / ${scan.pre.total} at the start. See how much you’ve learned.`
-              : 'See how much you’ve learned across the whole city.'}
-          </p>
-        </div>
-        <button type="button" onClick={() => onOpenScan('post')} className="btn btn-primary">
-          {scan.post ? 'Take it again' : 'Take the scan'}
-        </button>
-      </div>
-    )
-  }
-  return null
+  const before = !scan.pre && !scan.skippedPre && !started
+  if (!before && !allOnline) return null
+
+  const text = before
+    ? `${SCAN.length} questions to see what you already know. It’s optional.`
+    : scan.post
+      ? `Last time you got ${scan.post.score} out of ${scan.post.total}.`
+      : scan.pre
+        ? `You got ${scan.pre.score} out of ${scan.pre.total} at the start. See how much you’ve learned.`
+        : 'See how much you’ve learned across the whole city.'
+
+  return (
+    <div className="flex flex-col items-center justify-between gap-3 rounded-3xl border-2 border-glow/40 bg-navy-800/90 px-6 py-4 text-center sm:flex-row sm:text-left">
+      <p className="text-lg text-white/75">
+        <span className="mr-3 font-display text-xl font-bold text-white">
+          {before ? 'Brain Scan: Before' : 'Brain Scan: After'}
+        </span>
+        {text}
+      </p>
+      <button
+        type="button"
+        onClick={() => onOpenScan(before ? 'pre' : 'post')}
+        className="btn btn-primary shrink-0 py-2"
+      >
+        {scan.post ? 'Take it again' : 'Take the scan'}
+      </button>
+    </div>
+  )
 }
 
 export default function StationMap({
@@ -94,46 +87,54 @@ export default function StationMap({
   onReplayIntro,
   onResetProgress,
   unlockAll = false,
+  onSkipStation,
 }: Props) {
   const lightsOn = totalLights(progress)
   const lightsTotal = totalLightsPossible()
+  const nextStation = STATIONS.find((s) => districtLights(progress, s.id) < sectionCount(s.id))
   // Wiping every light is destructive, so the control asks once before it
   // does anything — a click-to-confirm is enough for a local save.
   const [confirmReset, setConfirmReset] = useState(false)
 
   return (
-    <div className="scanlines flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
-      <div className="m-auto w-full max-w-6xl">
-        <div className="mb-4 flex justify-end">
+    <div className="flex min-h-full w-full flex-col px-4 py-7 sm:px-10">
+      {/* Fits a laptop screen without scrolling, with open space around it. */}
+      <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
+        <div className="relative text-center">
           {level && (
             <button
               type="button"
               onClick={onChangeLevel}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 font-mono text-xs uppercase tracking-[0.2em] text-white/80 transition-colors hover:border-glow/60 hover:text-white"
+              className="mb-4 inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white md:absolute md:right-0 md:top-0 md:mb-0"
             >
-              Level · <span className="font-bold text-white">{level.name}</span>
-              <span className="text-white/40">change</span>
+              Level: <span className="font-bold text-white">{level.name}</span>
+              <span className="text-white/50">Change</span>
             </button>
           )}
-        </div>
-        <div className="text-center">
-          <p className="font-mono text-xs font-medium uppercase tracking-[0.3em] text-glow sm:text-sm">
-            {lightsOn} of {lightsTotal} lights back on
-          </p>
-          <div className="mx-auto mt-2 flex w-full max-w-md items-center gap-2">
-            <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
-              <span
-                className="block h-full rounded-full bg-glow shadow-glow-white transition-all duration-700"
-                style={{ width: `${(lightsOn / lightsTotal) * 100}%` }}
-              />
-            </span>
-          </div>
-          <h2 className="mt-3 font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
-            Pick a district
+          <h2
+            className="font-display text-4xl font-extrabold text-white sm:text-5xl"
+            aria-label="Pick a district"
+          >
+            <NeonText text="Pick a district" delay={0.15} />
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-balance text-lg text-white/75">
+          <p className="mx-auto mt-1 max-w-3xl text-balance text-lg text-white/75">
             Beat a district’s Check-In to turn its lights back on and open the next one.
           </p>
+          <div className="mx-auto mt-3 flex w-full max-w-lg items-center gap-3">
+            <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
+              <span
+                className="block h-full rounded-full bg-glow transition-all duration-700"
+                style={{
+                  width: `${(lightsOn / lightsTotal) * 100}%`,
+                  transformOrigin: 'left',
+                  animation: 'bar-charge 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.3s backwards',
+                }}
+              />
+            </span>
+            <span className="text-base font-medium text-glow">
+              {lightsOn} of {lightsTotal} lights back on
+            </span>
+          </div>
         </div>
 
         <ScanCard
@@ -143,7 +144,7 @@ export default function StationMap({
           onOpenScan={onOpenScan}
         />
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2 lg:gap-7 [@media(max-height:680px)]:gap-5 md:auto-rows-fr lg:grid-cols-3 md:landscape:grid-cols-3">
           {STATIONS.map((s, index) => {
             const total = sectionCount(s.id)
             const lights = Math.max(districtLights(progress, s.id), 0)
@@ -159,7 +160,6 @@ export default function StationMap({
               : started
                 ? `Continue part ${Math.min(lights + 1, total)}`
                 : 'Start here'
-            const hint = earned && !built ? 'Coming soon. The lights you earned are safe.' : s.hint
 
             return (
               <button
@@ -168,27 +168,20 @@ export default function StationMap({
                 disabled={!unlocked}
                 onClick={unlocked ? () => onOpenStation(s.id) : undefined}
                 aria-label={unlocked ? `Open station ${s.id}: ${s.name}` : `${s.name} is locked`}
-                style={{ animation: `rise-in 0.5s ease-out ${0.08 + index * 0.07}s both` }}
-                className={`group relative overflow-hidden rounded-3xl border-2 p-5 text-left transition-all ${
+                // `backwards`, so the finished entrance lets go of `transform`
+                // and the hover lift can use it.
+                style={{ animation: `rise-in 0.5s ease-out ${0.08 + index * 0.07}s backwards` }}
+                className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 px-7 py-6 text-left [@media(max-height:680px)]:py-5 transition-all ${
                   unlocked
                     ? online
-                      ? 'border-glow/60 bg-glow/10 hover:-translate-y-1 hover:bg-glow/20'
-                      : 'border-white bg-white/10 shadow-glow-white hover:-translate-y-1 hover:bg-white/20'
-                    : 'cursor-not-allowed border-white/10 bg-navy-900/70 opacity-80'
+                      ? 'border-glow/60 bg-navy-800/90 hover:-translate-y-1 hover:bg-navy-700/95'
+                      : 'border-white bg-navy-700/90 hover:-translate-y-1 hover:bg-navy-600/95'
+                    : 'cursor-not-allowed border-white/10 bg-navy-900'
                 }`}
               >
-                {unlocked && !online && (
+                <div className="flex items-center gap-4">
                   <span
-                    className="pointer-events-none absolute inset-0 rounded-3xl"
-                    style={{
-                      boxShadow: 'inset 0 0 40px rgba(255,255,255,0.18)',
-                      animation: 'alert-pulse 2.4s ease-in-out infinite',
-                    }}
-                  />
-                )}
-                <div className="flex items-start gap-4">
-                  <span
-                    className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 ${
+                    className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl border-2 ${
                       unlocked
                         ? online
                           ? 'border-glow bg-glow text-navy-950'
@@ -196,67 +189,66 @@ export default function StationMap({
                         : 'border-white/20 bg-navy-800 text-white/60'
                     }`}
                   >
-                    <IconStation kind={s.icon} className="h-7 w-7" />
+                    <IconStation kind={s.icon} className="h-8 w-8" />
                   </span>
-
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-medium uppercase tracking-widest text-glow/60">
-                        Station {s.id}
-                      </span>
-                      {!unlocked && <IconLock className="h-4 w-4 text-white/40" />}
+                      <span className="text-base font-medium text-glow/60">Station {s.id}</span>
                       {online && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-glow/20 px-2 py-0.5 font-mono text-[0.625rem] font-medium uppercase tracking-widest text-glow">
+                        <span className="inline-flex items-center gap-1 text-base text-glow">
                           <IconCheck className="h-3.5 w-3.5" /> Online
                         </span>
                       )}
                     </div>
-                    <h3 className="font-display text-2xl font-bold text-white">{s.name}</h3>
-                    <p className="mt-0.5 font-display text-sm font-bold uppercase tracking-wide text-danger-400">
-                      {s.lesson}
-                    </p>
-                    <p className="mt-2 text-white/75">{unlocked ? s.blurb : hint}</p>
-
-                    {unlocked && (
-                      <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <Bulbs lit={lights} total={total || LIGHTS_PER_DISTRICT} />
-                        <span className="font-mono text-xs font-medium uppercase tracking-widest text-white/60">
-                          {online ? 'all lights on' : `${lights} of ${total} lights`}
-                        </span>
-                        {max > 0 && (
-                          <span className="font-mono text-xs font-medium uppercase tracking-widest text-white/45">
-                            best {stars} / {max} stars
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    <h3
+                      className={`font-display text-2xl font-bold leading-tight lg:text-[clamp(1.7rem,1.7vw,1.95rem)] ${unlocked ? 'text-white' : 'text-white/60'}`}
+                    >
+                      {s.name}
+                    </h3>
                   </div>
-
-                  {unlocked && (
-                    <span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-navy-950 transition-transform group-hover:translate-x-1">
-                      <IconChevron className="h-6 w-6" />
-                    </span>
-                  )}
                 </div>
 
-                {unlocked && (
-                  <span className="mt-4 inline-flex items-center gap-1.5 font-display text-sm font-bold uppercase tracking-widest text-white">
-                    <IconSparkle className="h-4 w-4" /> {action}
-                  </span>
+                <p
+                  className={`mb-6 mt-5 text-xl [@media(max-height:680px)]:mb-5 [@media(max-height:680px)]:mt-4 ${unlocked ? 'text-glow' : 'text-glow/50'}`}
+                >
+                  {s.lesson}
+                </p>
+
+                {unlocked ? (
+                  <div className="mt-auto flex items-center gap-4 whitespace-nowrap">
+                    <span role="img" aria-label={`${lights} of ${total} lights on`}>
+                      <Bulbs lit={lights} total={total || LIGHTS_PER_DISTRICT} />
+                    </span>
+                    {max > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 text-base font-medium text-white/60"
+                        aria-label={`${stars} of ${max} stars`}
+                      >
+                        <IconStar filled className="h-4 w-4 text-glow" /> {stars} / {max}
+                      </span>
+                    )}
+                    <span className="ml-auto inline-flex items-center gap-1.5 font-display text-base font-bold text-white">
+                      {action} <IconChevron className="h-4 w-4" />
+                    </span>
+                  </div>
+                ) : (
+                  <p className="mt-auto flex items-center gap-2 text-base font-medium text-white/45">
+                    <IconLock className="h-4 w-4 shrink-0" /> Locked
+                  </p>
                 )}
               </button>
             )
           })}
         </div>
 
-        <div className="mt-8 flex flex-col items-center gap-3">
+        <div className="flex min-h-[3.25rem] flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <button type="button" onClick={onReplayIntro} className="btn btn-ghost gap-2">
             <IconReplay className="h-5 w-5" /> Replay the story
           </button>
 
           {confirmReset ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-danger-600/10 px-4 py-3">
-              <span className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-danger-400">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-danger-600/10 px-4 py-1.5">
+              <span className="text-sm font-medium text-danger-400">
                 Wipe every light and star?
               </span>
               <button
@@ -281,10 +273,21 @@ export default function StationMap({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.22em] text-white/40 transition-colors hover:text-danger-400"
+              className="inline-flex items-center gap-2 text-base font-medium text-white/60 transition-colors hover:text-danger-400"
             >
               Reset station progress
             </button>
+          )}
+
+          {onSkipStation && nextStation && (
+            <TestBar
+              actions={[
+                {
+                  label: `Skip station ${nextStation.id}`,
+                  onClick: () => onSkipStation(nextStation.id),
+                },
+              ]}
+            />
           )}
         </div>
       </div>

@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { sfx } from '../game/audio'
-import SkyCity, { type PowerBand } from './visuals/SkyCity'
-import { IconChevron, IconSparkle, IconStar, IconStations } from './ui/icons'
+import { sfx } from '../../game/audio'
+import SkyCity from '../visuals/city/SkyCity'
+import SkyShow from '../visuals/city/SkyShow'
+import type { PowerBand, Shell } from '../visuals/city/power'
+import { useReducedMotion } from '../../hooks/useReducedMotion'
+import { IconChevron, IconStar, IconStations } from '../ui/icons'
 
 interface Props {
   district: string
@@ -31,15 +34,32 @@ interface Props {
   onBack: () => void
 }
 
-/* Timeline, in seconds from the moment the screen opens. The skyline, the
-   bulb, the stars and the sounds all read these so they stay in step. */
-const T_POWER = 0.8 // windows start climbing the towers
-const T_BULB = 1.1 // the new bulb on the panel ignites
-const T_STARS = 1.8 // first star drops in
+/* Timeline, in seconds from the moment the screen opens. The city, the bulb, the
+   stars and the sounds all read these so they stay in step.
+
+   The new bulb lights up, throws a spark at the district, and the lights spread
+   out from where it lands. After the last part a second wave runs through
+   the whole district and fireworks go up. */
+const T_BULB = 0.6
+const T_SPARK = 0.8
+const T_HIT = 1.45
+const T_STARS = 2.1
 const T_STAR_GAP = 0.2
-const T_FIREWORKS = T_POWER + 1.5
-const T_PANEL_PART = 2.2
-const T_PANEL_DISTRICT = 3.4
+const T_SURGE = 2.7
+const T_PANEL_PART = 2.8
+const T_PANEL_DISTRICT = 4.4
+const T_END_PART = 3.8
+const T_END_DISTRICT = 7.2
+
+function shellsFor(district: number): Shell[] {
+  const at = T_SURGE + 0.1
+  return [
+    { district, drift: -0.14, y: 0.36, at, size: 0.17, color: 'blue' },
+    { district, drift: 0.15, y: 0.3, at: at + 0.45, size: 0.2, color: 'white' },
+    { district, drift: -0.02, y: 0.24, at: at + 0.95, size: 0.23, color: 'red' },
+    { district, drift: 0.24, y: 0.4, at: at + 1.4, size: 0.15, color: 'blue' },
+  ]
+}
 
 function headline(
   lit: number,
@@ -81,35 +101,54 @@ export default function RelightCeremony({
   onContinue,
   onBack,
 }: Props) {
+  const reduced = useReducedMotion()
   // A tap anywhere jumps to the end. Kids replay parts, and nobody should
   // have to sit through the same show twice to get to the button.
-  const [instant, setInstant] = useState(false)
+  const [skipped, setSkipped] = useState(false)
+  const instant = skipped || reduced
   const celebrate = districtComplete && !surgeLost
   const newBulb = part - 1
+  const cityRef = useRef<HTMLDivElement>(null)
+  const bulbRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     if (instant) return
     const at = (s: number, fn: () => void) => window.setTimeout(fn, s * 1000)
-    const timers = [at(T_BULB, () => sfx.lightOn(newBulb))]
+    const timers = [
+      at(T_BULB, () => sfx.lightOn(newBulb)),
+      at(T_SPARK, () => sfx.rush(T_HIT - T_SPARK)),
+      at(T_HIT, () => sfx.land()),
+    ]
     for (let i = 0; i < starsEarned; i++) {
       timers.push(at(T_STARS + i * T_STAR_GAP, () => sfx.star(i)))
     }
-    if (celebrate) timers.push(at(T_FIREWORKS, () => sfx.fanfare()))
+    if (celebrate) timers.push(at(T_SURGE, () => sfx.fanfare()))
     // Once everything has played, settle into the still version of the screen.
-    timers.push(at(celebrate ? T_FIREWORKS + 4 : T_PANEL_PART + 0.8, () => setInstant(true)))
+    timers.push(at(celebrate ? T_END_DISTRICT : T_END_PART, () => setSkipped(true)))
     return () => timers.forEach((t) => window.clearTimeout(t))
   }, [instant, newBulb, starsEarned, celebrate])
 
-  const band: PowerBand = {
-    district: districtIndex,
-    // A finished district re-lights from the ground up; a single part lights
-    // its own slice of windows.
-    lo: celebrate ? 0 : newBulb / lightCount,
-    hi: celebrate ? 1 : (newBulb + 1) / lightCount,
-    delay: T_POWER,
-    beam: true,
-    fireworks: celebrate,
-  }
+  // With reduced motion there is no show, so one sound marks the light coming on.
+  useEffect(() => {
+    if (reduced) sfx.lightOn(newBulb)
+  }, [reduced, newBulb])
+
+  const bands = useMemo<PowerBand[]>(
+    () => [
+      {
+        district: districtIndex,
+        lo: newBulb / lightCount,
+        hi: (newBulb + 1) / lightCount,
+        delay: T_HIT,
+        surge: celebrate ? T_SURGE : undefined,
+      },
+    ],
+    [districtIndex, newBulb, lightCount, celebrate],
+  )
+  const shells = useMemo(
+    () => (celebrate ? shellsFor(districtIndex) : undefined),
+    [celebrate, districtIndex],
+  )
 
   /** Entrance animation, dropped once the player skips ahead. */
   const enter = (name: string, delay: number, duration = 0.6): CSSProperties =>
@@ -120,9 +159,15 @@ export default function RelightCeremony({
   return (
     <div
       className="relative flex min-h-full w-full flex-col overflow-hidden"
-      onClick={() => setInstant(true)}
+      onClick={() => setSkipped(true)}
     >
-      <SkyCity levels={levels} bands={instant ? [] : [band]} clearTop={0.44} />
+      <SkyCity
+        levels={levels}
+        bands={instant ? undefined : bands}
+        focus={districtIndex}
+        cityRef={cityRef}
+        clearTop="44vh"
+      />
       {/* keeps the header readable over the sky */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[55%]"
@@ -131,18 +176,22 @@ export default function RelightCeremony({
             'linear-gradient(to bottom, rgba(5,11,26,0.92), rgba(5,11,26,0.55) 60%, transparent)',
         }}
       />
+      {!instant && (
+        <SkyShow
+          city={cityRef}
+          length={celebrate ? T_END_DISTRICT : T_END_PART}
+          spark={{ from: bulbRef, district: districtIndex, at: T_SPARK, hit: T_HIT }}
+          shells={shells}
+        />
+      )}
 
       <div className="relative z-10 flex flex-1 flex-col items-center px-4 pb-6 pt-[7vh] text-center">
-        <p
-          className="font-mono text-xs font-medium uppercase tracking-[0.3em] text-glow/80 sm:text-sm"
-          style={enter('rise-in', 0.1)}
-        >
-          {district} · Part {part} of {lightCount}
+        <p className="text-sm font-medium text-glow/80" style={enter('rise-in', 0.1)}>
+          {district}, part {part} of {lightCount}
         </p>
         <h2
           className="mt-2 font-display text-4xl font-extrabold text-white sm:text-5xl"
           style={{
-            textShadow: '0 0 30px rgba(156,200,255,0.45)',
             ...enter('rise-in', 0.2),
           }}
         >
@@ -163,24 +212,28 @@ export default function RelightCeremony({
             const on = i < lit || i === newBulb
             const fresh = i === newBulb && !instant
             return (
-              <span key={i} className="relative grid h-8 w-8 place-items-center">
-                {fresh && (
+              <span
+                key={i}
+                ref={i === newBulb ? bulbRef : undefined}
+                className="relative grid h-8 w-8 place-items-center rounded-full bg-[#12264C]"
+              >
+                {on && (
                   <span
-                    className="absolute inset-0 rounded-full border-2 border-white"
-                    style={{ animation: `ring-out 1s ease-out ${T_BULB}s both` }}
+                    className="absolute inset-0 rounded-full bg-glow"
+                    style={{
+                      boxShadow: '0 0 18px 4px rgba(156,200,255,0.8)',
+                      ...(fresh && {
+                        animation: `power-rise 0.25s ease-out ${T_BULB}s both, bulb-pulse 0.7s ease-out ${T_BULB}s`,
+                      }),
+                    }}
                   />
                 )}
-                <span
-                  className="h-8 w-8 rounded-full"
-                  style={
-                    fresh
-                      ? { animation: `bulb-ignite 0.9s ease-out ${T_BULB}s both` }
-                      : {
-                          background: on ? '#9CC8FF' : '#12264C',
-                          boxShadow: on ? '0 0 18px 4px rgba(156,200,255,0.8)' : 'none',
-                        }
-                  }
-                />
+                {fresh && (
+                  <span
+                    className="absolute inset-0 rounded-full border-2 border-white opacity-0"
+                    style={{ animation: `ring-out 0.9s ease-out ${T_BULB}s` }}
+                  />
+                )}
               </span>
             )
           })}
@@ -203,7 +256,7 @@ export default function RelightCeremony({
               >
                 <IconStar
                   filled={earned}
-                  className={`h-9 w-9 ${earned ? 'text-glow drop-shadow-[0_0_10px_rgba(156,200,255,0.9)]' : 'text-white/20'}`}
+                  className={`h-9 w-9 ${earned ? 'text-glow' : 'text-white/20'}`}
                 />
               </span>
             )
@@ -215,14 +268,14 @@ export default function RelightCeremony({
         {/* what's next, sliding up once the show is over */}
         <div
           className="mt-8 w-full max-w-3xl rounded-3xl border-2 border-white/20 bg-navy-950/85 p-4 backdrop-blur-sm sm:p-5"
-          style={enter('rise-in', panelAt, 0.5)}
+          style={enter('panel-in', panelAt, 0.5)}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:text-left">
             <div className="min-w-0 flex-1">
               {celebrate ? (
                 <>
-                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-glow">
+                  <p className="text-sm text-glow">
                     {nextStationName ? 'Unlocked' : 'Every part done'}
                   </p>
                   <p className="font-display text-xl font-bold text-white">
@@ -231,8 +284,8 @@ export default function RelightCeremony({
                 </>
               ) : (
                 <>
-                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-danger-400">
-                    Next · {nextDifficulty}
+                  <p className="text-sm text-danger-400">
+                    Up next ({nextDifficulty?.toLowerCase()})
                   </p>
                   <p className="font-display text-xl font-bold text-white">{nextPartTitle}</p>
                   <p className="text-white/75">{nextNote(nextBoss, nextSurge)}</p>
@@ -245,7 +298,6 @@ export default function RelightCeremony({
                 onClick={onContinue}
                 className="btn btn-primary gap-2 px-7 py-3.5 text-lg"
               >
-                <IconSparkle className="h-5 w-5" />
                 {districtComplete
                   ? 'See your results'
                   : nextBoss
@@ -259,14 +311,13 @@ export default function RelightCeremony({
             </div>
           </div>
         </div>
-        {!instant && (
-          <p
-            className="mt-3 font-mono text-[0.625rem] uppercase tracking-[0.25em] text-white/35"
-            style={{ animation: `rise-in 0.4s ease-out 0.6s both` }}
-          >
-            Tap anywhere to skip
-          </p>
-        )}
+        {/* stays in place when the show ends, so the panel above doesn't move */}
+        <p
+          className={`mt-3 text-sm text-white/45 transition-opacity duration-300 ${instant ? 'opacity-0' : ''}`}
+          aria-hidden={instant}
+        >
+          Tap anywhere to skip
+        </p>
       </div>
     </div>
   )

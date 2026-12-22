@@ -2,13 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ==========================================================================
-   LUMEN — global theme (v2 · operational interface)
-   (Story setting: the sky city of Lumen.)
-   Navy base, white text, red reserved for glitch & danger, electric-blue HUD.
-   The look is a deployed city-operations system: mono-spaced telemetry,
-   thin wireframes, corner brackets and a faint tactical grid — not a toy.
-   ========================================================================== */
+/* LUMEN: global theme.
+   Navy base, white text, light blue for the interface, red for the glitch and
+   danger. Plain panels and readable text; the city and the characters carry the
+   look. */
 
 @layer base {
   :root {
@@ -19,17 +16,12 @@
     --navy-700: #12264c;
     --red: #ef4444;
     --glow: #9cc8ff;
-    --grid: rgba(156, 200, 255, 0.055);
   }
 
-  /* One scale factor for the whole game. The design reference is 1440×900
-     with a 16px root, so `1rem` tracks BOTH viewport axes: every rem-based
-     size (text, spacing, character sizes, dialogue box) occupies the same
-     fraction of the screen on any window, which keeps the layout identical
-     from a laptop up to a large monitor. Floored at 12px so type never gets
-     unreadably small on narrow screens (below the floor the regular
-     responsive breakpoints take over), and capped at 30px so a 4K screen at
-     100% zoom doesn't blow it up past what anyone sits close enough to read. */
+  /* One scale for the whole game. The reference is 1440×900 with a 16px root, and
+     `1rem` follows both window axes from there, so anything sized in rem keeps
+     its share of the screen. The floor keeps text readable on phones; the cap
+     stops a 4K screen from blowing it up. */
   html {
     font-size: clamp(12px, min(1.1111vw, 1.7778vh), 30px);
   }
@@ -42,12 +34,7 @@
 
   body {
     @apply m-0 bg-navy-950 font-body text-white/90 antialiased;
-    background-image:
-      radial-gradient(1200px 600px at 78% -10%, rgba(36, 70, 127, 0.32), transparent 62%),
-      radial-gradient(900px 520px at 12% 108%, rgba(18, 38, 76, 0.5), transparent 60%);
-    background-attachment: fixed;
-    /* `clip` rather than `hidden`: hidden would turn the body into its own
-       scroll container and stop the marketing page scrolling normally. */
+    /* `hidden` would make the body its own scroll container. */
     overflow-x: clip;
   }
 
@@ -76,39 +63,6 @@
 }
 
 @layer components {
-  /* ---- Tactical grid behind every screen ------------------------------
-     A faint blueprint grid plus a cool overhead wash. It sits on the screen
-     wrapper itself (each screen already carries `.scanlines`), so opaque
-     cards and scene layers simply cover the part they occupy. */
-  .scanlines {
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-      radial-gradient(1000px 620px at 50% -6%, rgba(36, 70, 127, 0.3), transparent 72%);
-    background-size:
-      46px 46px,
-      46px 46px,
-      100% 100%;
-    background-position: center top;
-  }
-
-  /* ---- Subtle CRT scan sweep keeps the "talking computer" feel ---- */
-  .scanlines::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 70;
-    background: repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.022) 0px,
-      rgba(255, 255, 255, 0.022) 1px,
-      transparent 1px,
-      transparent 4px
-    );
-    mix-blend-mode: overlay;
-  }
-
   /* ---- Glitch text (used when Echo confuses herself) ---- */
   .glitch-text {
     position: relative;
@@ -135,165 +89,124 @@
   }
 
   /* ---- Buttons --------------------------------------------------------
-     Angular, wireframe controls. Font is the display face but stays
-     sentence-case so long answer options remain readable; short nav labels
-     opt into `uppercase tracking-widest` themselves. */
+     Sentence case, so long answer options stay readable. */
   .btn {
     @apply relative inline-flex select-none items-center justify-center gap-2 rounded-xl border border-transparent px-6 py-3 font-display text-base font-semibold tracking-wide transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 disabled:cursor-not-allowed disabled:opacity-40;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    will-change: transform, box-shadow;
   }
   .btn-primary {
-    @apply border-white/70 bg-white text-navy-950;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.6),
-      0 0 14px rgba(255, 255, 255, 0.18);
-    /* Only animate the two cheap, GPU-friendly properties so the glow eases in
-       smoothly instead of snapping on after hover. */
-    transition:
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 280ms ease-out;
+    @apply bg-white text-navy-950;
   }
   .btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px) scale(1.015);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 0 18px rgba(255, 255, 255, 0.3),
-      0 0 44px rgba(156, 200, 255, 0.24);
+    background: #dbe9ff;
   }
-  .btn-danger {
-    @apply border-danger-500/80 bg-danger-600/20 text-white;
+  /* ---- Title button ----------------------------------------------------
+     A dim outline while the boot log prints. When the log is done a white
+     fill wipes across it once, and from then on it is a plain solid button. */
+  .btn-start {
+    @apply relative inline-flex max-w-full select-none items-center justify-center gap-4 overflow-hidden whitespace-nowrap rounded-xl bg-navy-950/60 px-9 py-5 font-display text-2xl font-bold tracking-wide text-navy-950 focus:outline-none sm:px-16 sm:py-6 sm:text-4xl;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 280ms ease-out,
+      color 200ms ease-out 180ms;
   }
-  .btn-danger:hover:not(:disabled) {
-    @apply bg-danger-600/40;
-    box-shadow: 0 0 26px rgba(239, 68, 68, 0.55);
+  .btn-start::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    transform-origin: left;
+    transition: transform 550ms cubic-bezier(0.65, 0, 0.2, 1);
   }
+  .btn-start:disabled {
+    /* An inset ring, because a real border would show around the white fill. */
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+    @apply cursor-default text-white/25;
+  }
+  .btn-start:disabled::before {
+    transform: scaleX(0);
+  }
+  .btn-start:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  }
+  .btn-start:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  .btn-start:focus-visible {
+    outline: 3px solid var(--glow);
+    outline-offset: 5px;
+  }
+  .btn-start-arrow {
+    @apply relative h-8 w-8 shrink-0;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-start:hover:not(:disabled) .btn-start-arrow {
+    transform: translateX(6px);
+  }
+
+  /* Red and blue slices torn across the glitch's bar as it breaks in */
+  .glitch-tear {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      linear-gradient(#ef4444, #ef4444) 0 22% / 100% 3px no-repeat,
+      linear-gradient(#9cc8ff, #9cc8ff) 0 48% / 100% 2px no-repeat,
+      linear-gradient(#ef4444, #ef4444) 0 81% / 100% 5px no-repeat;
+    animation: glitch-tear 0.7s steps(1);
+  }
+
   .btn-ghost {
     @apply border-white/20 bg-white/5 text-white/80;
   }
   .btn-ghost:hover:not(:disabled) {
-    @apply border-glow/50 bg-glow/10 text-white;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  }
-
-  /* ---- Title screen: Echo floats directly above the boot log ----
-     SkyCity also queries `.title-echo` for the clearance under her. */
-  .title-echo {
-    margin-bottom: 1rem;
-  }
-
-  /* ---- Panels ---------------------------------------------------------
-     A wireframe module: hairline border, inner top highlight and four
-     corner brackets drawn with background gradients (no extra markup, and
-     backgrounds never affect layout — so this is safe for scaling). */
-  .panel {
-    @apply relative rounded-3xl border border-white/15 bg-navy-900/80 backdrop-blur-md;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 12px 44px rgba(0, 0, 0, 0.5);
-    background-image:
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6)),
-      linear-gradient(rgba(156, 200, 255, 0.6), rgba(156, 200, 255, 0.6));
-    background-repeat: no-repeat;
-    background-size:
-      14px 1.5px,
-      1.5px 14px,
-      14px 1.5px,
-      1.5px 14px,
-      14px 1.5px,
-      1.5px 14px,
-      14px 1.5px,
-      1.5px 14px;
-    background-position:
-      left 8px top 0,
-      left 0 top 8px,
-      right 8px top 0,
-      right 0 top 8px,
-      left 8px bottom 0,
-      left 0 bottom 8px,
-      right 8px bottom 0,
-      right 0 bottom 8px;
+    @apply border-white/40 bg-white/10 text-white;
   }
 
   /* ---- Dialogue box ----------------------------------------------------
-     The trainer's own line gets a visible outline and a slightly bigger box.
-     These are plain classes rather than conditional utilities because two
-     Tailwind utilities that set the same property are resolved by stylesheet
-     order, not by class order — so the "bigger" variant would never win. */
+     Always tall enough for two lines, so the box stays put between lines. */
   .dialogue-box {
-    @apply panel mx-auto w-full max-w-[58rem] px-5 pb-4 pt-3 shadow-[0_10px_50px_rgba(0,0,0,0.5)] sm:px-9 sm:pb-5 sm:pt-3.5;
+    @apply relative mx-auto w-full max-w-[58rem] rounded-3xl border border-white/15 bg-navy-900/90 px-5 pb-4 pt-3 sm:px-9 sm:pb-5 sm:pt-3.5;
   }
-  /* The Trainer's own line: outlined, and a touch bigger. */
+  /* The player's own lines */
   .dialogue-box--trainer {
-    @apply max-w-[62rem] border-white/60 bg-navy-900/90 px-6 pb-5 pt-4 sm:px-10 sm:pb-6 sm:pt-5;
-    box-shadow:
-      0 0 0 2px rgba(255, 255, 255, 0.24),
-      0 10px 50px rgba(0, 0, 0, 0.5);
+    @apply border-white/60;
   }
   .dialogue-speaker {
     @apply text-lg sm:text-xl;
   }
-  .dialogue-box--trainer .dialogue-speaker {
-    @apply text-xl sm:text-2xl;
-  }
   .dialogue-line {
-    @apply mt-0.5 min-h-[3.25rem] text-xl sm:text-[1.6rem];
-  }
-  .dialogue-box--trainer .dialogue-line {
-    @apply min-h-[3.5rem] text-[1.35rem] sm:text-[1.75rem];
+    @apply mt-0.5 min-h-[2.75em] text-xl sm:text-[1.6rem];
   }
 
+  /* Takes up no width, so it can't push a full line onto the next row. */
   .typewriter-caret {
-    display: inline-block;
-    width: 0.6ch;
-    margin-left: 2px;
+    position: relative;
+  }
+  .typewriter-caret::after {
+    content: '';
+    position: absolute;
+    left: 0.15em;
+    bottom: 0;
+    width: 0.5ch;
+    height: 1em;
     background: currentColor;
     animation: lumen-caret 1s steps(1) infinite;
-    transform: translateY(2px);
-  }
-
-  /* ---- Telemetry micro-label: tiny mono caption used for HUD readouts ---- */
-  .hud-label {
-    @apply font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-glow/70;
   }
 }
 
-/* Short laptop / landscape windows: the root font-size rule already shrinks
-   the cast with the window (it tracks both axes), so this only needs a light
-   extra squeeze to keep the location chip, the power grid and the characters
-   from colliding. Small phones used to need their own width-based rule too —
-   the root rule now handles them, since it floors at a size where Echo and
-   Bolt fit side by side without clipping. */
+/* Short laptop windows: a light extra squeeze on the cast, so the power
+   grid and the characters don't collide. */
 @media (max-height: 720px) {
   .cast-row {
     transform: scale(0.9);
   }
 }
 
-/* Very short windows (a small laptop with the browser chrome showing, a phone
-   held sideways): the global scale hits its 12px floor before the rem-sized
-   dialogue band has shrunk enough, so the band would swallow a third of the
-   height and crowd the cast off the bottom edge. Compact the band here —
-   padding, type, the gap above the buttons and the buttons themselves — so the
-   conversation keeps its place without stealing the scene's. The location
-   chip's negative offsets are tuned to the full-height layout, so the stage
-   padding is left alone. */
-/* Short windows: the top-anchored scenes (the four-district board, and the
-   blackout that follows it) stack the location chip, the board and the cast in
-   one column. That column is a fixed height — every piece keeps its rem size —
-   so below roughly 455px of window it outgrows the space left above the
-   dialogue band and the cast slid down underneath the dialogue box. Pull the
-   column's top padding and its board→cast gap in on short windows so the cast
-   stays clear of the band. The 2rem of top padding is deliberate: the chip
-   rides at a negative offset of 1.5rem, so anything less would push it off the
-   top edge. Doubled classes because Tailwind emits the `sm:` variants after
-   this file's own rules (see `.story-band` below). */
+/* Under about 455px the scenes with the district board outgrow the space above
+   the dialogue box, so pull their gaps in. Classes are doubled here and below because
+   Tailwind emits its `sm:` variants after this file's rules. */
 @media (max-height: 500px) {
   .stage-column.stage-column {
     padding-top: 2rem;
@@ -303,10 +216,9 @@
   }
 }
 
+/* Very short windows: rem sizes have hit their floor, so compact the dialogue
+   band before it takes over the screen. */
 @media (max-height: 620px) {
-  /* Doubled class: Tailwind emits the `sm:gap-6`/`sm:pb-6` variants after this
-     file's own rules, so a plain `.story-band` would tie on specificity and
-     lose on order. */
   .story-band.story-band {
     gap: 0.5rem;
     padding-bottom: 0.5rem;
@@ -314,22 +226,11 @@
   .dialogue-box {
     padding: 0.5rem 1rem 0.625rem;
   }
-  .dialogue-box--trainer {
-    padding: 0.625rem 1.25rem 0.75rem;
-  }
   .dialogue-speaker {
     font-size: 1rem;
   }
-  .dialogue-box--trainer .dialogue-speaker {
-    font-size: 1.125rem;
-  }
   .dialogue-line {
-    min-height: 2.25rem;
     font-size: 1.125rem;
-  }
-  .dialogue-box--trainer .dialogue-line {
-    min-height: 2.5rem;
-    font-size: 1.15rem;
   }
   .story-band .btn {
     padding: 0.5rem 1rem;
@@ -337,12 +238,9 @@
   }
 }
 
-/* ---- Repair-bay round window ------------------------------------------
-   On roomy screens it is the porthole in the top-right corner. On small or
-   short windows the district cards fill the middle of the stage and the
-   fixed-size porthole used to sit right behind them, so there it shrinks and
-   tucks into the top-left corner — the top-right is taken by the sound/skip
-   buttons — where it stays clear of the cards on both axes. */
+/* ---- Repair bay window -----------------------------------------------
+   Top right on roomy screens. On small or short ones the district cards need
+   that space, so it shrinks into the top-left corner. */
 .room-window {
   position: absolute;
   left: 4%;
@@ -351,8 +249,11 @@
   height: 3rem;
   overflow: hidden;
   border-radius: 9999px;
-  border: 4px solid #1a3563;
+  border: 4px solid #3e6cb3;
   background: #050b1a;
+  box-shadow:
+    0 0 0 6px #0c1b39,
+    0 0 0 8px #24467f;
 }
 @media (min-width: 1024px) and (min-height: 621px) {
   .room-window {
@@ -364,17 +265,9 @@
   }
 }
 
-/* ---- Repair-bay wall diagnostic panel ----------------------------------
-   The panel hangs flat on the wall at left 6%, so it only has clear wall while
-   the window leaves a margin beside the centred scene column (the location
-   chip, the district board and the cast). Below that the column reaches out
-   under the panel and it lands on top of the first district card — and on tall
-   narrow phones it lands on the cast instead. The panel is dressing, so it
-   steps aside rather than fight the scene; the room still reads as a room.
-   The two thresholds are the measured edges of that overlap: a window at least
-   900px wide always leaves the margin, and a medium window (down to 700px)
-   leaves it once it is at least 580px tall. */
-@media (max-width: 699px), (max-width: 899px) and (max-height: 579px) {
+/* ---- Repair bay wall art ----------------------------------------------
+   Only shown while there is clear wall beside the cast and the district cards. */
+@media (max-width: 1099px), (max-height: 619px) {
   .wall-panel {
     display: none;
   }
@@ -383,9 +276,6 @@
 @layer utilities {
   .text-balance {
     text-wrap: balance;
-  }
-  .no-taps {
-    touch-action: manipulation;
   }
 }
 
@@ -483,24 +373,6 @@
   }
 }
 
-/* Upload cards arc up into Echo's orb */
-@keyframes card-rise {
-  0% {
-    opacity: 0;
-    transform: translate(var(--x0), 40px) rotate(var(--r0)) scale(0.7);
-  }
-  15% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--x1), -250px) rotate(var(--r1)) scale(0.35);
-  }
-}
-
 /* Unit bobs and waves */
 @keyframes bolt-bob {
   0%,
@@ -514,16 +386,43 @@
 @keyframes bolt-wave {
   0%,
   100% {
-    transform: rotate(0deg);
-  }
-  25% {
-    transform: rotate(-32deg);
+    transform: rotate(-150deg);
   }
   50% {
-    transform: rotate(-8deg);
+    transform: rotate(-118deg);
   }
-  75% {
-    transform: rotate(-34deg);
+}
+.bolt-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bolt-blink 4.5s ease-in-out infinite;
+}
+@keyframes bolt-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Festival uploads fly from the city into Echo */
+@keyframes upload-fly {
+  /* One move from start to finish. Opacity has its own stops, but the path has
+     none in the middle, so a card never pauses on the way. */
+  0% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(var(--tilt)) scale(1);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0) scale(0.3);
   }
 }
 
@@ -549,33 +448,6 @@
   }
   100% {
     filter: grayscale(0.85) brightness(0.42);
-  }
-}
-
-@keyframes district-dim {
-  0% {
-    filter: none;
-    opacity: 1;
-  }
-  40% {
-    transform: scale(0.96);
-  }
-  100% {
-    filter: grayscale(1) brightness(0.45);
-    opacity: 0.5;
-    transform: scale(0.96);
-  }
-}
-@keyframes district-relight {
-  0% {
-    filter: grayscale(1) brightness(0.45);
-    opacity: 0.5;
-    transform: scale(0.96);
-  }
-  100% {
-    filter: none;
-    opacity: 1;
-    transform: scale(1);
   }
 }
 
@@ -622,39 +494,31 @@
   }
 }
 
-/* Whole towers dim out during the blackout sweep */
-@keyframes tower-dark {
-  to {
-    opacity: 0.22;
-    filter: brightness(0.32) saturate(0.5);
-  }
-}
-
-/* The moment a district comes back to life */
-@keyframes lit-burst {
+/* A district losing power: it stutters twice, then stays off */
+@keyframes lights-out {
   0% {
-    opacity: 0.85;
-    transform: scale(0.35);
+    opacity: 1;
+  }
+  18% {
+    opacity: 0.25;
+  }
+  34% {
+    opacity: 0.95;
+  }
+  56% {
+    opacity: 0.15;
+  }
+  70% {
+    opacity: 0.6;
   }
   100% {
     opacity: 0;
-    transform: scale(2.4);
   }
 }
-@keyframes lit-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  40% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.9);
-  }
+/* The light on top of the Relay Tower */
+.beacon {
+  animation: twinkle 2.4s ease-in-out infinite;
 }
-
 /* A new beat slides in instead of cutting hard — easier to follow */
 @keyframes scene-in {
   from {
@@ -664,16 +528,6 @@
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-/* Hover-lane traffic drifts across the city */
-@keyframes lane-run {
-  from {
-    transform: translateX(-90px);
-  }
-  to {
-    transform: translateX(2090px);
   }
 }
 
@@ -693,21 +547,6 @@
   }
   100% {
     opacity: 0;
-  }
-}
-
-/* Red scan sweep across the confused city */
-@keyframes scan-sweep {
-  0% {
-    opacity: 0;
-    transform: translateY(-6%);
-  }
-  35% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(105%);
   }
 }
 
@@ -789,167 +628,59 @@
   }
 }
 
-/* ==========================================================================
-   Site → game warp (falling into the city)
-   ========================================================================== */
-
-/* A speed line travelling outwards from the centre of the screen. */
-@keyframes warp-streak {
-  0% {
-    transform: translateX(4vmax) scaleX(0.32);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  78% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(125vmax) scaleX(1.05);
-    opacity: 0;
-  }
-}
-
-/* The whole field of lines zooms, so the fall keeps accelerating. */
-@keyframes warp-zoom {
+/* ---------------------------------------------------------------------------
+   Relight: a district getting its power back. Only opacity and transform
+   move here, so the browser never has to redraw the city. The windows and
+   everything in the sky are drawn on canvases (see PowerUp and SkyShow).
+   --------------------------------------------------------------------------- */
+@keyframes power-rise {
   from {
-    transform: scale(1);
+    opacity: var(--from, 0);
   }
   to {
-    transform: scale(1.7);
+    opacity: 1;
   }
 }
-
-/* The bright point at the centre of the tunnel we are falling towards. */
-@keyframes warp-core {
-  0% {
-    transform: translate(-50%, -50%) scale(0.1);
-    opacity: 0;
+@keyframes power-dim {
+  from {
+    opacity: 1;
   }
-  30% {
-    opacity: 0.75;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(5);
-    opacity: 0;
+  to {
+    opacity: var(--from, 0);
   }
 }
-
-/* Final white-out as we arrive in the game. */
-@keyframes warp-flash {
+@keyframes power-flare {
   0%,
-  58% {
+  100% {
     opacity: 0;
   }
-  80% {
-    opacity: 0.75;
+  18% {
+    opacity: 0.9;
   }
+}
+@keyframes bulb-pulse {
+  0%,
   100% {
-    opacity: 1;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Relight: a district getting its power back.
-   Windows flash white and settle to their lit color, the rooftop beacons come
-   on, a beam of light drops onto the district and fireworks go off over it.
-   --------------------------------------------------------------------------- */
-@keyframes win-on {
-  0% {
-    fill: #12264c;
-  }
-  40% {
-    fill: #ffffff;
-  }
-  100% {
-    fill: var(--lit, #9cc8ff);
-  }
-}
-@keyframes beacon-on {
-  0% {
-    fill: #12264c;
-  }
-  50% {
-    fill: #ffffff;
-  }
-  100% {
-    fill: #ef4444;
-  }
-}
-@keyframes district-bloom {
-  0% {
-    opacity: 0;
-  }
-  35% {
-    opacity: 1;
-  }
-}
-@keyframes beam-drop {
-  0% {
-    opacity: 0;
-    transform: scaleY(0);
+    transform: scale(1);
   }
   25% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleY(1);
+    transform: scale(1.3);
   }
 }
-@keyframes burst-flash {
-  0% {
+/* "Lumen is back" arrives with the light, and leaves before the results */
+@keyframes title-arrive {
+  from {
     opacity: 0;
-    transform: translate(-50%, 50%) scale(0.2);
-  }
-  20% {
-    opacity: 1;
-    transform: translate(-50%, 50%) scale(1.4);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, 50%) scale(0.6);
+    transform: scale(0.94);
   }
 }
-@keyframes spark-fly {
-  0% {
+@keyframes title-leave {
+  to {
     opacity: 0;
-    transform: translate(-50%, 50%);
-  }
-  10% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(50% + var(--dy) + 1.5rem)) scale(0.4);
+    transform: translateY(-1rem);
   }
 }
 /* A bulb on the relight screen: dark, a white flash, then a steady glow */
-@keyframes bulb-ignite {
-  0% {
-    background: #12264c;
-    box-shadow: none;
-    transform: scale(1);
-  }
-  30% {
-    background: #ffffff;
-    box-shadow: 0 0 40px 14px rgba(255, 255, 255, 0.85);
-    transform: scale(1.35);
-  }
-  100% {
-    background: #9cc8ff;
-    box-shadow: 0 0 18px 4px rgba(156, 200, 255, 0.8);
-    transform: scale(1);
-  }
-}
 @keyframes ring-out {
   0% {
     opacity: 0.9;
@@ -986,13 +717,13 @@
     transform: translateY(0);
   }
 }
-/* A soft light sweep across a word */
-@keyframes shine {
-  0% {
-    background-position: 160% 0;
-  }
-  100% {
-    background-position: -60% 0;
+/* The same for panels with buttons that wait behind a show. Hidden until it is
+   their turn, so a tap meant to skip can't land on a button nobody sees. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(1.5rem);
   }
 }
 /* Letters of the title switching on one at a time */
@@ -1017,28 +748,141 @@
   }
 }
 
-/* "Lumen is back" fades up while the city lights, then makes room */
-@keyframes finale-title {
+/* One letter of a neon sign with a loose tube: steady, then two quick dips */
+@keyframes neon-buzz {
   0%,
-  25% {
-    opacity: 0;
-    transform: scale(0.92);
-    letter-spacing: 0.45em;
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1);
-    letter-spacing: 0.2em;
-  }
-  85% {
+  90% {
     opacity: 1;
   }
+  91.5% {
+    opacity: 0.3;
+  }
+  93% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0.55;
+  }
+  98%,
   100% {
-    opacity: 0;
-    transform: translateY(-1rem);
+    opacity: 1;
   }
 }
 
+@keyframes bar-charge {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* The glitch breaking into a Check-In: thin slices jump into place */
+@keyframes glitch-in {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    clip-path: inset(38% 0 40% 0);
+    transform: translateX(-14px);
+  }
+  35% {
+    opacity: 1;
+    clip-path: inset(8% 0 55% 0);
+    transform: translateX(10px);
+  }
+  55% {
+    opacity: 1;
+    clip-path: inset(30% 0 0 0);
+    transform: translateX(-5px);
+  }
+  75%,
+  100% {
+    opacity: 1;
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+@keyframes glitch-tear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+    transform: translateX(-3%);
+  }
+  45% {
+    opacity: 0.7;
+    transform: translateX(2%) scaleY(-1);
+  }
+  75% {
+    opacity: 0;
+  }
+}
+/* ...and taking a hit when the player gets one right */
+@keyframes glitch-recoil {
+  0% {
+    transform: translateX(0);
+    filter: brightness(2.4);
+  }
+  30% {
+    transform: translateX(-9px) rotate(-14deg) scale(0.86);
+    filter: brightness(1.6);
+  }
+  60% {
+    transform: translateX(4px) rotate(6deg) scale(1.04);
+    filter: none;
+  }
+}
+
+/* Title to story. The title rushes past the camera, clouds close over the
+   screen, the story is swapped in behind them, and they part on its city.
+   Timings live in LaunchSequence. */
+@keyframes launch-out {
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes launch-zoom {
+  to {
+    transform: scale(1.7);
+  }
+}
+@keyframes launch-streak {
+  0% {
+    opacity: 0;
+    transform: translateX(6vmax) scaleX(0.2);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(90vmax) scaleX(1.2);
+  }
+}
+@keyframes launch-cloud {
+  0%,
+  12% {
+    transform: translateX(var(--out));
+    animation-timing-function: cubic-bezier(0.45, 0, 0.7, 0.8);
+  }
+  45%,
+  51% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.35, 0.15, 0.5, 1);
+  }
+  100% {
+    transform: translateX(var(--out));
+  }
+}
+@keyframes arrive-in {
+  from {
+    transform: scale(1.3);
+  }
+}
+
+/* "Lumen is back" fades up while the city lights, then makes room */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1049,8 +893,5 @@
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-  }
-  .scanlines::before {
-    display: none;
   }
 }

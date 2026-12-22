@@ -1,8 +1,10 @@
-import { useCallback, useEffect } from 'react'
-import type { Beat, Mood } from '../story/types'
-import { SPEAKERS } from '../story/script'
-import { useTypewriter } from '../hooks/useTypewriter'
-import { clearHush, hushMusic, sfx } from '../game/audio'
+import { useCallback, useEffect, useState } from 'react'
+import type { Beat, Mood } from '../../story/types'
+import { SPEAKERS } from '../../story/script'
+import { STATIONS } from '../../story/districts'
+import { sectionCount } from '../../game/stations'
+import { useTypewriter } from '../../hooks/useTypewriter'
+import { clearHush, hushMusic, sfx } from '../../game/audio'
 import SceneLayers from './SceneLayers'
 import SceneCast from './SceneCast'
 import DialogueBox from './DialogueBox'
@@ -20,6 +22,8 @@ interface Props {
   sound: boolean
   onToggleSound: () => void
   reduced: boolean
+  /** The launch is still parting its clouds: hold the first line and the keys. */
+  arriving: boolean
   /** Lit lights per district (one number per station), from saved progress. */
   lights: number[]
 }
@@ -36,15 +40,19 @@ export default function Stage({
   sound,
   onToggleSound,
   reduced,
+  arriving,
   lights,
 }: Props) {
-  const { shown, done, finish } = useTypewriter(beat.text, { interval: 24, instant: reduced })
+  const { shown, done, finish } = useTypewriter(beat.text, {
+    interval: 24,
+    instant: reduced,
+    hold: arriving,
+  })
 
-  // When someone else is speaking, Echo still mirrors the scene — she is rattled
-  // through the bad-data chaos and worried once the lights go out, never cheerful.
-  const sceneEchoMood: Mood =
-    beat.visual === 'chaos' || beat.visual === 'blackout' ? 'worried' : 'happy'
-  const echoMood: Mood = beat.speaker === 'echo' ? (beat.mood ?? 'happy') : sceneEchoMood
+  // When someone else is speaking Echo reacts to the scene. Once the bad uploads
+  // start she stays worried for the rest of the story.
+  const cheerful = beat.visual === 'city' || beat.visual === 'festival'
+  const echoMood: Mood = (beat.speaker === 'echo' && beat.mood) || (cheerful ? 'happy' : 'worried')
   const boltMood: Mood =
     beat.speaker === 'bolt'
       ? (beat.mood ?? 'happy')
@@ -54,14 +62,14 @@ export default function Stage({
 
   // Fire the beat's sound when the beat changes.
   useEffect(() => {
-    if (beat.sfx && sound) sfx[beat.sfx]()
-  }, [beat.id, beat.sfx, sound])
+    if (beat.sfx && sound && !arriving) sfx[beat.sfx]()
+  }, [beat.id, beat.sfx, sound, arriving])
 
   // Soft keys while the line types itself out.
   useEffect(() => {
-    if (!sound || reduced || done) return
+    if (!sound || reduced || done || arriving) return
     sfx.type()
-  }, [shown, sound, reduced, done])
+  }, [shown, sound, reduced, done, arriving])
 
   // Hush the music under the reveal so the keystrokes read clearly, then let it
   // swell back as soon as the line finishes.
@@ -76,14 +84,14 @@ export default function Stage({
   }, [done, sound, reduced])
 
   const advance = useCallback(() => {
+    if (arriving) return
     if (!done) {
       finish()
       return
     }
     onNext()
-  }, [done, finish, onNext])
+  }, [arriving, done, finish, onNext])
 
-  // Keyboard shortcuts for grown-up helpers and older kids.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
@@ -99,55 +107,59 @@ export default function Stage({
     return () => window.removeEventListener('keydown', onKey)
   }, [advance, onBack, onSkip])
 
+  // Opened by the launch, so the first scene settles instead of fading in.
+  const [fromLaunch] = useState(arriving)
+  const settle = fromLaunch ? 'rise-in 0.7s ease-out 0.7s backwards' : undefined
+
+  const levels = lights.map((lit, i) => lit / Math.max(1, sectionCount(STATIONS[i].id)))
+
   const speaker = SPEAKERS[beat.speaker]
   const shake = beat.fx?.includes('shake') ?? false
 
-  // In the repair-shop scenes the cast stands on a workbench near the floor, so
-  // the room reads as a room instead of the characters hanging in the ceiling.
   const showGrid = beat.visual === 'blackout' || beat.visual === 'plan' || beat.visual === 'map'
   const roomScene = !['city', 'festival', 'chaos', 'blackout'].includes(beat.visual)
   const floorScene = roomScene && !showGrid
 
   return (
     <div
-      className="scanlines relative flex h-full w-full flex-col overflow-hidden"
+      className="relative flex h-full w-full flex-col overflow-hidden"
       onClick={advance}
       role="presentation"
     >
-      {/* Scene. Keyed by the scene, not the beat: re-keying on every dialogue
-          line remounted the whole backdrop and made every bad-data card replay
-          its entrance animation each time the narrator spoke. Keying by `visual`
-          lets the scene hold still across beats, so cards only pop in when the
-          story first mentions them (see ChaosStorm's REVEAL map). */}
+      {/* Keyed by scene, not by beat, so a backdrop holds still while people
+          talk and only changes with the place. */}
       <div
         key={beat.visual}
-        className={`absolute inset-0 ${shake ? 'animate-shake' : ''}`}
-        style={reduced ? undefined : { animation: 'scene-in 0.6s ease-out both' }}
+        className="absolute inset-0"
+        style={{
+          animation:
+            fromLaunch && beat.visual === 'city'
+              ? 'arrive-in 1.7s cubic-bezier(0.16, 1, 0.3, 1) both'
+              : 'scene-in 0.6s ease-out both',
+        }}
       >
-        <SceneLayers visual={beat.visual} fx={beat.fx ?? []} beatId={beat.id} />
+        {/* On its own element: one element can't run both animations. */}
+        <div className={`absolute inset-0 ${shake ? 'animate-shake' : ''}`}>
+          <SceneLayers visual={beat.visual} fx={beat.fx ?? []} beatId={beat.id} levels={levels} />
+        </div>
       </div>
 
       {/* Soft darkening so dialogue stays readable over bright scenes */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-navy-950 via-navy-950/60 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-navy-950/90 via-navy-950/40 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-navy-950/70 to-transparent" />
 
       <StoryTopBar onSkip={onSkip} sound={sound} onToggleSound={onToggleSound} />
 
-      {/* Cast sits high in the free space, clear of the location chip — except
-          in the workshop, where it settles down onto the workbench.
-          That bottom padding is what keeps Bolt centred in the free space
-          instead of pinned to the bottom band: 50vh less the height of the
-          dialogue band lands him on the middle of that space at any window
-          height, and the clamp takes over on very short windows. The band
-          height is written in rem (16.5rem = the old 264px at the 16px
-          reference root) so it keeps tracking the band as the global scale
-          shrinks both together. */}
+      {/* The cast sits high in the free space, except in the repair bay, where the
+          bottom padding stands Bolt halfway down. 16.5rem is the height of the
+          dialogue band, so this holds at any window size. */}
       <div
-        className={`stage-column relative z-20 flex min-h-0 flex-1 justify-center px-4 pt-20 sm:pt-24 ${
+        className={`stage-column relative z-20 flex min-h-0 flex-1 justify-center px-4 ${
           floorScene
-            ? 'items-end pb-[clamp(3.5rem,calc(50vh_-_16.5rem),40rem)]'
-            : 'items-start pb-4'
+            ? 'items-end pt-20 pb-[clamp(3.5rem,calc(50vh_-_16.5rem),40rem)]'
+            : 'items-start pb-4 pt-28 sm:pt-[8.5rem]'
         }`}
+        style={{ animation: settle }}
       >
         <SceneCast
           visual={beat.visual}
@@ -162,9 +174,13 @@ export default function Stage({
       {/* Dialogue + controls form one bottom band. The horizontal padding and
           the bottom padding are deliberately identical, so the gap from the
           screen edge to Back/Next is the same on all three sides. */}
-      <div className="story-band relative z-30 flex w-full flex-col gap-4 px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6">
+      <div
+        className="story-band relative z-30 flex w-full flex-col gap-4 px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6"
+        style={{ animation: settle }}
+      >
         <DialogueBox
           speaker={speaker}
+          text={beat.text}
           shown={shown}
           done={done}
           glitchy={beat.mood === 'glitch'}

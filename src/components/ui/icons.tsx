@@ -8,12 +8,6 @@ type P = SVGProps<SVGSVGElement>
    export name, prop and the 24×24 viewBox are part of the public surface and
    must not change. */
 
-export const IconPlay = (p: P) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
-    <path d="M8 5.5v13l11-6.5-11-6.5Z" />
-  </svg>
-)
-
 export const IconArrow = ({ dir = 'right', ...p }: P & { dir?: 'left' | 'right' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -129,12 +123,6 @@ export const IconStar = ({ filled = false, ...p }: P & { filled?: boolean }) => 
       strokeWidth="1.8"
       strokeLinejoin="round"
     />
-  </svg>
-)
-
-export const IconSparkle = (p: P) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
-    <path d="M12 2.5l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />
   </svg>
 )
 

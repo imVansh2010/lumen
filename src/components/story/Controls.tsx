@@ -1,4 +1,4 @@
-import { IconArrow, IconChevron, IconSkip, IconSound } from './ui/icons'
+import { IconArrow, IconChevron, IconSkip, IconSound } from '../ui/icons'
 
 /* ------------------------------- Top bar ---------------------------------- */
 
@@ -32,7 +32,7 @@ export function StoryTopBar({ onSkip, sound, onToggleSound }: TopBarProps) {
             e.stopPropagation()
             onSkip()
           }}
-          className="btn btn-ghost gap-1.5 px-3 py-2 text-xs uppercase tracking-widest sm:px-4"
+          className="btn btn-ghost gap-1.5 px-3 py-2 text-sm sm:px-4"
           aria-label="Skip the story and go to the stations"
         >
           <IconSkip className="h-5 w-5" /> <span className="hidden sm:inline">Skip</span>
@@ -83,7 +83,7 @@ export function StoryControls({
       </button>
 
       <div className="pointer-events-none hidden flex-col items-center gap-1.5 sm:flex">
-        <span className="hud-label text-xs text-white/65">{chapter}</span>
+        <span className="text-sm text-white/65">{chapter}</span>
         <div className="flex items-center gap-1.5">
           {Array.from({ length: chapterCount }, (_, i) => (
             <span

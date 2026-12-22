@@ -50,7 +50,7 @@ export default function DebugPrompt({
   return (
     <div className="mt-6 space-y-4">
       <div className="rounded-3xl border-2 border-glow/40 bg-glow/10 p-4">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-glow/80">What you wanted</p>
+        <p className="text-sm text-glow/80">What you wanted</p>
         <p className="mt-1 text-lg text-white">{task.wanted}</p>
       </div>
 
@@ -69,19 +69,17 @@ export default function DebugPrompt({
       </div>
 
       <div>
-        <p className="mb-2 text-center font-mono text-xs uppercase tracking-[0.2em] text-white/60">
+        <p className="mb-2 text-center text-sm text-white/60">
           {found || solved
             ? `Found it: ${recipeName(task.missing)}`
-            : 'Step 1 · tap the weak letter'}
+            : 'Step 1: tap the weak letter'}
         </p>
         <RecipeStrip onPick={found || solved ? undefined : pickKey} marks={marks} />
       </div>
 
       {(found || solved) && (
         <div className="animate-fade-in">
-          <p className="mb-2 text-center font-mono text-xs uppercase tracking-[0.2em] text-white/60">
-            Step 2 · pick the best fix
-          </p>
+          <p className="mb-2 text-center text-sm text-white/60">Step 2: pick the best fix</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {fixes.map((f) => {
               const wrong = wrongFixes.includes(f)

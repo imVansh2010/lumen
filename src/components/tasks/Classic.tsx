@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { CleanSetTask, OrderStepsTask, Task } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { shuffle } from '../../game/shuffle'
-import TaskArt from '../TaskArt'
-import EmojiGlyph from '../EmojiGlyph'
+import TaskArt from '../station/TaskArt'
+import EmojiGlyph from '../ui/EmojiGlyph'
 import { IconCheck, IconCross } from '../ui/icons'
 
 /* The original pick-one task widgets: specimen card, option grid, crates,
@@ -24,9 +24,7 @@ function LabelChip({ text, wrong }: { text: string; wrong?: boolean }) {
         )}
       </span>
       <span
-        className={`font-display text-sm font-bold uppercase tracking-widest ${
-          wrong ? 'text-danger-400' : 'text-white'
-        }`}
+        className={`font-display text-sm font-bold ${wrong ? 'text-danger-400' : 'text-white'}`}
       >
         Label: “{text}”
       </span>
@@ -46,33 +44,27 @@ export function ItemCard({ task }: { task: Task }) {
         {task.kind === 'sortCrate' && <LabelChip text={task.label} />}
         {task.kind === 'cleanSet' && (
           <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              Set: “{task.label}”
-            </span>
+            <span className="font-display text-sm font-bold text-white">Set: “{task.label}”</span>
           </span>
         )}
         {task.kind === 'judgeClaim' && (
           <>
             <p className="max-w-md font-display text-lg font-bold text-white">“{task.claim}”</p>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 py-1 text-sm text-white/70">
-              <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-glow/60">
-                source
-              </span>
+              <span className="text-sm text-glow/60">source</span>
               {task.source}
             </span>
           </>
         )}
         {task.kind === 'pickBetter' && (
           <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              Same job · two prompts
-            </span>
+            <span className="font-display text-sm font-bold text-white">Same job, two prompts</span>
           </span>
         )}
         {task.kind === 'orderSteps' && (
           <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold uppercase tracking-widest text-white">
-              {task.steps.length} steps · unsorted
+            <span className="font-display text-sm font-bold text-white">
+              {task.steps.length} steps, mixed up
             </span>
           </span>
         )}
@@ -131,7 +123,7 @@ export function SetTiles({
               revealed
                 ? 'border-danger-500 bg-danger-600/25 opacity-70'
                 : picked
-                  ? 'border-white bg-white/20 shadow-glow-white'
+                  ? 'border-white bg-white/20'
                   : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'
             }`}
           >
@@ -248,7 +240,7 @@ export function CrateChoices({
             }`}
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
           >
-            <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-glow/70">
+            <span className="text-sm font-medium text-glow/70">
               Crate {String.fromCharCode(65 + position)}
             </span>
             {crate}
@@ -304,9 +296,7 @@ export function PromptChoices({
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
           >
             <span
-              className={`font-mono text-[0.6875rem] font-medium uppercase tracking-[0.22em] ${
-                isRight ? 'text-navy-950/70' : 'text-glow/70'
-              }`}
+              className={`text-sm font-medium ${isRight ? 'text-navy-950/70' : 'text-glow/70'}`}
             >
               Prompt {key}
             </span>

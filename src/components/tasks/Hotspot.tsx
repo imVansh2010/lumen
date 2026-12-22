@@ -22,9 +22,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
           <span className="h-2.5 w-2.5 rounded-full bg-danger-500" />
           <span className="h-2.5 w-2.5 rounded-full bg-navy-500/40" />
           <span className="h-2.5 w-2.5 rounded-full bg-navy-500/20" />
-          <span className="ml-2 font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-navy-950/50">
-            Inbox
-          </span>
+          <span className="ml-2 text-sm text-navy-950/50">Inbox</span>
         </div>
         <div className="space-y-1 border-b border-navy-950/10 px-4 py-3 text-sm sm:px-5">
           {h.from && (
@@ -50,7 +48,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
             <p className="font-bold leading-tight">{h.from}</p>
             {h.meta && <p className="text-xs text-navy-950/50">{h.meta}</p>}
           </div>
-          <span className="ml-auto rounded-full bg-danger-600 px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wider text-white">
+          <span className="ml-auto rounded-full bg-danger-600 px-2 py-0.5 text-sm font-bold text-white">
             Public
           </span>
         </div>
@@ -76,11 +74,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
             {h.avatar ?? '🤖'}
           </span>
           <div className="space-y-3 rounded-2xl rounded-tl-sm border border-glow/25 bg-navy-800/90 px-4 py-3 text-base leading-relaxed text-white/90">
-            {h.from && (
-              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-glow/70">
-                {h.from}
-              </p>
-            )}
+            {h.from && <p className="text-sm text-glow/70">{h.from}</p>}
             {children}
           </div>
         </div>
@@ -90,11 +84,7 @@ function Frame({ task, children }: { task: HotspotTask; children: ReactNode }) {
   // diary / plain text
   return (
     <div className="rounded-2xl border-2 border-white/15 bg-navy-900/80 px-4 py-4 text-base leading-relaxed text-white/90 sm:px-6">
-      {h.subject && (
-        <p className="mb-2 font-display text-sm font-bold uppercase tracking-widest text-glow/80">
-          {h.subject}
-        </p>
-      )}
+      {h.subject && <p className="mb-2 font-display text-sm font-bold text-glow/80">{h.subject}</p>}
       <div className="space-y-3">{children}</div>
     </div>
   )
@@ -215,14 +205,14 @@ export default function Hotspot({
       </Frame>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/60">
+        <p className="text-sm text-white/60">
           {solved
             ? `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
             : level.clueCount && (!task.verdict || called)
               ? `${found.length} of ${flags.length} clues found`
               : task.verdict
-                ? `${found.length} found · tap anything suspicious, then make the call`
-                : `${found.length} found · keep looking`}
+                ? `${found.length} found. Tap anything suspicious, then make the call.`
+                : `${found.length} found. Keep looking.`}
         </p>
       </div>
 
@@ -241,9 +231,7 @@ export default function Hotspot({
 
       {task.verdict && !solved && (
         <div className="mt-5">
-          <p className="text-center font-mono text-xs uppercase tracking-[0.2em] text-glow/70">
-            Make the call
-          </p>
+          <p className="text-center text-sm text-glow/70">Make the call</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {task.verdict.options.map((o) => (
               <button

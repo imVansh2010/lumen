@@ -1,8 +1,8 @@
 /* Testing shortcuts for whoever is building or reviewing the game.
 
-   Add `?dev` to the address once and the tools stay on for that browser tab
-   (sessionStorage), so they survive reloads but never show up for a player who
-   opens the game normally. `?dev=0` turns them off again. */
+   They are always on when the game runs from `npm run dev`. On the built site
+   they stay hidden until you add `?dev` to the address. Either way `?dev=0`
+   turns them off, and the choice sticks for that browser tab. */
 
 const KEY = 'lumen.dev'
 
@@ -11,13 +11,13 @@ export function readDevFlag(): boolean {
     const params = new URLSearchParams(window.location.search)
     if (params.has('dev')) {
       const on = params.get('dev') !== '0'
-      if (on) sessionStorage.setItem(KEY, '1')
-      else sessionStorage.removeItem(KEY)
+      sessionStorage.setItem(KEY, on ? '1' : '0')
       return on
     }
-    return sessionStorage.getItem(KEY) === '1'
+    const saved = sessionStorage.getItem(KEY)
+    return saved === null ? import.meta.env.DEV : saved === '1'
   } catch {
-    return false
+    return import.meta.env.DEV
   }
 }
 

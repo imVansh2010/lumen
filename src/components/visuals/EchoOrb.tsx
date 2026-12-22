@@ -4,7 +4,6 @@ interface Props {
   mood?: Mood
   /** px number or a CSS length (use rem so the orb follows the global scale). */
   size?: number | string
-  className?: string
 }
 
 interface Look {
@@ -23,14 +22,9 @@ interface Look {
   pupilH: number
 }
 
-/* Echo is no longer a bright, smiling moon. She is a deep, polished observation
-   core: a dark glass sphere with a thin rim light, a mechanical iris where a
-   face would be, and two counter-rotating instrument rings. She should read as
-   a mysterious, intelligent agent — quiet and precise, never a toy, and
-   deliberately nothing like Bolt's bright, friendly LED face.
-
-   Mood is carried by the iris (colour, how far it opens, how narrow the slit
-   is) and by the rings, never by a drawn expression. */
+/* Echo is a dark glass eye with a thin rim light, a mechanical iris and two
+   instrument rings: calm and precise, where Bolt is bright and friendly. Her mood
+   shows only in the iris (color, how far it opens, the slit) and the rings. */
 const LOOKS: Record<string, Look> = {
   calm: {
     rim: 'rgba(156,200,255,0.55)',
@@ -42,15 +36,6 @@ const LOOKS: Record<string, Look> = {
     pupilH: 24,
   },
   happy: {
-    rim: 'rgba(214,236,255,0.75)',
-    iris: '#CFE6FF',
-    glow: 'rgba(160,205,255,0.55)',
-    pupil: '#FFFFFF',
-    aperture: 28.5,
-    pupilW: 6,
-    pupilH: 15,
-  },
-  proud: {
     rim: 'rgba(214,236,255,0.75)',
     iris: '#CFE6FF',
     glow: 'rgba(160,205,255,0.55)',
@@ -216,19 +201,17 @@ function Iris({ look, glitchy }: { look: Look; glitchy: boolean }) {
   )
 }
 
-export default function EchoOrb({ mood = 'calm', size = 180, className = '' }: Props) {
-  const look = LOOKS[mood] ?? LOOKS.calm
+export default function EchoOrb({ mood = 'calm', size = 180 }: Props) {
+  const look = LOOKS[mood === 'proud' ? 'happy' : mood] ?? LOOKS.calm
   const glitchy = mood === 'glitch'
 
   return (
     <div
-      className={`echo-orb relative shrink-0 ${glitchy ? 'animate-shake' : ''} ${className}`}
-      data-mood={mood}
+      className={`relative shrink-0 ${glitchy ? 'animate-shake' : ''}`}
       style={{ width: size, height: size }}
       aria-hidden
     >
-      {/* Soft bloom. Kept inside −22% so the title screen's skyline clearance
-          (measured off `.title-echo`) stays valid. */}
+      {/* Soft bloom */}
       <span
         className="absolute rounded-full blur-2xl"
         style={{
@@ -241,14 +224,13 @@ export default function EchoOrb({ mood = 'calm', size = 180, className = '' }: P
       <TickRing color={look.iris} inset="-9%" duration={54} marks={36} />
       {/* Inner arc housing, counter-clockwise */}
       <ArcRing color={look.iris} inset="3%" duration={38} />
-      {/* Ambient pulse ring hugging the shell */}
+      {/* Fine ring hugging the shell */}
       <span
         className="absolute rounded-full"
         style={{
           inset: '4%',
           border: `1px solid ${look.rim}`,
           opacity: 0.4,
-          animation: 'orb-pulse 4.2s ease-in-out infinite',
         }}
       />
 

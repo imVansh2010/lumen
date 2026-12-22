@@ -22,6 +22,13 @@ export function unlockAudio(): void {
   ac()
 }
 
+/** False until the first real gesture. Sounds scheduled before then don't get
+    dropped, they pile up and all go off together on that first press, so cues
+    that play by themselves check this first. */
+function audible(): boolean {
+  return ac()?.state === 'running'
+}
+
 function out(): GainNode | null {
   const c = ac()
   if (!c) return null
@@ -123,6 +130,7 @@ export const sfx = {
       instrument. Kept short and softer than `type()` so a whole line of them
       never turns into a buzz. */
   consoleKey() {
+    if (!audible()) return
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
     if (now - lastKey < 30) return
     lastKey = now
@@ -141,6 +149,17 @@ export const sfx = {
     duckMusic(0.7)
     tone(180, 0, 0.35, 'sine', 0.05, 520)
     tone(240, 0.05, 0.3, 'triangle', 0.03, 640)
+  },
+  /** Title to story: a rush that builds until the clouds close (about one
+      second), then a soft chord as they part. Timed to LaunchSequence. */
+  launch() {
+    duckMusic(2.0)
+    glassTone(880, 0, 0.16, 0.04)
+    tone(110, 0.02, 1.1, 'sine', 0.065, 720)
+    tone(165, 0.08, 1.0, 'triangle', 0.025, 990)
+    noiseHit(0.25, 1.3, 0.035, 1100)
+    glassTone(587.33, 1.25, 0.6, 0.035)
+    glassTone(880, 1.35, 0.7, 0.028)
   },
   chime() {
     duckMusic(1.0)
@@ -242,6 +261,17 @@ export const sfx = {
     tone(880, 0, 0.07, 'triangle', 0.03, 1320)
     glassTone(1320, 0.05, 0.16, 0.028)
   },
+  /** Light rushing through the air for `seconds`, rising until it lands. */
+  rush(seconds: number) {
+    duckMusic(seconds + 0.4)
+    noiseHit(0, seconds, 0.012, 900)
+    tone(196, 0, seconds, 'sine', 0.022, 587.33)
+  },
+  /** The light landing: a deep, soft thump. */
+  land() {
+    tone(130, 0, 0.5, 'sine', 0.07, 55)
+    noiseHit(0, 0.35, 0.016, 420, 'lowpass')
+  },
   /** One star landing during the relight ceremony, climbing with the count. */
   star(step = 0) {
     const f = 1174.66 * Math.pow(2, step / 12)
@@ -336,7 +366,7 @@ const MUSIC_DUCK = MUSIC_FULL * 0.3
 const MUSIC_HUSH = MUSIC_FULL * 0.16
 
 /** Eases the music down while a bigger sound plays, then swells it back. */
-export function duckMusic(seconds = 1.2, level = MUSIC_DUCK): void {
+function duckMusic(seconds = 1.2, level = MUSIC_DUCK): void {
   if (!music || !ctx) return
   const now = ctx.currentTime
   const p = music.gain.gain

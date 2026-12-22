@@ -24,7 +24,7 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
         </div>
 
         <div className="mt-7 grid gap-4 sm:grid-cols-3">
-          {LEVEL_ORDER.map((id) => {
+          {LEVEL_ORDER.map((id, index) => {
             const l = LEVELS[id]
             const on = current === id
             return (
@@ -32,24 +32,19 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
                 key={id}
                 type="button"
                 onClick={() => onPick(id)}
-                className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-5 text-left transition-all hover:-translate-y-1 ${
+                style={{ animation: `rise-in 0.5s ease-out ${0.3 + index * 0.12}s backwards` }}
+                className={`group relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl border-2 p-5 text-left transition-all hover:-translate-y-1 ${
                   on
-                    ? 'border-white bg-white/15 shadow-glow-white'
+                    ? 'border-white bg-white/15'
                     : id === 'expert'
                       ? 'border-danger-500/60 bg-danger-600/10 hover:bg-danger-600/20'
                       : 'border-white/20 bg-navy-900/80 hover:border-glow/60 hover:bg-glow/10'
                 }`}
               >
-                <span className="font-mono text-xs uppercase tracking-[0.22em] text-glow/80">
-                  {l.grade}
-                </span>
+                <span className="text-sm text-glow/80">{l.grade}</span>
                 <span className="font-display text-2xl font-extrabold text-white">{l.name}</span>
                 <span className="text-white/75">{l.blurb}</span>
-                {on && (
-                  <span className="mt-1 font-mono text-[0.625rem] uppercase tracking-[0.22em] text-white">
-                    Current level
-                  </span>
-                )}
+                {on && <span className="mt-1 text-sm text-white">Current level</span>}
               </button>
             )
           })}

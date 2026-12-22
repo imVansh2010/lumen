@@ -104,7 +104,7 @@ export default function PromptLab({
   return (
     <div className="mt-6 space-y-4">
       <div className="rounded-3xl border-2 border-glow/40 bg-glow/10 p-4">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-glow/80">The job</p>
+        <p className="text-sm text-glow/80">The job</p>
         <p className="mt-1 text-lg text-white">{task.goal}</p>
       </div>
 
@@ -124,9 +124,7 @@ export default function PromptLab({
                   {r.letter}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-display text-sm font-bold uppercase tracking-widest text-white">
-                    {r.name}
-                  </p>
+                  <p className="font-display text-sm font-bold text-white">{r.name}</p>
                   <p className="text-sm text-white/60">{r.ask}</p>
                 </div>
                 {isBad && <IconCross className="ml-auto h-5 w-5 text-danger-400" />}
@@ -161,7 +159,7 @@ export default function PromptLab({
       </div>
 
       <div className="rounded-3xl border-2 border-white/15 bg-navy-950/80 p-4">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/50">Your prompt</p>
+        <p className="text-sm text-white/50">Your prompt</p>
         <p className="mt-1 min-h-[3rem] font-mono text-sm leading-relaxed text-white/90 sm:text-base">
           {assembled || 'Pick one piece for each letter.'}
         </p>

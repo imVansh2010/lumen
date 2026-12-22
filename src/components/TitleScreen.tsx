@@ -1,29 +1,27 @@
 import { useEffect, useState } from 'react'
-import SkyCity, { type PowerBand } from './visuals/SkyCity'
+import SkyCity from './visuals/city/SkyCity'
+import type { PowerBand } from './visuals/city/power'
 import EchoOrb from './visuals/EchoOrb'
-import { StoryTopBar } from './Controls'
+import { StoryTopBar } from './story/Controls'
 import { useTypewriter } from '../hooks/useTypewriter'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { clearHush, hushMusic, sfx } from '../game/audio'
-import { IconPlay, IconSkip } from './ui/icons'
+import { IconArrow, IconSkip } from './ui/icons'
+import NeonText from './ui/NeonText'
 
 interface Props {
   onPlay: () => void
+  /** The jump into the story is playing over this screen. */
+  launching: boolean
   onSkipToStations: () => void
   sound: boolean
   onToggleSound: () => void
 }
 
-/* The boot log the console prints before the briefing unlocks. Kept in the
-   machine's own voice — short telemetry lines, lowercase, one per beat — so the
-   first thing the player reads is a system waking up, not a marketing blurb.
+/* The boot log the console prints before the briefing unlocks. Short and
+   lowercase, like a terminal.
    The last line is the cue that the button is about to land. */
-const BOOT_LINES = [
-  '> lumen uplink established',
-  '> initializing systems',
-  '> crew manifest: bolt-01 online',
-  '> briefing ready',
-]
+const BOOT_LINES = ['> connecting to lumen', '> checking all six districts', '> ready when you are']
 
 /* The city wakes up with the console: it starts dark and each district powers
    on in turn, left to right, while the boot log prints. */
@@ -32,11 +30,10 @@ const WAKE_BANDS: PowerBand[] = Array.from({ length: 6 }, (_, i) => ({
   lo: 0,
   hi: 1,
   delay: 1.2 + i * 0.55,
+  sweep: 0.55,
 }))
-const ALL_ON = WAKE_BANDS.map(() => 1)
 
 const WORDMARK = 'LUMEN'
-
 /** Milliseconds per revealed character. */
 const TYPE_MS = 44
 /** Beat held after a line lands before the next one starts. */
@@ -44,19 +41,22 @@ const LINE_GAP_MS = 320
 
 function BootLine({ text, caret = false }: { text: string; caret?: boolean }) {
   return (
-    <p
-      className="max-w-full font-display text-2xl font-semibold leading-snug tracking-[0.08em] text-glow sm:text-3xl sm:tracking-[0.14em]"
-      style={{
-        textShadow: '0 0 18px rgba(156,200,255,0.55), 0 0 46px rgba(156,200,255,0.25)',
-      }}
-    >
-      {text}
+    <p className="max-w-full font-display text-xl font-semibold leading-snug tracking-[0.08em] text-glow sm:text-3xl sm:tracking-[0.14em]">
+      {/* An empty line has no height, so the caret would sit too high until the
+          first letter. A zero-width space holds the line open. */}
+      {text || '\u200B'}
       {caret && <span className="typewriter-caret" aria-hidden />}
     </p>
   )
 }
 
-export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleSound }: Props) {
+export default function TitleScreen({
+  onPlay,
+  launching,
+  onSkipToStations,
+  sound,
+  onToggleSound,
+}: Props) {
   const reduced = useReducedMotion()
   const [lineIndex, setLineIndex] = useState(0)
 
@@ -98,8 +98,13 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
   }, [ready, sound, reduced])
 
   return (
-    <div className="scanlines relative h-full w-full overflow-hidden">
-      <SkyCity levels={ALL_ON} bands={reduced ? [] : WAKE_BANDS} />
+    <div className="relative h-full w-full overflow-hidden">
+      <div
+        className="absolute inset-0"
+        style={launching ? { animation: 'launch-zoom 1s ease-in both' } : undefined}
+      >
+        <SkyCity bands={reduced ? [] : WAKE_BANDS} />
+      </div>
 
       {/* Dark scrim keeps the console text crisp over the busy sky */}
       <div className="absolute inset-0 bg-navy-950/50" />
@@ -121,30 +126,23 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
       {/* One centred column — Echo, the log it prints, then the button — sitting
           dead in the middle of the viewport, with generous gaps between the
           groups so the screen breathes instead of stacking up. */}
-      <div className="relative z-20 flex h-full w-full flex-col items-center justify-center px-6 text-center">
+      <div
+        className="relative z-20 flex h-full w-full flex-col items-center justify-center px-6 text-center"
+        style={launching ? { animation: 'launch-out 0.65s ease-in both' } : undefined}
+      >
         {/* Echo rides inside the column rather than at a fixed `top`, so she
-            scales with the root font-size and can never overlap the text; the
-            skyline measures this box for clearance. */}
+            scales with the root font-size and can never overlap the text. */}
         <h1
-          className="font-display text-6xl font-extrabold tracking-[0.35em] text-white sm:text-7xl"
+          className="font-display text-5xl font-extrabold leading-none tracking-[0.35em] text-white sm:text-8xl"
           style={{ textShadow: '0 0 28px rgba(156,200,255,0.6)', paddingLeft: '0.35em' }}
           aria-label="Lumen"
         >
-          {WORDMARK.split('').map((ch, i) => (
-            <span
-              key={i}
-              aria-hidden
-              className="inline-block"
-              style={{ animation: `letter-on 0.9s ease-out ${0.25 + i * 0.18}s both` }}
-            >
-              {ch}
-            </span>
-          ))}
+          <NeonText text={WORDMARK} delay={0.25} step={0.18} duration={0.9} loose={3} />
         </h1>
 
-        <div className="title-echo pointer-events-none mt-8">
+        <div className="pointer-events-none mb-2 mt-9">
           <div className="animate-float-slow">
-            <EchoOrb mood="happy" size="6.5rem" />
+            <EchoOrb mood="happy" size="7.5rem" />
           </div>
         </div>
 
@@ -166,30 +164,25 @@ export default function TitleScreen({ onPlay, onSkipToStations, sound, onToggleS
           </div>
         </div>
 
-        {/* Sits directly under the text and only fades in once the log has
-            finished printing. */}
-        <div
-          className={`mt-12 transition-all duration-500 ${
-            ready ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
-          }`}
+        {/* An empty outline while the log prints; it fills white when the last
+            line lands. Full size from the first frame, so nothing shifts. */}
+        <button
+          type="button"
+          onClick={onPlay}
+          disabled={!ready}
+          className="btn-start mt-12"
+          aria-label="Start the briefing"
         >
-          <button
-            type="button"
-            onClick={onPlay}
-            disabled={!ready}
-            className="btn btn-primary w-full max-w-md gap-3 whitespace-nowrap px-10 py-5 text-2xl sm:w-auto sm:px-16 sm:text-3xl"
-            aria-label="Start the briefing"
-          >
-            <IconPlay className="h-8 w-8" /> Start the briefing
-          </button>
-        </div>
+          <span className="relative">Start the briefing</span>
+          <IconArrow className="btn-start-arrow" />
+        </button>
 
         <button
           type="button"
           onClick={onSkipToStations}
-          className="mt-8 inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.25em] text-white/55 transition-colors hover:text-glow sm:text-sm"
+          className="mt-7 inline-flex items-center gap-2.5 text-lg sm:text-xl text-white/70 transition-colors hover:text-white"
         >
-          <IconSkip className="h-5 w-5" /> Skip to the districts
+          <IconSkip className="h-6 w-6" /> Skip to the districts
         </button>
       </div>
     </div>
