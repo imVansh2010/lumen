@@ -17,8 +17,6 @@ export type Level = 'rookie' | 'pro' | 'expert'
 export interface LevelRules {
   id: Level
   name: string
-  /** Rough grade it was tuned for. Players can pick any level. */
-  grade: string
   blurb: string
   /** Multiplies every surge clock. */
   clock: number
@@ -40,7 +38,6 @@ export const LEVELS: Record<Level, LevelRules> = {
   rookie: {
     id: 'rookie',
     name: 'Rookie',
-    grade: 'Grade 6',
     blurb: 'Fewer answers to choose from, extra time and four lives in each Check-In.',
     clock: 1.4,
     lives: 4,
@@ -53,7 +50,6 @@ export const LEVELS: Record<Level, LevelRules> = {
   pro: {
     id: 'pro',
     name: 'Pro',
-    grade: 'Grade 7',
     blurb: 'The standard level. You get normal time and three lives in each Check-In.',
     clock: 1,
     lives: 3,
@@ -66,7 +62,6 @@ export const LEVELS: Record<Level, LevelRules> = {
   expert: {
     id: 'expert',
     name: 'Expert',
-    grade: 'Grade 8',
     blurb: 'Less time, fewer hints and only two lives in each Check-In.',
     clock: 0.75,
     lives: 2,

@@ -201,6 +201,14 @@
     background: var(--red);
     animation: lumen-caret 1s steps(1) infinite;
   }
+  /* Looks like the browser's own cursor, which takes over when the password is shown */
+  .password-caret {
+    margin-left: -1px;
+    width: 1px;
+    height: 1.6rem;
+    background: #fff;
+    animation: lumen-caret 1s steps(1) infinite;
+  }
 }
 
 /* Short laptop windows: a light extra squeeze on the cast, so the power
@@ -842,24 +850,11 @@
     opacity: 1;
   }
 }
-/* A letter of the password turning into a light, and back. --letter is how far the letter
-   is from the light's own place. */
+/* A new light for each letter typed into the password */
 @keyframes dot-in {
-  0% {
+  from {
     opacity: 0;
-    transform: translateX(var(--letter, 0)) scale(0.2);
-  }
-  45% {
-    opacity: 1;
-  }
-}
-@keyframes dot-out {
-  55% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(var(--letter, 0)) scale(0.2);
+    transform: scale(0.5);
   }
 }
 /* Login page: the button fills while Echo checks, and the form leaves to the left */

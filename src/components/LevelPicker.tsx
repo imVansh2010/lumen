@@ -41,7 +41,6 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
                       : 'border-white/20 bg-navy-900/80 hover:border-glow/60 hover:bg-glow/10'
                 }`}
               >
-                <span className="text-sm text-glow/80">{l.grade}</span>
                 <span className="font-display text-2xl font-extrabold text-white">{l.name}</span>
                 <span className="text-white/75">{l.blurb}</span>
                 {on && <span className="mt-1 text-sm text-white">Current level</span>}

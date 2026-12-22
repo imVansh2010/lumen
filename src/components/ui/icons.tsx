@@ -67,9 +67,13 @@ export const IconEye = ({ crossed = false, ...p }: P & { crossed?: boolean }) =>
       strokeLinejoin="round"
     />
     <circle cx="12" cy="12" r="2.8" stroke="currentColor" strokeWidth="1.8" />
-    {crossed && (
-      <path d="M4.5 4.5l15 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    )}
+    <path
+      d="M4.5 4.5l15 15"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className={`transition-opacity duration-300 ease-in-out ${crossed ? '' : 'opacity-0'}`}
+    />
   </svg>
 )
 

@@ -9,7 +9,7 @@ const FRAME =
 function Plate({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${FRAME} flex h-[9.75rem] items-center justify-center px-5 py-4 sm:h-[11.5rem]`}
+      className={`${FRAME} flex min-h-[9.75rem] items-center justify-center px-4 py-4 sm:min-h-[11.5rem]`}
     >
       {children}
     </div>
@@ -19,24 +19,6 @@ function Plate({ children }: { children: ReactNode }) {
 export default function TaskArt({ task }: { task: Task }) {
   if (!hasTaskArt(task)) return null
 
-  if (task.kind === 'cleanSet') {
-    return (
-      <Plate>
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-          {task.options.map((option) => (
-            <span
-              key={option.name}
-              aria-hidden
-              className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-navy-900/80 sm:h-16 sm:w-16"
-            >
-              <EmojiGlyph emoji={option.emoji} className="h-10 w-10 sm:h-12 sm:w-12" />
-            </span>
-          ))}
-        </div>
-      </Plate>
-    )
-  }
-
   if (task.kind === 'predictNext') {
     return (
       <Plate>
@@ -44,12 +26,12 @@ export default function TaskArt({ task }: { task: Task }) {
           {task.sequence.map((step, i) => (
             <span
               key={`${step}-${i}`}
-              className="rounded-xl bg-navy-800 px-2.5 py-2 text-center font-display text-2xl leading-none text-white sm:px-3 sm:text-3xl"
+              className="rounded-xl bg-navy-800 px-2.5 py-2 text-center font-display text-xl leading-none text-white sm:px-3 sm:text-2xl"
             >
               {step}
             </span>
           ))}
-          <span className="rounded-xl border border-dashed border-glow/60 bg-glow/10 px-2.5 py-2 text-center font-display text-2xl leading-none text-glow sm:px-3 sm:text-3xl">
+          <span className="rounded-xl border border-dashed border-glow/60 bg-glow/10 px-2.5 py-2 text-center font-display text-xl leading-none text-glow sm:px-3 sm:text-2xl">
             ?
           </span>
         </div>

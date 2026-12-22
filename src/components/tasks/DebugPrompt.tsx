@@ -45,9 +45,8 @@ export default function DebugPrompt({
     onMistake("That change wouldn't fix this reply. Which one adds the missing piece?")
   }
 
-  const marks: Partial<Record<PromptKey, 'good' | 'bad'>> = {}
+  const marks: Partial<Record<PromptKey, 'bad'>> = {}
   wrongKeys.forEach((k) => (marks[k] = 'bad'))
-  if (found || solved) marks[task.missing] = 'good'
 
   return (
     <div className="mt-6 space-y-4">
@@ -70,18 +69,12 @@ export default function DebugPrompt({
         </div>
       </div>
 
-      <div>
-        <p className="mb-2 text-center text-sm text-white/60">
-          {found || solved
-            ? `Found it: ${recipeName(task.missing)}`
-            : 'Step 1: tap the part that needs work'}
-        </p>
-        <RecipeStrip onPick={found || solved ? undefined : pickKey} marks={marks} />
-      </div>
-
-      {(found || solved) && (
+      {/* Step 2 takes the place of step 1 */}
+      {found || solved ? (
         <div className="animate-fade-in">
-          <p className="mb-2 text-center text-sm text-white/60">Step 2: pick the best fix</p>
+          <p className="mb-2 text-center text-white/75">
+            Step 2: the weak part is {recipeName(task.missing)}. Pick the best fix.
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {fixes.map((f) => {
               const wrong = wrongFixes.includes(f)
@@ -105,6 +98,11 @@ export default function DebugPrompt({
               )
             })}
           </div>
+        </div>
+      ) : (
+        <div>
+          <p className="mb-2 text-center text-white/75">Step 1: tap the part that needs work</p>
+          <RecipeStrip onPick={pickKey} marks={marks} />
         </div>
       )}
     </div>

@@ -42,11 +42,6 @@ export function ItemCard({ task }: { task: Task }) {
       <div className="mt-3.5 flex flex-col items-center gap-2.5">
         {task.kind === 'fixLabel' && <LabelChip text={task.badLabel} wrong />}
         {task.kind === 'sortCrate' && <LabelChip text={task.label} />}
-        {task.kind === 'cleanSet' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold text-white">Set: “{task.label}”</span>
-          </span>
-        )}
         {task.kind === 'judgeClaim' && (
           <>
             <p className="max-w-md font-display text-lg font-bold text-white">“{task.claim}”</p>
@@ -55,18 +50,6 @@ export function ItemCard({ task }: { task: Task }) {
               {task.source}
             </span>
           </>
-        )}
-        {task.kind === 'pickBetter' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold text-white">Same job, two prompts</span>
-          </span>
-        )}
-        {task.kind === 'orderSteps' && (
-          <span className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-1">
-            <span className="font-display text-sm font-bold text-white">
-              {task.steps.length} steps, mixed up
-            </span>
-          </span>
         )}
       </div>
     </div>
@@ -107,7 +90,7 @@ export function SetTiles({
   onToggle: (i: number) => void
 }) {
   return (
-    <div key={attempt} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div key={attempt} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {task.options.map((o, i) => {
         const picked = selected.includes(i)
         const revealed = solved && task.oddOnes.includes(i)
@@ -140,6 +123,9 @@ export function SetTiles({
   )
 }
 
+/** Answers with more letters than this get a full row each. */
+const LONG = 22
+
 export function OptionChoices({
   options,
   answer,
@@ -163,9 +149,7 @@ export function OptionChoices({
     <div
       key={attempt}
       className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
-        order.length > 4
-          ? 'grid-cols-2 lg:grid-cols-5'
-          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+        order.some((o) => o.length > LONG) ? '' : 'grid-cols-2'
       }`}
     >
       {order.map((option) => {
@@ -178,9 +162,9 @@ export function OptionChoices({
             disabled={solved}
             onClick={() => onPick(option)}
             aria-label={option}
-            className={`btn font-body min-h-[5rem] px-5 py-4 text-base sm:text-lg ${
+            className={`btn font-body min-h-[4rem] text-balance px-5 py-3 text-base sm:text-lg ${
               isRight
-                ? 'border-2 border-white bg-white text-navy-950'
+                ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
                   ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
                   : 'btn-ghost'
@@ -217,7 +201,7 @@ export function CrateChoices({
     <div
       key={attempt}
       className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
-        crates.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+        crates.length === 3 ? 'sm:grid-cols-3 lg:grid-cols-1' : 'sm:grid-cols-2'
       }`}
     >
       {order.map((crateIndex, position) => {
@@ -231,9 +215,9 @@ export function CrateChoices({
             disabled={solved}
             onClick={() => onPick(crateIndex)}
             aria-label={`Sort into ${crate}`}
-            className={`btn min-h-[6rem] flex-col gap-1 px-4 py-4 text-xl ${
+            className={`btn min-h-[5rem] flex-col gap-1 px-4 py-3 text-xl ${
               isRight
-                ? 'border-2 border-white bg-white text-navy-950'
+                ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
                   ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
                   : 'btn-ghost'

@@ -38,28 +38,12 @@ export function SurgeClock({
 
   return (
     <div
-      className={`mt-3 rounded-2xl border-2 px-3 py-2 ${
+      className={`mt-3 flex items-center gap-4 rounded-2xl border-2 px-4 py-1.5 ${
         urgent ? 'border-danger-500/70 bg-danger-600/15' : 'border-white/15 bg-navy-900/70'
       }`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className={`text-sm ${urgent ? 'text-danger-400' : 'text-glow/70'}`}>Time left</span>
-        <span className="flex items-center gap-2">
-          {bonusKey > 0 && (
-            <span key={bonusKey} className="animate-pop-in text-sm font-bold text-glow">
-              +{bonus}s
-            </span>
-          )}
-          <span
-            className={`font-mono text-lg font-bold tabular-nums ${
-              urgent ? 'text-danger-400' : 'text-white'
-            }`}
-          >
-            {seconds}s
-          </span>
-        </span>
-      </div>
-      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-navy-800">
+      <span className={`shrink-0 ${urgent ? 'text-danger-400' : 'text-glow/80'}`}>Time left</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-navy-800">
         <div
           className={`h-full origin-left rounded-full transition-transform duration-300 ease-linear ${
             urgent ? 'bg-danger-500' : 'bg-glow'
@@ -67,6 +51,18 @@ export function SurgeClock({
           style={{ transform: `scaleX(${ratio})` }}
         />
       </div>
+      {bonusKey > 0 && (
+        <span key={bonusKey} className="animate-pop-in text-sm font-bold text-glow">
+          +{bonus}s
+        </span>
+      )}
+      <span
+        className={`w-14 text-right font-mono text-lg font-bold tabular-nums ${
+          urgent ? 'text-danger-400' : 'text-white'
+        }`}
+      >
+        {seconds}s
+      </span>
     </div>
   )
 }

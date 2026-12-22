@@ -372,7 +372,6 @@ export function hasTaskArt(task: Task): boolean {
   return (
     task.kind === 'fixLabel' ||
     task.kind === 'sortCrate' ||
-    task.kind === 'cleanSet' ||
     task.kind === 'judgeClaim' ||
     task.kind === 'predictNext'
   )

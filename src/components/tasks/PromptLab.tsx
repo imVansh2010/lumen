@@ -13,13 +13,11 @@ function recipe(key: PromptKey | 'test') {
 /** The PROMPT letters as a strip of tiles. Exported for the briefing and the
     debug task so the recipe always looks the same. */
 export function RecipeStrip({
-  active,
   onPick,
   marks,
 }: {
-  active?: PromptKey | 'test' | null
   onPick?: (key: PromptKey) => void
-  marks?: Partial<Record<PromptKey, 'good' | 'bad'>>
+  marks?: Partial<Record<PromptKey, 'bad'>>
 }) {
   return (
     <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
@@ -36,9 +34,7 @@ export function RecipeStrip({
             className={`flex flex-col items-center rounded-2xl border-2 px-1 py-2 text-center transition-all ${
               mark === 'bad'
                 ? 'border-danger-500 bg-danger-600/25'
-                : mark === 'good' || active === r.key
-                  ? 'border-white bg-white/15'
-                  : 'border-white/15 bg-navy-900/70'
+                : 'border-white/15 bg-navy-900/70'
             } ${clickable ? 'hover:border-white/60 hover:bg-white/10' : ''}`}
           >
             <span
@@ -102,20 +98,20 @@ export default function PromptLab({
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      <div className="rounded-3xl border-2 border-glow/40 bg-glow/10 p-4">
-        <p className="text-sm text-glow/80">What you need</p>
-        <p className="mt-1 text-lg text-white">{task.goal}</p>
+    <div className="mt-5 space-y-3">
+      <div className="rounded-3xl border-2 border-glow/40 bg-glow/10 px-4 py-3 sm:flex sm:items-baseline sm:gap-4">
+        <p className="shrink-0 text-glow/80">What you need</p>
+        <p className="text-lg text-white">{task.goal}</p>
       </div>
 
-      <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2">
         {task.slots.map((slot, si) => {
           const r = recipe(slot.key)
           const isBad = bad.includes(si)
           return (
             <div
               key={slot.key}
-              className={`rounded-3xl border-2 p-3 sm:p-4 ${
+              className={`rounded-3xl border-2 p-3 ${
                 isBad ? 'border-danger-500 bg-danger-600/15' : 'border-white/10 bg-navy-900/70'
               }`}
             >
@@ -123,8 +119,8 @@ export default function PromptLab({
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy-800 font-display text-xl font-extrabold text-glow">
                   {r.letter}
                 </span>
-                <div className="min-w-0">
-                  <p className="font-display text-sm font-bold text-white">{r.name}</p>
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                  <p className="font-display font-bold text-white">{r.name}</p>
                   <p className="text-sm text-white/60">{r.ask}</p>
                 </div>
                 {isBad && <IconCross className="ml-auto h-5 w-5 text-danger-400" />}
@@ -140,7 +136,7 @@ export default function PromptLab({
                       disabled={solved}
                       onClick={() => pick(si, oi)}
                       aria-pressed={on}
-                      className={`rounded-2xl border-2 px-3 py-2.5 text-left text-sm leading-snug transition-all sm:text-base ${
+                      className={`rounded-2xl border-2 px-3 py-2 text-left text-sm leading-snug transition-all ${
                         on
                           ? isBad
                             ? 'border-danger-500 bg-danger-600/30 text-white'
@@ -156,41 +152,34 @@ export default function PromptLab({
             </div>
           )
         })}
-      </div>
-
-      <div className="rounded-3xl border-2 border-white/15 bg-navy-950/80 p-4">
-        <p className="text-sm text-white/50">Your prompt</p>
-        <p className="mt-1 min-h-[3rem] font-mono text-sm leading-relaxed text-white/90 sm:text-base">
-          {assembled || 'Pick one option for each part.'}
-        </p>
-      </div>
-
-      {!solved && (
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={test}
-            disabled={!ready}
-            className="btn btn-primary gap-2 px-7 py-3 text-lg"
-          >
-            <span className="font-extrabold text-danger-600">T</span> Test it
-          </button>
-          {ran && bad.length > 0 && (
-            <p className="text-sm text-white/60">Change the red part and test again.</p>
+        <div className="flex flex-col rounded-3xl border-2 border-white/15 bg-navy-950/80 px-4 py-3">
+          <p className="text-sm text-white/60">{solved ? 'The AI’s answer' : 'Your prompt'}</p>
+          {solved ? (
+            <p className="mt-1 animate-fade-in whitespace-pre-line text-sm leading-snug text-white">
+              {task.result}
+            </p>
+          ) : (
+            <p className="mb-2 mt-1 text-sm leading-snug text-white/90">
+              {assembled || 'Pick one option for each part.'}
+            </p>
+          )}
+          {!solved && (
+            <div className="mt-auto flex items-center gap-4">
+              <button
+                type="button"
+                onClick={test}
+                disabled={!ready}
+                className="btn btn-primary shrink-0 gap-2 px-6 py-2.5 text-lg"
+              >
+                <span className="font-extrabold text-danger-600">T</span> Test it
+              </button>
+              {ran && bad.length > 0 && (
+                <p className="text-sm text-white/70">Change the red part and test again.</p>
+              )}
+            </div>
           )}
         </div>
-      )}
-
-      {solved && (
-        <div className="flex items-start gap-2 animate-fade-in">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-glow/40 bg-navy-800 text-lg">
-            🤖
-          </span>
-          <div className="whitespace-pre-line rounded-2xl rounded-tl-sm border border-glow/25 bg-navy-800/90 px-4 py-3 text-white/90">
-            {task.result}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

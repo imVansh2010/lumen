@@ -44,9 +44,6 @@ const GREET_END = 3.4
 /** How dark the city stays meanwhile, so the words stand out. */
 const GREET_SHADE = 0.55
 
-/** Seconds between two letters when the password turns into lights or back. */
-const WAVE = 0.02
-
 const COPY = {
   signIn: {
     title: 'Sign in',
@@ -70,18 +67,6 @@ const COPY = {
   },
 }
 
-/** For every letter of the password: how far it is from its light, in pixels. */
-function lettersToLights(input: HTMLInputElement): number[] {
-  const pen = document.createElement('canvas').getContext('2d')
-  if (!pen) return Array.from(input.value, () => 0)
-  pen.font = getComputedStyle(input).font
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return Array.from(input.value, (letter, i) => {
-    const start = pen.measureText(input.value.slice(0, i)).width
-    return start + pen.measureText(letter).width / 2 - (0.375 + i * 1.125) * rem
-  })
-}
-
 const inputStyle =
   'h-14 w-full rounded-xl border-2 border-white/20 bg-navy-950 px-4 text-xl text-white outline-none placeholder:text-white/30 focus:border-white disabled:opacity-60'
 
@@ -93,8 +78,6 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
   const [code, setCode] = useState('')
   const [focus, setFocus] = useState<Field | null>(null)
   const [shown, setShown] = useState(false)
-  /** Filled while letters turn into lights or back: see `lettersToLights`. */
-  const [turning, setTurning] = useState<number[]>([])
   const clock = usePageClock()
   const [error, setError] = useState<{ field: Field; text: string } | null>(null)
   const [upset, setUpset] = useState(false)
@@ -170,7 +153,6 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
       sfx.consoleKey()
     } else {
       setCode(value)
-      setTurning([])
       sfx.tap(value.length > code.length)
     }
   }
@@ -199,7 +181,6 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
     sfx.click()
     setUpset(false)
     setError(null)
-    if (shown) setTurning(lettersToLights(codeBox.current!))
     setShown(false)
     setStage('checking')
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -220,7 +201,6 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
   const reveal = () => {
     const box = codeBox.current!
     setShown((s) => !s)
-    setTurning(lettersToLights(box))
     box.focus()
     // Browsers move the cursor to the front when the field changes its type.
     requestAnimationFrame(() => box.setSelectionRange(box.value.length, box.value.length))
@@ -230,7 +210,6 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
     sfx.click()
     setIsNew((n) => !n)
     setCode('')
-    setTurning([])
     setError(null)
     setShown(false)
   }
@@ -362,7 +341,7 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
                   ref={codeBox}
                   id="login-code"
                   type={shown ? 'text' : 'password'}
-                  className={`${inputStyle} pr-14 ${shown ? 'transition-colors duration-300' : 'transition-[border-color] !text-transparent caret-transparent selection:bg-transparent selection:text-transparent'}`}
+                  className={`${inputStyle} pr-14 font-mono tracking-[0.375rem] !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
                   value={code}
                   maxLength={16}
                   autoComplete="off"
@@ -374,43 +353,30 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
                   onFocus={() => setFocus('code')}
                   onBlur={() => setFocus(null)}
                 />
-                {/* The hidden letters are power lights. Showing or hiding the password runs
-                    along it from left to right, one letter after the other. */}
+                {/* What the field shows, over its own invisible text. A letter and its light are
+                    in the same spot, so showing the password only fades one into the other. */}
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-y-0 left-[1.125rem] flex items-center gap-1.5"
+                  className="pointer-events-none absolute inset-y-0 left-[1.125rem] flex items-center gap-1.5 font-mono text-xl text-white"
                 >
-                  {Array.from(shown ? code.slice(0, turning.length) : code, (_, i) => (
-                    <span
-                      key={i}
-                      className="h-3 w-3 rounded-full"
-                      style={{
-                        background: LAMP_ON,
-                        ['--letter' as string]: `${turning[i] ?? 0}px`,
-                        animation: shown
-                          ? `dot-out 0.24s ease-in ${i * WAVE}s forwards`
-                          : `dot-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) ${i < turning.length ? i * WAVE : 0}s backwards`,
-                      }}
-                      onAnimationEnd={i === turning.length - 1 ? () => setTurning([]) : undefined}
-                    />
-                  ))}
-                  {!shown && focus === 'code' && <span className="typewriter-caret h-[1em]" />}
-                </span>
-                {!shown && turning.length > 0 && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 left-[1.125rem] flex items-center whitespace-pre text-xl text-white"
-                  >
-                    {Array.from(code, (letter, i) => (
+                  {Array.from(code, (letter, i) => (
+                    <span key={i} className="relative grid w-3 place-items-center">
                       <span
-                        key={i}
-                        style={{ animation: `vanish 0.14s ease-in ${i * WAVE}s forwards` }}
+                        className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
                       >
                         {letter}
                       </span>
-                    ))}
-                  </span>
-                )}
+                      <span
+                        className={`absolute h-3 w-3 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
+                        style={{
+                          background: LAMP_ON,
+                          animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
+                        }}
+                      />
+                    </span>
+                  ))}
+                  {!shown && focus === 'code' && <span className="password-caret" />}
+                </span>
                 <button
                   type="button"
                   disabled={stage !== 'form'}

@@ -41,7 +41,7 @@ export default function BuildFilter({
 
   const shown = ran || solved
   return (
-    <div className="mt-6 grid gap-4 lg:grid-cols-[20rem_1fr]">
+    <div className="mt-6 grid gap-4 lg:grid-cols-[25rem_1fr]">
       <div className="space-y-2 rounded-3xl border-2 border-white/15 bg-navy-900/70 p-4">
         <p className="text-sm text-glow/80">Block a message if it…</p>
         {task.rules.map((rule, i) => {
@@ -84,7 +84,7 @@ export default function BuildFilter({
       </div>
 
       <div>
-        <ul className="space-y-1.5">
+        <ul className="grid gap-2 lg:grid-cols-2">
           {task.mails.map((mail, i) => {
             const blocked = isBlocked(mail)
             const right = blocked === mail.spam

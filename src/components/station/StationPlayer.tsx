@@ -7,6 +7,7 @@ import { starsFor, trimOptions, type LevelRules } from '../../game/difficulty'
 import { districtLights, sectionStars } from '../../game/progress'
 import type { Progress } from '../../game/progress'
 import { sfx } from '../../game/audio'
+import { useFitRound } from '../../hooks/useFitRound'
 import type { DevStart } from '../../game/dev'
 import { BOLT_IDLE, BOLT_SOLVED, BOSS_HIT, MISS, PRAISE, lineFor } from '../../game/reactions'
 import TestBar from '../TestBar'
@@ -61,6 +62,10 @@ interface Props {
   /** Test tools: finish this station and leave. Turns the skip buttons on. */
   onSkipStation?: () => void
 }
+
+/** Short quotes like “a wasp” stay on one line. */
+const keepQuotes = (text: string) =>
+  text.replace(/“[^”]{1,14}”/g, (quote) => quote.replace(/ /g, '\u00a0'))
 
 export default function StationPlayer({
   stationId,
@@ -153,6 +158,8 @@ export default function StationPlayer({
   }, [solved, hint, attempt])
   // A new round starts at the top again.
   const top = useRef<HTMLDivElement>(null)
+  const round = useRef<HTMLDivElement>(null)
+  useFitRound(round, `${phase}-${sectionIndex}-${taskIndex}-${runKey}`)
   useEffect(() => {
     if (phase === 'play') top.current?.scrollIntoView({ block: 'start' })
   }, [taskIndex, sectionIndex, phase])
@@ -433,7 +440,7 @@ export default function StationPlayer({
   if (phase === 'brief') {
     return (
       <div className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
-        <div className="m-auto w-full max-w-5xl">
+        <div className="m-auto w-full max-w-[80rem]">
           {testBar && <div className="mb-4">{testBar}</div>}
           <Briefing
             stationName={station.name}
@@ -529,8 +536,8 @@ export default function StationPlayer({
 
   return (
     <div ref={top} className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
-      <div className="m-auto w-full max-w-5xl">
-        <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col">
+        <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -538,7 +545,7 @@ export default function StationPlayer({
           >
             <IconStations className="h-5 w-5" /> Map
           </button>
-          <span className="hidden text-sm text-white/60 sm:inline">
+          <span className="hidden text-base text-white/70 sm:inline">
             {station.name}: {section.title}
           </span>
           <span className="rounded-full border-2 border-white/15 bg-navy-900/70 px-3 py-1.5 font-display text-sm font-bold text-white">
@@ -547,14 +554,22 @@ export default function StationPlayer({
           </span>
         </div>
 
-        {testBar && <div className="mb-3">{testBar}</div>}
+        {testBar && <div className="mt-3">{testBar}</div>}
 
-        <div className="animate-fade-in">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-white/70">
+        <div className="flex flex-1 animate-fade-in flex-col">
+          <div className="mt-4 flex items-center gap-4">
+            <span className="shrink-0 font-semibold text-white/80">
               Round {taskIndex + 1} of {taskCount}
             </span>
-            <span className="flex items-center gap-1">
+            <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-white/10 bg-navy-900">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  section.boss ? 'bg-danger-500' : 'bg-glow'
+                }`}
+                style={{ width: `${((taskIndex + (solved ? 1 : 0)) / taskCount) * 100}%` }}
+              />
+            </div>
+            <span className="flex shrink-0 items-center gap-1">
               {Array.from({ length: STARS_PER_PART }, (_, i) => (
                 <IconStar
                   key={i}
@@ -563,14 +578,6 @@ export default function StationPlayer({
                 />
               ))}
             </span>
-          </div>
-          <div className="mt-3 h-3 overflow-hidden rounded-full border-2 border-white/10 bg-navy-900">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                section.boss ? 'bg-danger-500' : 'bg-glow'
-              }`}
-              style={{ width: `${((taskIndex + (solved ? 1 : 0)) / taskCount) * 100}%` }}
-            />
           </div>
 
           {/* The glitch tears its way in when the Check-In opens. The entrance
@@ -603,144 +610,160 @@ export default function StationPlayer({
             />
           )}
 
-          {hasTaskArt(task) && (
-            <div className="mt-7 flex items-end gap-3 sm:gap-6">
-              <div className="hidden shrink-0 flex-col items-center sm:flex">
-                <span className="mb-2 max-w-[9rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
-                  {boltLine}
-                </span>
-                <Bolt mood={boltMood} size="6.5rem" waving={solved} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <ItemCard key={task.id} task={task} />
-                <ConveyorBelt />
-              </div>
-            </div>
-          )}
-
-          <p className="mt-7 text-center font-display text-xl font-bold text-white sm:text-2xl">
-            {promptFor(task)}
-          </p>
-
-          {(task.kind === 'fixLabel' ||
-            task.kind === 'judgeClaim' ||
-            task.kind === 'predictNext') && (
-            <OptionChoices
-              key={mechKey}
-              options={trimmed}
-              answer={task.answer}
-              solved={solved}
-              wrongIds={wrongIds}
-              attempt={attempt}
-              onPick={pickOption}
-            />
-          )}
-
-          {task.kind === 'sortCrate' && (
-            <CrateChoices
-              key={mechKey}
-              crates={task.crates}
-              correctCrate={task.correctCrate}
-              solved={solved}
-              wrongIds={wrongIds}
-              attempt={attempt}
-              onPick={pickCrate}
-            />
-          )}
-
-          {task.kind === 'cleanSet' && (
-            <>
-              <div className="mt-6">
-                <SetTiles
-                  task={task}
-                  selected={selected}
-                  solved={solved}
-                  attempt={attempt}
-                  onToggle={toggleTile}
-                />
-              </div>
-              {!solved && (
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={checkSet}
-                    className="btn btn-primary gap-2 px-7 py-3 text-lg"
-                  >
-                    <IconCheck className="h-5 w-5" /> Check
-                  </button>
+          {/* The round sits in the middle of what is left, as large as fits. */}
+          <div
+            ref={round}
+            className={`my-auto pt-7 ${
+              hasTaskArt(task) ? 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12' : ''
+            }`}
+          >
+            {hasTaskArt(task) && (
+              <div className="mb-7 flex items-end gap-3 sm:gap-5 lg:mb-0">
+                <div className="hidden shrink-0 flex-col items-center sm:flex">
+                  <span className="mb-2 max-w-[8rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
+                    {boltLine}
+                  </span>
+                  <Bolt mood={boltMood} size="6.5rem" waving={solved} />
                 </div>
+                <div className="min-w-0 flex-1">
+                  <ItemCard key={task.id} task={task} />
+                  <ConveyorBelt />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="text-balance text-center font-display text-xl font-bold text-white sm:text-2xl">
+                {keepQuotes(promptFor(task))}
+              </p>
+
+              {(task.kind === 'fixLabel' ||
+                task.kind === 'judgeClaim' ||
+                task.kind === 'predictNext') && (
+                <OptionChoices
+                  key={mechKey}
+                  options={trimmed}
+                  answer={task.answer}
+                  solved={solved}
+                  wrongIds={wrongIds}
+                  attempt={attempt}
+                  onPick={pickOption}
+                />
               )}
-            </>
-          )}
 
-          {task.kind === 'pickBetter' && (
-            <PromptChoices
-              key={mechKey}
-              a={task.a}
-              b={task.b}
-              answer={task.answer}
-              solved={solved}
-              wrongIds={wrongIds}
-              attempt={attempt}
-              onPick={pickPrompt}
-            />
-          )}
+              {task.kind === 'sortCrate' && (
+                <CrateChoices
+                  key={mechKey}
+                  crates={task.crates}
+                  correctCrate={task.correctCrate}
+                  solved={solved}
+                  wrongIds={wrongIds}
+                  attempt={attempt}
+                  onPick={pickCrate}
+                />
+              )}
 
-          {task.kind === 'orderSteps' && (
-            <StepOrder
-              key={`${mechKey}-${attempt}`}
-              task={task}
-              solved={solved}
-              onMistake={() =>
-                registerMistake(
-                  task.id,
-                  nudge('The order isn’t right yet. What has to happen first?'),
-                )
-              }
-              onSolved={succeed}
-            />
-          )}
+              {task.kind === 'cleanSet' && (
+                <>
+                  <div className="mt-6">
+                    <SetTiles
+                      task={task}
+                      selected={selected}
+                      solved={solved}
+                      attempt={attempt}
+                      onToggle={toggleTile}
+                    />
+                  </div>
+                  {!solved && (
+                    <div className="mt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={checkSet}
+                        className="btn btn-primary gap-2 px-7 py-3 text-lg"
+                      >
+                        <IconCheck className="h-5 w-5" /> Check
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
 
-          {task.kind === 'hotspot' && <Hotspot key={mechKey} {...mech} task={task} />}
-          {task.kind === 'quickSort' && <QuickSort key={mechKey} {...mech} task={task} />}
-          {task.kind === 'trainSorter' && <GemTrainer key={mechKey} {...mech} task={task} />}
-          {task.kind === 'promptLab' && <PromptLab key={mechKey} {...mech} task={task} />}
-          {task.kind === 'debugPrompt' && <DebugPrompt key={mechKey} {...mech} task={task} />}
-          {task.kind === 'chat' && <ChatSim key={mechKey} {...mech} task={task} />}
-          {task.kind === 'password' && <PasswordForge key={mechKey} {...mech} task={task} />}
+              {task.kind === 'pickBetter' && (
+                <PromptChoices
+                  key={mechKey}
+                  a={task.a}
+                  b={task.b}
+                  answer={task.answer}
+                  solved={solved}
+                  wrongIds={wrongIds}
+                  attempt={attempt}
+                  onPick={pickPrompt}
+                />
+              )}
 
-          {task.kind === 'tuneWeights' && <TuneWeights key={mechKey} {...mech} task={task} />}
-          {task.kind === 'buildFilter' && <BuildFilter key={mechKey} {...mech} task={task} />}
-          {task.kind === 'findSignal' && <FindSignal key={mechKey} {...mech} task={task} />}
-          {task.kind === 'pickData' && <PickData key={mechKey} {...mech} task={task} />}
-          {task.kind === 'investigate' && <Investigate key={mechKey} {...mech} task={task} />}
-          {task.kind === 'packPrompt' && <PackPrompt key={mechKey} {...mech} task={task} />}
+              {task.kind === 'orderSteps' && (
+                <StepOrder
+                  key={`${mechKey}-${attempt}`}
+                  task={task}
+                  solved={solved}
+                  onMistake={() =>
+                    registerMistake(
+                      task.id,
+                      nudge('The order isn’t right yet. What has to happen first?'),
+                    )
+                  }
+                  onSolved={succeed}
+                />
+              )}
+
+              {task.kind === 'hotspot' && <Hotspot key={mechKey} {...mech} task={task} />}
+              {task.kind === 'quickSort' && <QuickSort key={mechKey} {...mech} task={task} />}
+              {task.kind === 'trainSorter' && <GemTrainer key={mechKey} {...mech} task={task} />}
+              {task.kind === 'promptLab' && <PromptLab key={mechKey} {...mech} task={task} />}
+              {task.kind === 'debugPrompt' && <DebugPrompt key={mechKey} {...mech} task={task} />}
+              {task.kind === 'chat' && <ChatSim key={mechKey} {...mech} task={task} />}
+              {task.kind === 'password' && <PasswordForge key={mechKey} {...mech} task={task} />}
+
+              {task.kind === 'tuneWeights' && <TuneWeights key={mechKey} {...mech} task={task} />}
+              {task.kind === 'buildFilter' && <BuildFilter key={mechKey} {...mech} task={task} />}
+              {task.kind === 'findSignal' && <FindSignal key={mechKey} {...mech} task={task} />}
+              {task.kind === 'pickData' && <PickData key={mechKey} {...mech} task={task} />}
+              {task.kind === 'investigate' && <Investigate key={mechKey} {...mech} task={task} />}
+              {task.kind === 'packPrompt' && <PackPrompt key={mechKey} {...mech} task={task} />}
+            </div>
+          </div>
 
           {/* feedback */}
-          <div ref={feedback} className="mt-6 min-h-[7.5rem] scroll-mb-4" aria-live="polite">
+          <div
+            ref={feedback}
+            className="mt-6 min-h-[7.5rem] shrink-0 scroll-mb-4"
+            aria-live="polite"
+          >
             {solved ? (
-              <div className="animate-fade-in rounded-3xl border border-white/40 bg-navy-700 p-4 sm:p-5">
-                <div className="flex items-center gap-2">
-                  <span className="relative grid shrink-0 place-items-center">
-                    <span
-                      className="absolute inset-0 rounded-full border-2 border-glow opacity-0"
-                      style={{ animation: 'ring-out 0.7s ease-out 0.1s' }}
-                      aria-hidden
-                    />
-                    <IconCheck className="h-6 w-6 text-glow" />
-                  </span>
-                  <span className="font-display text-xl font-bold text-white">
-                    {lineFor(section.boss ? BOSS_HIT : PRAISE, `${stationId}-${task.id}`)}
-                  </span>
-                  {remaining !== null && (
-                    <span className="ml-auto text-sm font-bold text-glow">+{level.bonus}s</span>
-                  )}
+              <div className="animate-fade-in rounded-3xl border border-white/40 bg-navy-700 p-4 sm:p-5 lg:flex lg:items-center lg:gap-8">
+                <div className="lg:flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="relative grid shrink-0 place-items-center">
+                      <span
+                        className="absolute inset-0 rounded-full border-2 border-glow opacity-0"
+                        style={{ animation: 'ring-out 0.7s ease-out 0.1s' }}
+                        aria-hidden
+                      />
+                      <IconCheck className="h-6 w-6 text-glow" />
+                    </span>
+                    <span className="font-display text-xl font-bold text-white">
+                      {lineFor(section.boss ? BOSS_HIT : PRAISE, `${stationId}-${task.id}`)}
+                    </span>
+                    {remaining !== null && (
+                      <span className="ml-auto text-sm font-bold text-glow">+{level.bonus}s</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-white/85 lg:text-lg lg:leading-snug">{task.why}</p>
                 </div>
-                <p className="mt-1 text-white/85">{task.why}</p>
                 <button
                   type="button"
                   onClick={nextTask}
-                  className="btn btn-primary mt-3 gap-2 px-6 py-3 text-lg"
+                  className="btn btn-primary mt-3 shrink-0 gap-2 px-6 py-3 text-lg lg:mt-0"
                 >
                   {taskIndex < taskCount - 1 ? 'Next round' : 'Finish this part'}
                   <IconChevron className="h-5 w-5" />

@@ -75,24 +75,23 @@ export default function Investigate({
         </div>
       </div>
 
-      {(used.length > 0 || solved) && (
-        <div className="animate-fade-in">
-          <p className="text-center text-sm text-glow/80">Your decision</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {options.map((o) => (
-              <button
-                key={o}
-                type="button"
-                disabled={solved || ruledOut.includes(o)}
-                onClick={() => decide(o)}
-                className={`btn px-4 py-3 text-base ${solved && o === task.answer ? 'btn-primary' : 'btn-ghost'} ${ruledOut.includes(o) ? 'opacity-40' : ''}`}
-              >
-                {o}
-              </button>
-            ))}
-          </div>
+      {/* Its room is there from the start, so the round doesn't grow off the screen */}
+      <div className={used.length > 0 || solved ? 'animate-fade-in' : 'invisible'}>
+        <p className="text-center text-sm text-glow/80">Your decision</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              disabled={solved || ruledOut.includes(o)}
+              onClick={() => decide(o)}
+              className={`btn px-4 py-3 text-base ${solved && o === task.answer ? 'btn-primary disabled:opacity-100' : 'btn-ghost'} ${ruledOut.includes(o) ? 'opacity-40' : ''}`}
+            >
+              {o}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
     </div>
   )
 }
