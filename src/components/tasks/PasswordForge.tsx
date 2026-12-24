@@ -90,7 +90,7 @@ export default function PasswordForge({
           <div className="mt-2 flex items-center gap-3">
             <div className="h-3 flex-1 overflow-hidden rounded-full bg-navy-800">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                className={`h-full rounded-full transition-[width,background-color] duration-300 ${barColor}`}
                 style={{ width: `${score}%` }}
               />
             </div>
@@ -109,7 +109,7 @@ export default function PasswordForge({
                 type="button"
                 disabled={solved}
                 onClick={() => add(i)}
-                className={`rounded-xl border-2 px-3 py-2 font-mono text-base transition-all ${
+                className={`rounded-xl border-2 px-3 py-2 font-mono text-base transition-colors ${
                   on
                     ? 'border-white bg-white text-navy-950'
                     : 'border-white/20 bg-white/5 text-white hover:border-white/60'

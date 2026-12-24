@@ -23,11 +23,15 @@ export default function ChatSim({
   const [orders] = useState(() => task.turns.map((t) => shuffle(t.replies.map((_, i) => i))))
   const [tried, setTried] = useState<number[]>([])
   const [typing, setTyping] = useState(false)
-  const end = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const answer = useRef(0)
 
+  // Only the chat scrolls to its newest message, and the page stays where it is.
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })
   }, [lines, typing])
+
+  useEffect(() => () => window.clearTimeout(answer.current), [])
 
   const reply = (ri: number) => {
     if (solved || typing) return
@@ -51,7 +55,7 @@ export default function ChatSim({
     }
     setTyping(true)
     onProgress()
-    window.setTimeout(() => {
+    answer.current = window.setTimeout(() => {
       setTyping(false)
       setTurn(nextTurn)
       setLines((l) => [
@@ -76,7 +80,7 @@ export default function ChatSim({
         </div>
       </div>
 
-      <div className="max-h-[22rem] space-y-2 overflow-y-auto px-4 py-4">
+      <div ref={log} className="max-h-[22rem] space-y-2 overflow-y-auto px-4 py-4">
         {lines.map((l, i) =>
           l.who === 'note' ? (
             <p
@@ -115,7 +119,6 @@ export default function ChatSim({
             </span>
           </div>
         )}
-        <div ref={end} />
       </div>
 
       {!solved && !typing && (
@@ -129,7 +132,7 @@ export default function ChatSim({
                 type="button"
                 disabled={used}
                 onClick={() => reply(ri)}
-                className={`rounded-2xl border-2 px-4 py-2.5 text-left transition-all ${
+                className={`rounded-2xl border-2 px-4 py-2.5 text-left transition-colors ${
                   used
                     ? r.okay
                       ? 'border-white/10 bg-white/5 text-white/45'

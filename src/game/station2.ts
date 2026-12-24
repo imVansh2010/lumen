@@ -32,7 +32,7 @@ export const STATION_2_SECTIONS: Section[] = [
     title: 'Pattern Hunter',
     blurb: 'Find the patterns that help an AI predict what happens next. This part is timed.',
     difficulty: 'Warm-up',
-    surge: 230,
+    surge: 130,
     tasks: [
       {
         kind: 'findSignal',
@@ -253,7 +253,7 @@ export const STATION_2_SECTIONS: Section[] = [
         kind: 'sortCrate',
         id: 'g5',
         emoji: '🟢',
-        image: '/images/samples/g5-round-green-gem.jpg',
+        image: 'images/samples/g5-round-green-gem.jpg',
         label: 'blue',
         question:
           'Echo learned “blue” only from round blue gems, so she called this one blue. Where does it belong?',

@@ -1,4 +1,5 @@
 import EchoOrb from '../visuals/EchoOrb'
+import { IconClock } from '../ui/icons'
 
 function Hearts({ left, total }: { left: number; total: number }) {
   return (
@@ -37,33 +38,37 @@ export function SurgeClock({
   const urgent = remaining <= 8000
 
   return (
-    <div
-      className={`mt-3 flex items-center gap-4 rounded-2xl border-2 px-4 py-1.5 ${
-        urgent ? 'border-danger-500/70 bg-danger-600/15' : 'border-white/15 bg-navy-900/70'
-      }`}
-    >
-      <span className={`shrink-0 ${urgent ? 'text-danger-400' : 'text-glow/80'}`}>Time left</span>
-      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-navy-800">
-        <div
-          className={`h-full origin-left rounded-full transition-transform duration-300 ease-linear ${
-            urgent ? 'bg-danger-500' : 'bg-glow'
+    <span className="relative shrink-0">
+      <span
+        role="timer"
+        aria-label={`${seconds} seconds left`}
+        className={`relative flex items-center gap-2 overflow-hidden rounded-full border-2 bg-navy-900 px-4 py-1 ${
+          urgent ? 'border-danger-500 text-danger-400' : 'border-glow/50 text-white'
+        }`}
+      >
+        {/* The time that is left, as a fill behind the number. */}
+        <span
+          className={`absolute inset-0 origin-left transition-transform duration-300 ease-linear ${
+            urgent ? 'bg-danger-600/40' : 'bg-glow/25'
           }`}
           style={{ transform: `scaleX(${ratio})` }}
+          aria-hidden
         />
-      </div>
+        <IconClock className="relative h-5 w-5" />
+        <span className="relative min-w-[3.25rem] text-right font-mono text-lg font-bold tabular-nums">
+          {seconds}s
+        </span>
+      </span>
       {bonusKey > 0 && (
-        <span key={bonusKey} className="animate-pop-in text-sm font-bold text-glow">
+        <span
+          key={bonusKey}
+          className="absolute left-1/2 top-full mt-1 -translate-x-1/2 text-sm font-bold text-glow"
+          style={{ animation: 'bonus-rise 1.6s ease-out both' }}
+        >
           +{bonus}s
         </span>
       )}
-      <span
-        className={`w-14 text-right font-mono text-lg font-bold tabular-nums ${
-          urgent ? 'text-danger-400' : 'text-white'
-        }`}
-      >
-        {seconds}s
-      </span>
-    </div>
+    </span>
   )
 }
 
@@ -89,7 +94,7 @@ export function GlitchBar({
   return (
     <div
       key={hit}
-      className="mt-3 flex items-center gap-4 rounded-3xl border-2 border-danger-500/60 bg-danger-600/10 p-3 sm:p-4"
+      className="mt-5 flex items-center gap-4 rounded-3xl border-2 border-danger-500/60 bg-danger-600/10 p-3 sm:p-4"
       style={hit > 0 ? { animation: 'shake 0.4s ease-in-out both' } : undefined}
     >
       {/* Knocked back once for every round the player wins. Checking `solved`
@@ -107,7 +112,7 @@ export function GlitchBar({
           <span className="text-sm text-danger-400">Glitch</span>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-navy-800">
             <div
-              className="h-full rounded-full bg-danger-500 transition-all duration-700"
+              className="h-full rounded-full bg-danger-500 transition-[width] duration-700"
               style={{ width: `${left * 100}%` }}
             />
           </div>

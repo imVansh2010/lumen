@@ -39,11 +39,9 @@ You can play on Rookie, Pro or Expert. The lessons are the same on all three, bu
 
 The game is React and TypeScript, with Tailwind for styling and Vite to build it. The 3D city uses three.js. There's no backend, so progress is saved in your browser and never leaves it.
 
-Each of the six stations is a file that lists its rounds, and every kind of round has its own component. The components don't know anything about scores, lives or timers. That means adding a question is just editing a list, and TypeScript complains if I add a new kind of round and forget to handle it somewhere.
+Each of the six districts is a file that lists its rounds, and every kind of round has its own component. The components don't know anything about scores, lives or timers. That means adding a question is just editing a list, and TypeScript complains if I add a new kind of round and forget to handle it somewhere.
 
-I didn't use any 3D models for the city. The buildings are generated in code when the game loads, and custom shaders do the lighting. Generating all of it in one go froze the title screen for about a quarter of a second, so now it happens in small steps while the title is waiting for you. The story uses a separate 2D skyline drawn on canvas, and that one also takes over if a browser can't do 3D.
-
-The questions needed a second pass too. In an earlier version the right answer was the longest one 88% of the time, so you could do well without reading anything. After rewriting them it's under 40%, and random guessing would get you about 30%.
+I didn't use any 3D models for the city. The buildings are generated in code when the game loads, and custom shaders do the lighting. The story uses a separate 2D skyline drawn on canvas, and that one also takes over if a browser can't do 3D.
 
 If your device is set to reduce motion, the animations are skipped and you just see how each one ends.
 
@@ -68,16 +66,6 @@ These are the other commands:
 | `npm run preview` | Serves the built version |
 | `npm run lint` | Runs ESLint |
 | `npm run format` | Formats the code with Prettier |
-
-## Dev tools
-
-The Dev button in the bottom left corner is there for everyone, on the live site too. The ` key opens it as well. From there you can:
-
-- jump to any screen, story line or round
-- solve a round, finish a part, or stop the clock in the district you're in
-- turn lights on and off, change the level, or reset everything on your device
-
-Rounds you open from the tools don't change your save. To hide the button, add `?dev=0` to the address. It stays hidden until you close the tab.
 
 ## Where things are
 

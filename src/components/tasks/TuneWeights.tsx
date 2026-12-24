@@ -105,7 +105,7 @@ export default function TuneWeights({
               {/* the score against the line it has to reach */}
               <span className="relative mt-1 h-2 w-full overflow-hidden rounded-full bg-white/10">
                 <span
-                  className={`absolute inset-y-0 left-0 rounded-full transition-all duration-300 ${score >= task.threshold ? 'bg-glow' : 'bg-white/40'}`}
+                  className={`absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-300 ${score >= task.threshold ? 'bg-glow' : 'bg-white/40'}`}
                   style={{ width: `${Math.max(0, Math.min(100, score / 1.5))}%` }}
                 />
                 <span

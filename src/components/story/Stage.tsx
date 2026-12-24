@@ -24,8 +24,6 @@ interface Props {
   reduced: boolean
   /** The launch is still parting its clouds: hold the first line and the keys. */
   arriving: boolean
-  /** Lit lights per district (one number per station), from saved progress. */
-  lights: number[]
 }
 
 export default function Stage({
@@ -42,7 +40,6 @@ export default function Stage({
   onToggleSound,
   reduced,
   arriving,
-  lights,
 }: Props) {
   const { shown, done, finish } = useTypewriter(beat.text, {
     interval: 24,
@@ -63,26 +60,26 @@ export default function Stage({
 
   // Fire the beat's sound when the beat changes.
   useEffect(() => {
-    if (beat.sfx && sound && !arriving) sfx[beat.sfx]()
-  }, [beat.id, beat.sfx, sound, arriving])
+    if (beat.sfx && !arriving) sfx[beat.sfx]()
+  }, [beat.id, beat.sfx, arriving])
 
   // Soft keys while the line types itself out.
   useEffect(() => {
-    if (!sound || reduced || done || arriving) return
+    if (reduced || done || arriving) return
     sfx.type()
-  }, [shown, sound, reduced, done, arriving])
+  }, [shown, reduced, done, arriving])
 
   // Hush the music under the reveal so the keystrokes read clearly, then let it
   // swell back as soon as the line finishes.
   useEffect(() => {
-    if (!sound || reduced) return
+    if (reduced) return
     if (done) {
       clearHush()
       return
     }
     hushMusic()
     return () => clearHush()
-  }, [done, sound, reduced])
+  }, [done, reduced])
 
   const advance = useCallback(() => {
     if (arriving) return
@@ -95,18 +92,27 @@ export default function Stage({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+      // On a button these two press that button.
+      const press = e.key === 'Enter' || e.key === ' '
+      if (press && e.target instanceof Element && e.target.closest('button')) return
+      if (e.key === 'ArrowRight' || press) {
         e.preventDefault()
         advance()
       } else if (e.key === 'ArrowLeft') {
-        onBack()
+        if (!isFirst) onBack()
       } else if (e.key === 'Escape') {
         onSkip()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [advance, onBack, onSkip])
+  }, [advance, isFirst, onBack, onSkip])
+
+  /** The scenes in the city before the blackout. */
+  const lit = ['city', 'festival', 'chaos'].includes(beat.visual)
+  // Coming back to the city later is a normal scene change, not another arrival.
+  const [leftCity, setLeftCity] = useState(false)
+  if (!leftCity && !lit) setLeftCity(true)
 
   // Opened by the launch, so the first scene settles instead of fading in.
   const [fromLaunch] = useState(arriving)
@@ -118,9 +124,11 @@ export default function Stage({
       : SPEAKERS[beat.speaker]
   const shake = beat.fx?.includes('shake') ?? false
 
+  // Scenes that share a backdrop share a key, so it doesn't fade in again between them.
+  const backdrop = lit ? 'lit' : beat.visual === 'blackout' ? 'blackout' : 'bay'
+
   const showGrid = beat.visual === 'blackout' || beat.visual === 'plan' || beat.visual === 'map'
-  const roomScene = !['city', 'festival', 'chaos', 'blackout'].includes(beat.visual)
-  const floorScene = roomScene && !showGrid
+  const floorScene = backdrop === 'bay' && !showGrid
 
   return (
     <div
@@ -131,24 +139,18 @@ export default function Stage({
       {/* Keyed by scene, not by beat, so a backdrop holds still while people
           talk and only changes with the place. */}
       <div
-        key={beat.visual}
+        key={backdrop}
         className="absolute inset-0"
         style={{
           animation:
-            fromLaunch && beat.visual === 'city'
+            fromLaunch && lit && !leftCity
               ? 'arrive-in 1.7s cubic-bezier(0.16, 1, 0.3, 1) both'
               : 'scene-in 0.6s ease-out both',
         }}
       >
         {/* On its own element: one element can't run both animations. */}
         <div className={`absolute inset-0 ${shake ? 'animate-shake' : ''}`}>
-          <SceneLayers
-            visual={beat.visual}
-            fx={beat.fx ?? []}
-            beatId={beat.id}
-            lights={lights}
-            still={reduced}
-          />
+          <SceneLayers visual={beat.visual} fx={beat.fx ?? []} beatId={beat.id} still={reduced} />
         </div>
       </div>
 
@@ -175,7 +177,6 @@ export default function Stage({
           boltMood={boltMood}
           activeSpeaker={beat.speaker}
           fx={beat.fx ?? []}
-          lights={lights}
         />
       </div>
 

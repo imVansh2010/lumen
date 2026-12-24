@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   SCAN,
   SCAN_MODULES,
@@ -38,6 +38,12 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
   // Kept from before this run, because finishing overwrites the record.
   const [before] = useState(record.pre)
 
+  // Every question starts at the top, also when the last one had to be scrolled.
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' })
+  }, [stage, index])
+
   const q = SCAN[index]
   const picked = answers[q.id] ?? []
   const complete = q.kind === 'order' ? picked.length === q.options.length : picked.length > 0
@@ -65,7 +71,7 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
   }
 
   return (
-    <div className="flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
+    <div ref={top} className="flex min-h-full w-full flex-col px-4 py-8 sm:px-8">
       <div className="m-auto w-full max-w-4xl">
         {stage === 'intro' && (
           <div className="animate-fade-in text-center">

@@ -1,11 +1,14 @@
 /* Tiny WebAudio engine — every sound is synthesized, no asset files. */
 
+import { TRACKS, loadTrack, saveTrack, type TrackId } from './music'
+import { noise } from './music/noise'
+import type { Scene, Track } from './music/types'
+
 let ctx: AudioContext | null = null
 let enabled = true
 let master: GainNode | null = null
 
 function ac(): AudioContext | null {
-  if (typeof window === 'undefined') return null
   if (!ctx) {
     const AC =
       window.AudioContext ??
@@ -83,8 +86,8 @@ function noiseHit(
 ): void {
   const c = ac()
   const dest = out()
-  const buf = noise()
-  if (!c || !dest || !buf || !enabled) return
+  if (!c || !dest || !enabled) return
+  const buf = noise(c)
   const t0 = c.currentTime + start
   const src = c.createBufferSource()
   src.buffer = buf
@@ -114,8 +117,7 @@ function glassTone(freq: number, start: number, dur: number, vol: number): void 
 let lastTick = 0
 let lastKey = 0
 
-/* The score's own pentatonic (D major), reused for the console's keystrokes so
-   the log types on the same notes the music is already playing. */
+/* Notes from the key of the music, D major. */
 const KEY_NOTES = [1174.66, 1318.51, 1479.98, 1760.0]
 
 export const sfx = {
@@ -123,15 +125,11 @@ export const sfx = {
     tone(760, 0, 0.045, 'square', 0.022)
     tone(1520, 0.008, 0.05, 'sine', 0.013)
   },
-  /** The console's keystroke: the same soft triangle tick as `type()`, one step
-      further up the machine. The pitch is drawn from the score's own pentatonic
-      rather than being random, a breath of upward glide rides each key, and a
-      quiet octave sparkle sits on top — the story's key tick, played by a newer
-      instrument. Kept short and softer than `type()` so a whole line of them
-      never turns into a buzz. */
+  /** A keystroke on the title's console and the login page: like `type()`, but on
+      notes that fit the music. */
   consoleKey() {
     if (!audible()) return
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const now = performance.now()
     if (now - lastKey < 30) return
     lastKey = now
     const f = KEY_NOTES[(Math.random() * KEY_NOTES.length) | 0]
@@ -140,7 +138,7 @@ export const sfx = {
   },
   /** Soft keys tick while the story types itself out (throttled). */
   type() {
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const now = performance.now()
     if (now - lastTick < 32) return
     lastTick = now
     tone(1150 + Math.random() * 320, 0, 0.038, 'triangle', 0.075)
@@ -312,341 +310,91 @@ export const sfx = {
 
 /* -------------------------------- Music ---------------------------------- */
 
-/* The score is written for the *feeling of the world*, not a genre. Lumen is a
-   cold, enormous machine-city that is quietly thinking, so the bed is built
-   from evolving textures rather than a tune: a deep sub drone that never sits
-   still, wide detuned pads, a dry 16-step "processing" grid ticking like a
-   system working through a task, and a sparse FM-bell motif for the
-   intelligence watching it all. Deliberately no drums, no arpeggio chase and
-   no theremin glide — this future is calm and precise, not cartoon sci-fi. */
+/* The soundtracks are in music/. This part plays one of them a bar at a time. */
 
-/** Slow enough that each chord is a place you sit in, not a beat you tap. */
-const BAR = 4.8
-/** Sixteenth-note grid inside one bar — the machine's processing pulse. */
-const STEP = BAR / 16
-
-/* Open, add9-ish voicings: fifths and added seconds left unresolved so the
-   harmony reads vast rather than sentimental. The low voice is the root an
-   octave below the pad. */
-const CHORDS: number[][] = [
-  [73.42, 220.0, 329.63, 369.99, 554.37], // Dmaj9  — home, open sky
-  [61.74, 185.0, 246.94, 277.18, 440.0], // Bm9    — searching, unsettled
-  [98.0, 196.0, 246.94, 293.66, 392.0], // Gmaj9  — lift, resolve outward
-  [55.0, 164.81, 246.94, 329.63, 415.3], // Asus   — suspension, pulls home
-]
-
-/* The signature: a few FM bells per bar in D major pentatonic, sparse on
-   purpose — the silence between them is what makes the city feel big.
-   Positions are in beats; `v` is that note's own level. */
-const MOTIF: { at: number; f: number; v: number }[][] = [
-  [
-    { at: 0, f: 587.33, v: 0.02 },
-    { at: 2.5, f: 739.99, v: 0.014 },
-    { at: 3.5, f: 880.0, v: 0.017 },
-  ],
-  [
-    { at: 1, f: 659.25, v: 0.016 },
-    { at: 3, f: 587.33, v: 0.013 },
-  ],
-  [
-    { at: 0.5, f: 880.0, v: 0.017 },
-    { at: 2, f: 739.99, v: 0.014 },
-    { at: 3.25, f: 987.77, v: 0.012 },
-  ],
-  [
-    { at: 1, f: 880.0, v: 0.015 },
-    { at: 2.75, f: 587.33, v: 0.012 },
-  ],
-]
-
-/* Which of the sixteen steps carry the dry processing tick — a regular count
-   with an accent on the downbeat and the midpoint. */
-const PULSE_STEPS = [0, 2, 4, 6, 8, 10, 12, 14]
-const PULSE_ACCENT = new Set([0, 8])
+/** Scenes come in at the top of a section, so nobody hears half a phrase. */
+const SECTION_BARS = 8
 
 interface Music {
   gain: GainNode
+  track: Track
+  play: ReturnType<Track['open']>
   timer: number
   nextBarTime: number
-  bar: number
 }
 let music: Music | null = null
+let trackId: TrackId = loadTrack()
+let scene: Scene = 'calm'
+/** The next bar of every scene, so going back to one doesn't start it over. */
+let bars: Record<Scene, number> = { calm: 0, dark: 0 }
 
-/* The music is a bed under the story, never the main event, so it sits well
-   back and eases even further down for stings and for typed-out dialogue. */
-const MUSIC_FULL = 0.36
-const MUSIC_DUCK = MUSIC_FULL * 0.3
-const MUSIC_HUSH = MUSIC_FULL * 0.16
+/** Tells the soundtrack what is going on. It changes at the next bar. */
+export function setMusicScene(next: Scene): void {
+  if (next === scene) return
+  scene = next
+  bars[next] = Math.ceil(bars[next] / SECTION_BARS) * SECTION_BARS
+}
+
+export const currentTrack = (): TrackId => trackId
+
+/** Swaps the soundtrack, and remembers the choice in this browser. */
+export function chooseTrack(id: TrackId): void {
+  if (id === trackId) return
+  trackId = id
+  saveTrack(id)
+  bars = { calm: 0, dark: 0 }
+  if (!music) return
+  stopMusic()
+  startMusic()
+}
 
 /** Eases the music down while a bigger sound plays, then swells it back. */
-function duckMusic(seconds = 1.2, level = MUSIC_DUCK): void {
+function duckMusic(seconds = 1.2): void {
+  if (!music || !ctx) return
+  const now = ctx.currentTime
+  const { duck, full } = music.track
+  const p = music.gain.gain
+  p.cancelScheduledValues(now)
+  p.setValueAtTime(p.value, now)
+  p.linearRampToValueAtTime(duck, now + 0.12)
+  p.setValueAtTime(duck, now + seconds)
+  p.linearRampToValueAtTime(full, now + seconds + 0.8)
+}
+
+function easeMusic(level: number, seconds: number): void {
   if (!music || !ctx) return
   const now = ctx.currentTime
   const p = music.gain.gain
   p.cancelScheduledValues(now)
   p.setValueAtTime(p.value, now)
-  p.linearRampToValueAtTime(level, now + 0.12)
-  p.setValueAtTime(level, now + seconds)
-  p.linearRampToValueAtTime(MUSIC_FULL, now + seconds + 0.8)
+  p.linearRampToValueAtTime(level, now + seconds)
 }
 
 /** Holds the music down for as long as needed (e.g. a line typing itself out). */
-export function hushMusic(level = MUSIC_HUSH): void {
-  if (!music || !ctx) return
-  const now = ctx.currentTime
-  const p = music.gain.gain
-  p.cancelScheduledValues(now)
-  p.setValueAtTime(p.value, now)
-  p.linearRampToValueAtTime(level, now + 0.25)
+export function hushMusic(): void {
+  if (music) easeMusic(music.track.hush, 0.25)
 }
 
 /** Brings the music back to full after `hushMusic`. */
 export function clearHush(): void {
-  if (!music || !ctx) return
-  const now = ctx.currentTime
-  const p = music.gain.gain
-  p.cancelScheduledValues(now)
-  p.setValueAtTime(p.value, now)
-  p.linearRampToValueAtTime(MUSIC_FULL, now + 0.7)
-}
-
-/** A wide, cold pad. Two slightly detuned triangle voices per note through a
-    gentle lowpass: the shimmer between the detunes keeps the space alive
-    without any melody doing the work. */
-function pad(freq: number, t: number, dur: number, vol: number, dest: AudioNode): void {
-  const c = ac()
-  if (!c || !enabled) return
-  const g = c.createGain()
-  const filter = c.createBiquadFilter()
-  filter.type = 'lowpass'
-  filter.frequency.value = 900
-  filter.Q.value = 0.7
-  const attack = Math.min(2.6, dur * 0.42)
-  const release = Math.min(2.0, dur * 0.34)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(vol, t + attack)
-  g.gain.setValueAtTime(vol, Math.max(t + attack + 0.05, t + dur - release))
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  filter.connect(g)
-  g.connect(dest)
-  ;[-7, 7].forEach((detune) => {
-    const osc = c.createOscillator()
-    osc.type = 'triangle'
-    osc.frequency.value = freq
-    osc.detune.value = detune
-    osc.connect(filter)
-    osc.start(t)
-    osc.stop(t + dur + 0.05)
-  })
-}
-
-/** The floor of the mix: two detuned saws behind a lowpass whose cutoff drifts
-    on a very slow LFO. It never plays a riff — it just breathes, so the world
-    underneath never feels static. */
-function subDrone(freq: number, t: number, dur: number, vol: number, dest: AudioNode): void {
-  const c = ac()
-  if (!c || !enabled) return
-  const g = c.createGain()
-  const filter = c.createBiquadFilter()
-  filter.type = 'lowpass'
-  filter.Q.value = 2.4
-  filter.frequency.setValueAtTime(160, t)
-  filter.frequency.linearRampToValueAtTime(320, t + dur * 0.5)
-  filter.frequency.linearRampToValueAtTime(150, t + dur)
-  const lfo = c.createOscillator()
-  const lfoGain = c.createGain()
-  lfo.type = 'sine'
-  lfo.frequency.value = 0.055
-  lfoGain.gain.value = 70
-  lfo.connect(lfoGain)
-  lfoGain.connect(filter.frequency)
-  const attack = Math.min(3.0, dur * 0.45)
-  const release = Math.min(2.2, dur * 0.32)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(vol, t + attack)
-  g.gain.setValueAtTime(vol, Math.max(t + attack + 0.05, t + dur - release))
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  filter.connect(g)
-  g.connect(dest)
-  ;[-4, 4].forEach((detune) => {
-    const osc = c.createOscillator()
-    osc.type = 'sawtooth'
-    osc.frequency.value = freq
-    osc.detune.value = detune
-    osc.connect(filter)
-    osc.start(t)
-    osc.stop(t + dur + 0.05)
-  })
-  lfo.start(t)
-  lfo.stop(t + dur + 0.05)
-}
-
-let noiseBuffer: AudioBuffer | null = null
-function noise(): AudioBuffer | null {
-  const c = ac()
-  if (!c) return null
-  if (!noiseBuffer) {
-    const len = Math.floor(c.sampleRate * 0.5)
-    noiseBuffer = c.createBuffer(1, len, c.sampleRate)
-    const data = noiseBuffer.getChannelData(0)
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
-  }
-  return noiseBuffer
-}
-
-/** An FM bell: a sine carrier whose frequency is pushed by a fast sine
-    modulator, with the modulation index decaying so the strike is metallic and
-    the tail rings pure. Glassy and unmistakably synthetic — the score's
-    signature timbre, never a music box. */
-function fmBell(
-  freq: number,
-  t: number,
-  vol: number,
-  dest: AudioNode,
-  ratio = 2.01,
-  index = 240,
-): void {
-  const c = ac()
-  if (!c || !enabled) return
-  const dur = 3.2
-  const carrier = c.createOscillator()
-  const modulator = c.createOscillator()
-  const modGain = c.createGain()
-  const g = c.createGain()
-  carrier.type = 'sine'
-  carrier.frequency.value = freq
-  modulator.type = 'sine'
-  modulator.frequency.value = freq * ratio
-  modGain.gain.setValueAtTime(index, t)
-  modGain.gain.exponentialRampToValueAtTime(1, t + 0.5)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.015)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  modulator.connect(modGain)
-  modGain.connect(carrier.frequency)
-  carrier.connect(g)
-  g.connect(dest)
-  carrier.start(t)
-  modulator.start(t)
-  carrier.stop(t + dur + 0.05)
-  modulator.stop(t + dur + 0.05)
-}
-
-/** The processing pulse: a dry, bandpassed click on the grid, with no low end
-    at all. It reads as a system stepping through work, not as percussion. */
-function pulse(t: number, vol: number, dest: AudioNode, accent = false): void {
-  const c = ac()
-  const buf = noise()
-  if (!c || !buf || !enabled) return
-  const src = c.createBufferSource()
-  src.buffer = buf
-  src.loop = true
-  const bp = c.createBiquadFilter()
-  bp.type = 'bandpass'
-  bp.frequency.value = accent ? 2400 : 3200
-  bp.Q.value = 6
-  const g = c.createGain()
-  const dur = accent ? 0.06 : 0.035
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.004)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  src.connect(bp)
-  bp.connect(g)
-  g.connect(dest)
-  src.start(t)
-  src.stop(t + dur + 0.03)
-}
-
-/** A short digital pluck: a sine with a fast decay and a small downward pitch
-    drop. Precise — no body, no reverb. */
-function pluck(freq: number, t: number, dur: number, vol: number, dest: AudioNode): void {
-  const c = ac()
-  if (!c || !enabled) return
-  const osc = c.createOscillator()
-  const g = c.createGain()
-  osc.type = 'sine'
-  osc.frequency.setValueAtTime(freq, t)
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.985, t + dur)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.012)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  osc.connect(g)
-  g.connect(dest)
-  osc.start(t)
-  osc.stop(t + dur + 0.05)
-}
-
-/** A filtered-noise swell whose band climbs as it opens. Used once per phrase
-    as a transition, never as a "whoosh" effect. */
-function swell(
-  t: number,
-  dur: number,
-  vol: number,
-  dest: AudioNode,
-  from: number,
-  to: number,
-): void {
-  const c = ac()
-  const buf = noise()
-  if (!c || !buf || !enabled) return
-  const src = c.createBufferSource()
-  src.buffer = buf
-  src.loop = true
-  const bp = c.createBiquadFilter()
-  bp.type = 'bandpass'
-  bp.Q.value = 1.1
-  bp.frequency.setValueAtTime(from, t)
-  bp.frequency.exponentialRampToValueAtTime(to, t + dur)
-  const g = c.createGain()
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(vol, t + dur * 0.7)
-  g.gain.linearRampToValueAtTime(0.0001, t + dur)
-  src.connect(bp)
-  bp.connect(g)
-  g.connect(dest)
-  src.start(t)
-  src.stop(t + dur + 0.05)
-}
-
-function scheduleBar(bar: number, t: number, dest: AudioNode): void {
-  const chord = CHORDS[bar % CHORDS.length]
-  const beat = BAR / 4
-
-  // Foundation: the sub drone grounds the bar, the detuned pads open the space.
-  subDrone(chord[0], t, BAR + 1.8, 0.026, dest)
-  chord.slice(1).forEach((f, i) => pad(f, t, BAR + 1.3, i === 0 ? 0.016 : 0.0085, dest))
-
-  // The processing grid: a dry count across the bar. Quiet enough to be felt
-  // more than heard, so it never turns into a beat to dance to.
-  PULSE_STEPS.forEach((s) =>
-    pulse(t + s * STEP, PULSE_ACCENT.has(s) ? 0.0075 : 0.0035, dest, PULSE_ACCENT.has(s)),
-  )
-
-  // The motif: sparse FM bells ringing out over the pads.
-  MOTIF[bar % MOTIF.length].forEach(({ at, f, v }) => fmBell(f, t + at * beat, v, dest))
-
-  // Every other bar, one low inharmonic blip as a distant sonar ping — the
-  // world noticing something. Kept rare so it always lands.
-  if (bar % 2 === 0) fmBell(chord[0] * 2, t + 0.06, 0.012, dest, 3.5, 340)
-
-  // Resolving run on the phrase-closing bar: a short rising sequence of dry
-  // digital plucks, like the system working a problem and finding the answer,
-  // under a single gentle swell. This is the score's own signature.
-  if (bar % 4 === 3) {
-    const run = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66]
-    run.forEach((f, i) => pluck(f, t + beat * (2.0 + i * 0.24), 1.3, 0.0085, dest))
-    swell(t + BAR * 0.35, BAR * 0.62, 0.011, dest, 260, 3600)
-  }
+  if (music) easeMusic(music.track.full, 0.7)
 }
 
 export function startMusic(): void {
   const c = ac()
   const dest = out()
   if (!c || !dest || !enabled || music) return
+  const track: Track = TRACKS[trackId]
   const gain = c.createGain()
-  gain.gain.value = MUSIC_FULL
+  gain.gain.value = track.full
   gain.connect(dest)
-  music = { gain, timer: 0, nextBarTime: c.currentTime + 0.12, bar: 0 }
+  music = {
+    gain,
+    track,
+    play: track.open(c, gain),
+    timer: 0,
+    nextBarTime: c.currentTime + 0.12,
+  }
 
   const schedule = () => {
     if (!music || !ctx) return
@@ -654,9 +402,9 @@ export function startMusic(): void {
     // of bars into the past — jump forward to now.
     if (music.nextBarTime < ctx.currentTime) music.nextBarTime = ctx.currentTime + 0.08
     while (music.nextBarTime < ctx.currentTime + 1.3) {
-      scheduleBar(music.bar, music.nextBarTime, music.gain)
-      music.bar += 1
-      music.nextBarTime += BAR
+      music.play(bars[scene], music.nextBarTime, scene)
+      bars[scene] += 1
+      music.nextBarTime += music.track.bar
     }
   }
 
@@ -680,4 +428,13 @@ export function stopMusic(): void {
       /* already disconnected */
     }
   }, 1200)
+}
+
+// While developing, an edit loads this file again. Without this the old music would play on
+// under the new one.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    if (music) window.clearInterval(music.timer)
+    void ctx?.close()
+  })
 }

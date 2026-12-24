@@ -31,7 +31,7 @@ export function RecipeStrip({
             {...(clickable
               ? { type: 'button' as const, onClick: () => onPick?.(r.key as PromptKey) }
               : {})}
-            className={`flex flex-col items-center rounded-2xl border-2 px-1 py-2 text-center transition-all ${
+            className={`flex flex-col items-center rounded-2xl border-2 px-1 py-2 text-center transition-colors ${
               mark === 'bad'
                 ? 'border-danger-500 bg-danger-600/25'
                 : 'border-white/15 bg-navy-900/70'
@@ -136,7 +136,7 @@ export default function PromptLab({
                       disabled={solved}
                       onClick={() => pick(si, oi)}
                       aria-pressed={on}
-                      className={`rounded-2xl border-2 px-3 py-2 text-left text-sm leading-snug transition-all ${
+                      className={`rounded-2xl border-2 px-3 py-2 text-left text-sm leading-snug transition-colors ${
                         on
                           ? isBad
                             ? 'border-danger-500 bg-danger-600/30 text-white'

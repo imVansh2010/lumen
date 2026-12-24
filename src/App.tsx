@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { readDevFlag, sampleScan, skipsLogin, type DevScreen, type DevStart } from './game/dev'
 import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
-import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
+import {
+  setAudioEnabled,
+  setMusicScene,
+  sfx,
+  startMusic,
+  stopMusic,
+  unlockAudio,
+} from './game/audio'
 import {
   completeSection,
   districtOnline,
@@ -91,12 +98,12 @@ export default function App() {
 
   // Browsers only allow audio after a real gesture, so unlock on the first one.
   useEffect(() => {
-    const unlock = () => unlockAudio()
-    window.addEventListener('pointerdown', unlock, { once: true })
-    window.addEventListener('keydown', unlock, { once: true })
+    // On a touch screen that is the finger going up, not down.
+    window.addEventListener('pointerup', unlockAudio, { once: true })
+    window.addEventListener('keydown', unlockAudio, { once: true })
     return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
+      window.removeEventListener('pointerup', unlockAudio)
+      window.removeEventListener('keydown', unlockAudio)
     }
   }, [])
 
@@ -104,7 +111,15 @@ export default function App() {
     saveProgress(progress)
   }, [progress])
 
+  useEffect(() => {
+    saveScan(scan)
+  }, [scan])
+
   const beat = BEATS[beatIndex]
+  useEffect(() => {
+    setMusicScene(screen === 'story' && beat.visual === 'blackout' ? 'dark' : 'calm')
+  }, [screen, beat.visual])
+
   const chapterIndex = CHAPTERS.indexOf(beat.chapter)
   const isLast = beatIndex === BEATS.length - 1
 
@@ -133,26 +148,29 @@ export default function App() {
     ]
   }, [reduced, stopLaunch])
 
-  const next = useCallback(() => {
-    sfx.click()
-    // Clamp inside the updater: a held key or a flurry of taps all fire before
-    // React re-renders, so an unclamped `i + 1` can run past the end of BEATS —
-    // and leave `beat` undefined, which white-screens the whole stage.
-    setBeatIndex((i) => Math.min(i + 1, BEATS.length - 1))
-    if (beatIndex >= BEATS.length - 1) setScreen('map')
-  }, [beatIndex])
-
-  const back = useCallback(() => {
-    sfx.click()
-    setBeatIndex((i) => Math.max(0, i - 1))
-  }, [])
-
-  const skip = useCallback(() => {
+  const leaveStory = useCallback(() => {
     sfx.click()
     stopLaunch()
     setCityBefore(NO_POWER)
     setScreen('map')
   }, [stopLaunch])
+
+  const next = useCallback(() => {
+    if (isLast) {
+      leaveStory()
+      return
+    }
+    sfx.click()
+    // Clamp inside the updater: a held key or a flurry of taps all fire before
+    // React re-renders, so an unclamped `i + 1` can run past the end of BEATS —
+    // and leave `beat` undefined, which white-screens the whole stage.
+    setBeatIndex((i) => Math.min(i + 1, BEATS.length - 1))
+  }, [isLast, leaveStory])
+
+  const back = useCallback(() => {
+    sfx.click()
+    setBeatIndex((i) => Math.max(0, i - 1))
+  }, [])
 
   /** New players start at the title. Returning ones go straight to their stations. */
   const enter = useCallback((name: string, isNew: boolean, echo: DOMRect) => {
@@ -211,15 +229,10 @@ export default function App() {
     }
   }
 
-  const devScan = (record: ScanRecord) => {
-    setScan(record)
-    saveScan(record)
-  }
-
   /** Back to how the game looks to somebody who has never opened it. The sound setting stays. */
   const devResetAll = () => {
     setProgress(resetProgress())
-    devScan({})
+    setScan({})
     setLevel(null)
     setKnown(false)
     setDevUnlock(false)
@@ -271,11 +284,7 @@ export default function App() {
 
   const finishScan = useCallback(
     (result: ScanResult) => {
-      setScan((r) => {
-        const next = scanMode === 'pre' ? { ...r, pre: result } : { ...r, post: result }
-        saveScan(next)
-        return next
-      })
+      setScan((r) => ({ ...r, [scanMode]: result }))
     },
     [scanMode],
   )
@@ -284,12 +293,7 @@ export default function App() {
     // Leaving the first scan without taking it counts as skipping it, so the
     // map stops offering it up front.
     if (scanMode === 'pre') {
-      setScan((r) => {
-        if (r.pre) return r
-        const next = { ...r, skippedPre: true }
-        saveScan(next)
-        return next
-      })
+      setScan((r) => (r.pre ? r : { ...r, skippedPre: true }))
     }
     sfx.map()
     setCityBefore(undefined)
@@ -348,7 +352,7 @@ export default function App() {
           key={jumpKey}
           onPlay={play}
           launching={launching}
-          onSkipToStations={skip}
+          onSkipToStations={leaveStory}
           echoFrom={echoFrom}
           sound={sound}
           onToggleSound={toggleSound}
@@ -365,12 +369,11 @@ export default function App() {
           isFirst={beatIndex === 0}
           onNext={next}
           onBack={back}
-          onSkip={skip}
+          onSkip={leaveStory}
           sound={sound}
           onToggleSound={toggleSound}
           reduced={reduced}
           arriving={launching}
-          lights={lightArray(progress)}
         />
       )}
 
@@ -390,14 +393,16 @@ export default function App() {
             onResetProgress={resetStations}
             unlockAll={devUnlock}
           />
-          {(level === null || pickingLevel) && (
-            <LevelPicker
-              current={level}
-              onPick={chooseLevel}
-              onClose={level ? () => setPickingLevel(false) : undefined}
-            />
-          )}
         </div>
+      )}
+
+      {/* Outside the map, which scrolls and would take it along. */}
+      {screen === 'map' && (level === null || pickingLevel) && (
+        <LevelPicker
+          current={level}
+          onPick={chooseLevel}
+          onClose={level ? () => setPickingLevel(false) : undefined}
+        />
       )}
 
       {screen === 'scan' && (
@@ -451,8 +456,8 @@ export default function App() {
           sound={sound}
           onToggleSound={toggleSound}
           hasScan={Boolean(scan.pre || scan.post)}
-          onSampleScan={() => devScan(sampleScan())}
-          onClearScan={() => devScan({})}
+          onSampleScan={() => setScan(sampleScan())}
+          onClearScan={() => setScan({})}
           onResetAll={devResetAll}
         />
       )}

@@ -110,7 +110,6 @@ export default function StationPlayer({
   const [clockTotal, setClockTotal] = useState(startClock)
   const [now, setNow] = useState(() => Date.now())
   const [bonusKey, setBonusKey] = useState(0)
-  const [surgeLost, setSurgeLost] = useState(false)
   const [pausedLeft, setPausedLeft] = useState<number | null>(null)
   const [runKey, setRunKey] = useState(0)
   const [lives, setLives] = useState(level.lives)
@@ -137,14 +136,12 @@ export default function StationPlayer({
       }
       window.clearInterval(id)
       sfx.timeUp()
-      setSurgeLost(true)
-      setSectionStarsEarned(1)
-      setResults((r) => ({ ...r, [sectionIndex]: 1 }))
-      recordPart?.(stationId, sectionIndex, 1)
-      setPhase('relight')
+      // Out of time means trying again, the same as running out of lives.
+      setClockEnd(null)
+      setPhase('fail')
     }, 250)
     return () => window.clearInterval(id)
-  }, [phase, clockEnd, pausedLeft, sectionIndex, stationId, recordPart])
+  }, [phase, clockEnd, pausedLeft])
 
   useEffect(() => {
     if (phase !== 'play' || secondsLeft === null) return
@@ -208,7 +205,6 @@ export default function StationPlayer({
   const clearPartState = () => {
     setPartSlips(0)
     setSectionStarsEarned(0)
-    setSurgeLost(false)
     setBonusKey(0)
     setPausedLeft(null)
     setLives(level.lives)
@@ -409,7 +405,7 @@ export default function StationPlayer({
     brief: 'Briefing',
     play: `Round ${taskIndex + 1} of ${taskCount} (${task.kind})`,
     relight: 'Lights coming on',
-    fail: 'Out of lives',
+    fail: section.boss ? 'Out of lives' : 'Out of time',
     done: 'Results',
   }[phase]
 
@@ -502,6 +498,7 @@ export default function StationPlayer({
   }
 
   if (phase === 'fail') {
+    const failTitle = section.boss ? 'The glitch won this round' : 'The lights stay off for now'
     return (
       <div className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
         {tools}
@@ -509,16 +506,20 @@ export default function StationPlayer({
           <div className="flex justify-center">
             <EchoOrb mood="glitch" size="7rem" />
           </div>
-          <p className="mt-4 text-sm text-danger-400">Out of lives</p>
+          <p className="mt-4 text-sm text-danger-400">
+            {section.boss ? 'Out of lives' : 'Out of time'}
+          </p>
           <h2 className="mt-1 font-display text-3xl font-extrabold text-white sm:text-4xl">
-            <span className="glitch-text" data-text="The glitch won this round">
-              The glitch won this round
+            <span className="glitch-text" data-text={failTitle}>
+              {failTitle}
             </span>
           </h2>
           <p className="mx-auto mt-3 max-w-md text-white/80">
             {taskIndex === 0
               ? 'Read each question carefully and try again.'
-              : `You finished ${taskIndex} of ${taskCount} rounds. Try again to beat it.`}
+              : `You finished ${taskIndex} of ${taskCount} rounds. Try again to ${
+                  section.boss ? 'beat it' : 'turn them on'
+                }.`}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -526,7 +527,8 @@ export default function StationPlayer({
               onClick={() => beginPart(sectionIndex)}
               className="btn btn-primary gap-2 px-8 py-4 text-xl"
             >
-              <IconReplay className="h-6 w-6" /> Try the Check-In again
+              <IconReplay className="h-6 w-6" />{' '}
+              {section.boss ? 'Try the Check-In again' : 'Try again'}
             </button>
             <button type="button" onClick={onBack} className="btn btn-ghost gap-2">
               <IconStations className="h-5 w-5" /> Map
@@ -552,7 +554,6 @@ export default function StationPlayer({
           part={sectionIndex + 1}
           starsEarned={sectionStarsEarned}
           starsPossible={STARS_PER_PART}
-          surgeLost={surgeLost}
           nextPartTitle={next?.title}
           nextDifficulty={next?.difficulty}
           nextSurge={Boolean(next?.surge)}
@@ -582,7 +583,10 @@ export default function StationPlayer({
   }
 
   return (
-    <div ref={top} className="flex min-h-full w-full flex-col px-4 py-6 max-lg:pb-20 sm:px-8">
+    <div
+      ref={top}
+      className="flex min-h-full w-full flex-col px-4 pb-20 pt-6 sm:px-8 lg:pb-5 lg:pt-5"
+    >
       <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -603,19 +607,28 @@ export default function StationPlayer({
 
         {tools}
 
-        <div className="flex flex-1 animate-fade-in flex-col">
-          <div className="mt-4 flex items-center gap-4">
+        {/* Only fades. If it moved as well, the round would be measured too tall. */}
+        <div className="flex flex-1 flex-col" style={{ animation: 'appear 0.6s ease-out' }}>
+          <div className="mt-6 flex items-center gap-4 sm:gap-6 lg:mt-5">
             <span className="shrink-0 font-semibold text-white/80">
               Round {taskIndex + 1} of {taskCount}
             </span>
             <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-white/10 bg-navy-900">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
+                className={`h-full rounded-full transition-[width] duration-500 ${
                   section.boss ? 'bg-danger-500' : 'bg-glow'
                 }`}
                 style={{ width: `${((taskIndex + (solved ? 1 : 0)) / taskCount) * 100}%` }}
               />
             </div>
+            {remaining !== null && (
+              <SurgeClock
+                remaining={remaining}
+                total={clockTotal}
+                bonusKey={bonusKey}
+                bonus={level.bonus}
+              />
+            )}
             <span className="flex shrink-0 items-center gap-1">
               {Array.from({ length: STARS_PER_PART }, (_, i) => (
                 <IconStar
@@ -648,19 +661,12 @@ export default function StationPlayer({
             </div>
           )}
 
-          {remaining !== null && (
-            <SurgeClock
-              remaining={remaining}
-              total={clockTotal}
-              bonusKey={bonusKey}
-              bonus={level.bonus}
-            />
-          )}
-
-          {/* The round sits in the middle of what is left, as large as fits. */}
+          {/* The round sits in the middle of what is left, as large as fits. The line under it
+              counts for a little, so there is less space above than below. */}
+          <div className="min-h-7 grow-[3] basis-0" aria-hidden />
           <div
             ref={round}
-            className={`my-auto pt-7 ${
+            className={`shrink-0 ${
               hasTaskArt(task) ? 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12' : ''
             }`}
           >
@@ -680,7 +686,7 @@ export default function StationPlayer({
             )}
 
             <div>
-              <p className="text-balance text-center font-display text-xl font-bold text-white sm:text-2xl">
+              <p className="text-balance text-center font-display text-xl font-bold text-white sm:text-2xl lg:mb-8">
                 {keepQuotes(promptFor(task))}
               </p>
 
@@ -693,7 +699,6 @@ export default function StationPlayer({
                   answer={task.answer}
                   solved={solved}
                   wrongIds={wrongIds}
-                  attempt={attempt}
                   onPick={pickOption}
                 />
               )}
@@ -705,7 +710,6 @@ export default function StationPlayer({
                   correctCrate={task.correctCrate}
                   solved={solved}
                   wrongIds={wrongIds}
-                  attempt={attempt}
                   onPick={pickCrate}
                 />
               )}
@@ -717,21 +721,19 @@ export default function StationPlayer({
                       task={task}
                       selected={selected}
                       solved={solved}
-                      attempt={attempt}
                       onToggle={toggleTile}
                     />
                   </div>
-                  {!solved && (
-                    <div className="mt-4 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={checkSet}
-                        className="btn btn-primary gap-2 px-7 py-3 text-lg"
-                      >
-                        <IconCheck className="h-5 w-5" /> Check
-                      </button>
-                    </div>
-                  )}
+                  {/* Keeps its place when it goes, so the tiles don't move. */}
+                  <div className={`mt-4 flex justify-center ${solved ? 'invisible' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={checkSet}
+                      className="btn btn-primary gap-2 px-7 py-3 text-lg"
+                    >
+                      <IconCheck className="h-5 w-5" /> Check
+                    </button>
+                  </div>
                 </>
               )}
 
@@ -743,7 +745,6 @@ export default function StationPlayer({
                   answer={task.answer}
                   solved={solved}
                   wrongIds={wrongIds}
-                  attempt={attempt}
                   onPick={pickPrompt}
                 />
               )}
@@ -783,7 +784,7 @@ export default function StationPlayer({
           {/* feedback */}
           <div
             ref={feedback}
-            className="mt-6 min-h-[7.5rem] shrink-0 scroll-mb-4"
+            className="flex min-h-[8.5rem] grow-[3] basis-0 scroll-mb-4 flex-col justify-center pt-6"
             aria-live="polite"
           >
             {solved ? (
@@ -839,6 +840,8 @@ export default function StationPlayer({
               </div>
             )}
           </div>
+          {/* When space is tight, a quarter of it goes under the feedback, off the window's edge. */}
+          <div className="grow basis-0" aria-hidden />
         </div>
       </div>
     </div>

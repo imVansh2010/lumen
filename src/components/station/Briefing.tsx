@@ -59,7 +59,7 @@ export default function Briefing({
         </div>
       </div>
 
-      <div className="mt-6 space-y-3">
+      <div className="mt-6 grid gap-3 lg:grid-cols-2">
         {parts.map((part, i) => {
           const done = i < doneParts
           const earned = earnedByPart[i] ?? 0

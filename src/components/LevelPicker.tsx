@@ -11,8 +11,12 @@ interface Props {
     the map, and any time after from the map's level chip. */
 export default function LevelPicker({ current, onPick, onClose }: Props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-navy-950/95 px-4 py-8">
-      <div className="w-full max-w-4xl animate-fade-in">
+    <div
+      className="absolute inset-0 z-50 flex overflow-y-auto bg-navy-950/95 px-4 py-8"
+      style={{ animation: 'appear 0.4s ease-out' }}
+    >
+      {/* `m-auto` centers it, and still lets a small screen scroll up to the top. */}
+      <div className="m-auto w-full max-w-4xl animate-fade-in">
         <div className="flex flex-col items-center text-center">
           <Bolt mood="happy" size="5.5rem" />
           <h2 className="mt-3 font-display text-3xl font-extrabold text-white sm:text-4xl">

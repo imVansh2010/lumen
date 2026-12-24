@@ -334,6 +334,8 @@ async function build() {
       wires = wiring(lights)
       wire()
       uniforms.uTime.value = PORTRAIT_TIME
+      // Clear air, whatever the last show left behind
+      uniforms.uHaze.value.setScalar(0)
       hide(CENTERS.map((_, other) => Number(other !== d)))
       bridges.visible = false
       for (const m of movers) m.move(PORTRAIT_TIME - wires.on[m.group])

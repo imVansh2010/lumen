@@ -17,7 +17,8 @@ export default function QuickSort({
   const [order] = useState(() => shuffle(task.cards.map((_, i) => i)))
   const [index, setIndex] = useState(0)
   const [flash, setFlash] = useState<0 | 1 | null>(null)
-  const [wrong, setWrong] = useState(false)
+  /** Tries at this card that went into the wrong bin. */
+  const [misses, setMisses] = useState(0)
   const [tally, setTally] = useState<[number, number]>([0, 0])
 
   const card = task.cards[order[Math.min(index, order.length - 1)]]
@@ -25,12 +26,12 @@ export default function QuickSort({
   const drop = (bin: 0 | 1) => {
     if (solved || index >= order.length) return
     if (bin !== card.bin) {
-      setWrong(true)
+      setMisses((n) => n + 1)
       onMistake(card.why)
       return
     }
     sfx.sort()
-    setWrong(false)
+    setMisses(0)
     setFlash(bin)
     setTally((t) => (bin === 0 ? [t[0] + 1, t[1]] : [t[0], t[1] + 1]))
     const next = index + 1
@@ -41,6 +42,8 @@ export default function QuickSort({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Holding a key down would sort every card into the same bin.
+      if (e.repeat) return
       if (e.key === 'ArrowLeft') drop(0)
       if (e.key === 'ArrowRight') drop(1)
     }
@@ -75,12 +78,13 @@ export default function QuickSort({
         <div className="min-h-[11rem]">
           {!done ? (
             <div
-              key={index}
+              // A new key plays the shake again after every miss.
+              key={`${index}-${misses}`}
               className={`flex min-h-[11rem] flex-col items-center justify-center gap-3 rounded-3xl border-2 bg-navy-900/90 p-5 text-center shadow-hud ${
-                wrong ? 'border-danger-500' : 'border-white/30'
+                misses ? 'border-danger-500' : 'border-white/30'
               }`}
               style={{
-                animation: wrong
+                animation: misses
                   ? 'nope 0.45s ease-in-out'
                   : 'belt-drop 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
               }}
@@ -137,7 +141,7 @@ function BinButton({
       disabled={disabled}
       onClick={onClick}
       onAnimationEnd={onFlashEnd}
-      className={`flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl border-2 px-2 py-4 transition-all ${
+      className={`flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl border-2 px-2 py-4 transition-colors ${
         side === 'left'
           ? 'border-glow/50 bg-glow/10 hover:bg-glow/20'
           : 'border-danger-500/60 bg-danger-600/15 hover:bg-danger-600/25'

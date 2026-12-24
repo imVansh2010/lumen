@@ -6,6 +6,8 @@ import { STARS_PER_PART } from '../../game/tasks'
 import { districtLights, type Progress } from '../../game/progress'
 import { LEVELS, LEVEL_ORDER, type Level } from '../../game/difficulty'
 import type { DevScreen, DevStart } from '../../game/dev'
+import { chooseTrack, currentTrack } from '../../game/audio'
+import { TRACKS, type TrackId } from '../../game/music'
 import { IconCross } from '../ui/icons'
 import { DevButton, Group, Note, Pick, Row } from './kit'
 
@@ -218,8 +220,8 @@ function GoTo({ onScreen, onStory, onJump, close }: Props & { close: () => void 
         </Row>
         <Row>
           <DevButton onClick={() => jump('done')}>Results</DevButton>
-          <DevButton onClick={() => jump('fail')} disabled={!part.boss}>
-            Out of lives
+          <DevButton onClick={() => jump('fail')} disabled={!part.boss && !part.surge}>
+            {part.surge ? 'Out of time' : 'Out of lives'}
           </DevButton>
         </Row>
         <Note>Results of a district opened here aren’t saved.</Note>
@@ -288,6 +290,7 @@ function Save({
 }: Props & { close: () => void }) {
   const [stars, setStars] = useState(STARS_PER_PART)
   const [confirm, setConfirm] = useState(false)
+  const [track, setTrack] = useState(currentTrack)
   const setAll = (on: boolean) =>
     STATIONS.forEach((s) => onLights(s.id, on ? sectionsOf(s.id).length : 0, stars))
 
@@ -374,6 +377,23 @@ function Save({
           <DevButton on={!sound} onClick={() => sound && onToggleSound()}>
             Off
           </DevButton>
+        </Row>
+      </Group>
+
+      <Group title="Soundtrack">
+        <Row>
+          {(Object.keys(TRACKS) as TrackId[]).map((id) => (
+            <DevButton
+              key={id}
+              on={track === id}
+              onClick={() => {
+                chooseTrack(id)
+                setTrack(id)
+              }}
+            >
+              {TRACKS[id].name}
+            </DevButton>
+          ))}
         </Row>
       </Group>
 

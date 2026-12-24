@@ -220,8 +220,9 @@ export default function Hotspot({
         ))}
       </Frame>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-white/60">
+      {/* One row from the start, so the text doesn't move when the first clue turns up. */}
+      <div className="mt-4 flex min-h-[2rem] flex-wrap items-center gap-2">
+        <p className="mr-2 text-sm text-white/60">
           {solved
             ? `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
             : level.clueCount && (!task.verdict || called)
@@ -230,20 +231,15 @@ export default function Hotspot({
                 ? `${found.length} found. Tap every clue, then decide.`
                 : `${found.length} found. Keep looking.`}
         </p>
+        {evidence.map((e) => (
+          <span
+            key={e}
+            className="animate-pop-in inline-flex items-center gap-1.5 rounded-full border border-danger-500/60 bg-danger-600/20 px-3 py-1 text-sm text-white"
+          >
+            <IconCheck className="h-3.5 w-3.5 text-danger-400" /> {e}
+          </span>
+        ))}
       </div>
-
-      {evidence.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {evidence.map((e) => (
-            <li
-              key={e}
-              className="animate-pop-in inline-flex items-center gap-1.5 rounded-full border border-danger-500/60 bg-danger-600/20 px-3 py-1 text-sm text-white"
-            >
-              <IconCheck className="h-3.5 w-3.5 text-danger-400" /> {e}
-            </li>
-          ))}
-        </ul>
-      )}
 
       {task.verdict && !solved && (
         <div className="mt-5">

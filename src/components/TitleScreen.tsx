@@ -101,12 +101,12 @@ export default function TitleScreen({
 
   const printed = reduced ? BOOT_LINES : BOOT_LINES.slice(0, lineIndex)
 
-  // Walk down the log once the current line has finished printing.
   // The console is done and only waits for a click: a good moment to build the 3D city.
   useEffect(() => {
     if (ready) warmUpCity()
   }, [ready])
 
+  // Walk down the log once the current line has finished printing.
   useEffect(() => {
     if (reduced || !done || lineIndex >= lastLine) return
     const id = window.setTimeout(() => setLineIndex((i) => i + 1), LINE_GAP_MS)
@@ -115,21 +115,21 @@ export default function TitleScreen({
 
   // One sharp console blip per revealed character while the log prints.
   useEffect(() => {
-    if (!sound || reduced || done) return
+    if (reduced || done) return
     sfx.consoleKey()
-  }, [shown, sound, reduced, done])
+  }, [shown, reduced, done])
 
   // Hush the music bed under the log so the keystrokes read clearly, then let it
   // swell back the moment the last line lands.
   useEffect(() => {
-    if (!sound || reduced) return
+    if (reduced) return
     if (ready) {
       clearHush()
       return
     }
     hushMusic()
     return () => clearHush()
-  }, [ready, sound, reduced])
+  }, [ready, reduced])
 
   return (
     <div className="relative h-full w-full overflow-hidden">

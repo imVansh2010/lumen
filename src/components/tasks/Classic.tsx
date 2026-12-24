@@ -80,17 +80,15 @@ export function SetTiles({
   task,
   selected,
   solved,
-  attempt,
   onToggle,
 }: {
   task: CleanSetTask
   selected: number[]
   solved: boolean
-  attempt: number
   onToggle: (i: number) => void
 }) {
   return (
-    <div key={attempt} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {task.options.map((o, i) => {
         const picked = selected.includes(i)
         const revealed = solved && task.oddOnes.includes(i)
@@ -102,7 +100,7 @@ export function SetTiles({
             onClick={() => onToggle(i)}
             aria-pressed={picked}
             aria-label={o.name}
-            className={`flex min-h-[7rem] flex-col items-center justify-center gap-1 rounded-3xl border-2 px-2 py-3 transition-all ${
+            className={`flex min-h-[7rem] flex-col items-center justify-center gap-1 rounded-3xl border-2 px-2 py-3 transition ${
               revealed
                 ? 'border-danger-500 bg-danger-600/25 opacity-70'
                 : picked
@@ -111,7 +109,7 @@ export function SetTiles({
             }`}
           >
             <EmojiGlyph emoji={o.emoji} className={`h-11 w-11 ${revealed ? 'grayscale' : ''}`} />
-            <span className="px-1 text-center text-xs font-bold leading-tight text-white/85">
+            <span className="px-1 text-center text-sm font-bold leading-tight text-white/85">
               {o.name}
             </span>
             {picked && !solved && <IconCheck className="h-4 w-4 text-white" />}
@@ -131,14 +129,12 @@ export function OptionChoices({
   answer,
   solved,
   wrongIds,
-  attempt,
   onPick,
 }: {
   options: string[]
   answer: string
   solved: boolean
   wrongIds: string[]
-  attempt: number
   onPick: (option: string) => void
 }) {
   // The parent gives this component a new key for every task and run, so this
@@ -147,7 +143,6 @@ export function OptionChoices({
 
   return (
     <div
-      key={attempt}
       className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
         order.some((o) => o.length > LONG) ? '' : 'grid-cols-2'
       }`}
@@ -159,14 +154,14 @@ export function OptionChoices({
           <button
             key={option}
             type="button"
-            disabled={solved}
+            disabled={solved || isWrong}
             onClick={() => onPick(option)}
             aria-label={option}
             className={`btn font-body min-h-[4rem] text-balance px-5 py-3 text-base sm:text-lg ${
               isRight
                 ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
+                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white disabled:opacity-100'
                   : 'btn-ghost'
             }`}
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
@@ -184,14 +179,12 @@ export function CrateChoices({
   correctCrate,
   solved,
   wrongIds,
-  attempt,
   onPick,
 }: {
   crates: string[]
   correctCrate: number
   solved: boolean
   wrongIds: string[]
-  attempt: number
   onPick: (index: number) => void
 }) {
   // Crate order is shuffled too, while each crate keeps its own identity.
@@ -199,7 +192,6 @@ export function CrateChoices({
 
   return (
     <div
-      key={attempt}
       className={`mt-6 grid gap-3 sm:mt-7 sm:gap-4 ${
         crates.length === 3 ? 'sm:grid-cols-3 lg:grid-cols-1' : 'sm:grid-cols-2'
       }`}
@@ -212,14 +204,14 @@ export function CrateChoices({
           <button
             key={crate}
             type="button"
-            disabled={solved}
+            disabled={solved || isWrong}
             onClick={() => onPick(crateIndex)}
             aria-label={`Sort into ${crate}`}
             className={`btn min-h-[5rem] flex-col gap-1 px-4 py-3 text-xl ${
               isRight
                 ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white'
+                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white disabled:opacity-100'
                   : 'btn-ghost'
             }`}
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
@@ -242,7 +234,6 @@ export function PromptChoices({
   answer,
   solved,
   wrongIds,
-  attempt,
   onPick,
 }: {
   a: string
@@ -250,7 +241,6 @@ export function PromptChoices({
   answer: 'A' | 'B'
   solved: boolean
   wrongIds: string[]
-  attempt: number
   onPick: (key: 'A' | 'B') => void
 }) {
   // A random left/right order each run; the A/B labels stay with their prompt,
@@ -258,7 +248,7 @@ export function PromptChoices({
   const [order] = useState<('A' | 'B')[]>(() => (Math.random() < 0.5 ? ['A', 'B'] : ['B', 'A']))
 
   return (
-    <div key={attempt} className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
+    <div className="mt-6 grid gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-2">
       {order.map((key) => {
         const isWrong = wrongIds.includes(key)
         const isRight = solved && answer === key
@@ -267,10 +257,10 @@ export function PromptChoices({
           <button
             key={key}
             type="button"
-            disabled={solved}
+            disabled={solved || isWrong}
             onClick={() => onPick(key)}
             aria-label={`Prompt ${key}: ${text}`}
-            className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-all sm:p-5 ${
+            className={`flex flex-col items-start gap-2 rounded-3xl border-2 p-4 text-left transition-colors sm:p-5 ${
               isRight
                 ? 'border-white bg-white text-navy-950'
                 : isWrong
@@ -347,7 +337,7 @@ export function StepOrder({
               onClick={() => toggle(step)}
               aria-pressed={position >= 0}
               aria-label={task.steps[step]}
-              className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+              className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors ${
                 position >= 0
                   ? 'border-white bg-white/15'
                   : 'border-white/20 bg-white/5 hover:border-white/50 hover:bg-white/10'

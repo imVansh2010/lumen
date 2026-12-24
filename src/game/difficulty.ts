@@ -6,9 +6,10 @@
    Tuning notes (measured with a script over every part, December 2026):
    - Text is written at about a 6th-7th grade reading level, so the level
      changes the pressure, not the reading.
-   - Timed parts need roughly 155s (Clean the Data) and 175s (Pattern Hunter)
-     for a slow reader at 130 words a minute. Rookie gets about 40% extra,
-     Expert has to read at about 200 words a minute.
+   - The clock stops between rounds, and right answers add time. Running out
+     means starting the part again. Timed parts take about two minutes at an
+     average 200 words a minute, which is what Pro gets. Rookie has room for
+     a slow reader (130), and Expert has to know the material.
    - Check-Ins are 6-7 rounds. Five lives made them nearly impossible to lose,
      so Rookie has four. Expert's two lives mean two careless taps end it. */
 

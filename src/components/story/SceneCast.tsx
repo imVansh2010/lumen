@@ -11,14 +11,12 @@ interface Props {
   boltMood: Mood
   activeSpeaker: string
   fx: BeatFx[]
-  /** Lit lights per district, so the district map reflects real progress. */
-  lights: number[]
 }
 
 function CharacterSpot({ active, children }: { active: boolean; children: ReactNode }) {
   return (
     <div
-      className="relative transition-all duration-500"
+      className="relative transition-[transform,filter] duration-500"
       style={{
         transform: active ? 'scale(1.04)' : 'scale(0.94)',
         filter: active ? 'none' : 'brightness(0.72)',
@@ -35,14 +33,7 @@ function CharacterSpot({ active, children }: { active: boolean; children: ReactN
   )
 }
 
-export default function SceneCast({
-  visual,
-  echoMood,
-  boltMood,
-  activeSpeaker,
-  fx,
-  lights,
-}: Props) {
+export default function SceneCast({ visual, echoMood, boltMood, activeSpeaker, fx }: Props) {
   const echoActive = activeSpeaker === 'echo'
   const boltActive = activeSpeaker === 'bolt' || activeSpeaker === 'trainer'
   const showBolt = ['shop', 'meetBolt', 'plan', 'map'].includes(visual)
@@ -50,11 +41,10 @@ export default function SceneCast({
   const showGrid = visual === 'blackout' || visual === 'plan' || visual === 'map'
   const roomScene = !['city', 'festival', 'chaos', 'blackout'].includes(visual)
 
+  // The story is set before the first station, so its lights stay out on a replay too.
   return (
     <div className="flex w-full flex-col items-center justify-center gap-1 sm:gap-3">
-      {showGrid && (
-        <PowerGrid lights={lights} shutdown={visual === 'blackout' && fx.includes('blackout')} />
-      )}
+      {showGrid && <PowerGrid shutdown={visual === 'blackout' && fx.includes('blackout')} />}
 
       <div
         className={`cast-row relative flex origin-bottom items-end justify-center gap-8 px-4 sm:gap-20 ${
@@ -75,7 +65,7 @@ export default function SceneCast({
              bumping the lift raises her through every scene Bolt appears in. */
           <div className={roomScene ? 'translate-y-[-2.75rem]' : ''}>
             <CharacterSpot active={echoActive}>
-              <EchoOrb mood={echoMood} size={visual === 'chaos' ? '8.25rem' : '7.625rem'} />
+              <EchoOrb mood={echoMood} size="7.625rem" />
             </CharacterSpot>
           </div>
         )}

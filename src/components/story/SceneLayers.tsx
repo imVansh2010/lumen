@@ -13,8 +13,6 @@ interface Props {
   fx: BeatFx[]
   /** Current beat id, for the bad uploads that appear one by one. */
   beatId: string
-  /** Lit areas per district, from saved progress. */
-  lights: number[]
   /** Reduced motion. */
   still: boolean
 }
@@ -22,40 +20,42 @@ interface Props {
 /** Seconds until district `d` lights up, once the launch clouds have parted. */
 const wakeAt = (d: number) => 0.9 + d * 0.32
 
-/** The title leaves the city dark. It lights up when the story opens, and stays lit when
-    somebody comes back to it from a later scene. */
-function OpeningCity({ opening, still }: { opening: boolean; still: boolean }) {
-  const [wake] = useState(opening)
+/** The lit city, shared by every scene before the blackout, so it holds still while what is
+    in front of it changes. The title leaves the city dark. It lights up when the story opens,
+    and stays lit when somebody comes back to it from a later scene. */
+function LitCity({ visual, fx, beatId, still }: Props) {
+  const [wake] = useState(beatId === BEATS[0].id)
   return (
-    <Skyline
-      lights={FULL_POWER}
-      before={wake ? NO_POWER : FULL_POWER}
-      at={wake ? wakeAt : undefined}
-      still={still}
-    />
+    <>
+      <Skyline
+        lights={FULL_POWER}
+        before={wake ? NO_POWER : FULL_POWER}
+        at={wake ? wakeAt : undefined}
+        still={still}
+      />
+      {visual !== 'city' && (
+        <div
+          className={`absolute inset-0 transition-[opacity,visibility] duration-1000 ${
+            visual === 'festival' ? '' : 'invisible opacity-0'
+          }`}
+        >
+          <UploadStream />
+        </div>
+      )}
+      {fx.includes('confetti') && <Confetti />}
+      {visual === 'chaos' && <BadUploads beatId={beatId} />}
+    </>
   )
 }
 
 /** The backdrop of a story scene and whatever is moving in it. */
-export default function SceneLayers({ visual, fx, beatId, lights, still }: Props) {
+export default function SceneLayers(props: Props) {
+  const { visual, fx, still } = props
   switch (visual) {
     case 'city':
-      return <OpeningCity opening={beatId === BEATS[0].id} still={still} />
     case 'festival':
-      return (
-        <>
-          <Skyline lights={FULL_POWER} />
-          <UploadStream />
-          {fx.includes('confetti') && <Confetti />}
-        </>
-      )
     case 'chaos':
-      return (
-        <>
-          <Skyline lights={FULL_POWER} />
-          <BadUploads beatId={beatId} />
-        </>
-      )
+      return <LitCity {...props} />
     case 'blackout':
       // The first blackout beat starts with the city lit and cuts it district by
       // district; the beats after it stay dark.
@@ -71,6 +71,6 @@ export default function SceneLayers({ visual, fx, beatId, lights, still }: Props
         <Skyline lights={NO_POWER} />
       )
     default:
-      return <RepairBay lights={lights} />
+      return <RepairBay />
   }
 }

@@ -26,6 +26,13 @@ export const IconArrow = ({ dir = 'right', ...p }: P & { dir?: 'left' | 'right' 
   </svg>
 )
 
+export const IconClock = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
+    <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="2" />
+    <path d="M12 9v4l2.5 2M9.5 2h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+)
+
 export const IconChevron = (p: P) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
     <path

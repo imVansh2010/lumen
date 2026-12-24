@@ -43,7 +43,7 @@ export default function TaskArt({ task }: { task: Task }) {
     const label = task.kind === 'fixLabel' ? task.badLabel : task.label
     return (
       <img
-        src={task.image}
+        src={import.meta.env.BASE_URL + task.image}
         alt={`Sample photo tagged “${label}”`}
         className={`${FRAME} aspect-[3/2] object-cover`}
         draggable={false}

@@ -98,11 +98,7 @@ export default function PowerGrid({
         variant === 'overlay' ? 'max-w-3xl px-1 sm:px-4' : 'max-w-3xl px-1'
       }`}
     >
-      {/* Re-mounting on every shutdown replays the per-district flicker animation. */}
-      <div
-        key={`grid-${shutdown}`}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
-      >
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {STATIONS.map((s, i) => {
           const total = bulbsForDistrict(s.id)
           const lit = litFor(i, total)

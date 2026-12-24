@@ -1,3 +1,4 @@
+import { NO_POWER } from './city/shows'
 import Skyline from './skyline/Skyline'
 
 /* The repair bay on the ground deck, where Bolt wakes up. */
@@ -91,7 +92,7 @@ function PartsShelf() {
   )
 }
 
-export function RepairBay({ lights }: { lights: number[] }) {
+export function RepairBay() {
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden>
       <div className="absolute inset-0 bg-gradient-to-b from-[#0B1836] via-[#0A1530] to-navy-950" />
@@ -120,9 +121,9 @@ export function RepairBay({ lights }: { lights: number[] }) {
       <ToolBoard />
       <PartsShelf />
 
-      {/* The real city, as dark or as lit as the player has made it. */}
+      {/* The city after the blackout. */}
       <div className="room-window">
-        <Skyline lights={lights} zoom={2.1} />
+        <Skyline lights={NO_POWER} zoom={2.1} />
       </div>
 
       <Lamp />

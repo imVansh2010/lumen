@@ -97,15 +97,23 @@
   .btn-primary {
     @apply bg-white text-navy-950;
   }
+  .btn-primary:hover:not(:disabled) {
+    background: #dbe9ff;
+  }
+  .btn-ghost {
+    @apply border-white/20 bg-white/5 text-white/80;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    @apply border-white/40 bg-white/10 text-white;
+  }
+
   /* Emails, posts and notes: an off-white page with one solid edge. */
   .paper {
     @apply text-navy-950;
     background: #e4e9f1;
     border: 2px solid #a9b6c9;
   }
-  .btn-primary:hover:not(:disabled) {
-    background: #dbe9ff;
-  }
+
   /* ---- Title button ----------------------------------------------------
      A dim outline while the boot log prints. When the log is done a white
      fill wipes across it once, and from then on it is a plain solid button. */
@@ -162,13 +170,6 @@
       linear-gradient(#9cc8ff, #9cc8ff) 0 48% / 100% 2px no-repeat,
       linear-gradient(#ef4444, #ef4444) 0 81% / 100% 5px no-repeat;
     animation: glitch-tear 0.7s steps(1);
-  }
-
-  .btn-ghost {
-    @apply border-white/20 bg-white/5 text-white/80;
-  }
-  .btn-ghost:hover:not(:disabled) {
-    @apply border-white/40 bg-white/10 text-white;
   }
 
   /* ---- Dialogue box ----------------------------------------------------
@@ -398,7 +399,7 @@
   }
 }
 
-/* A district's card stutters twice, then stays dim. */
+/* A district's card stutters twice while its colors go dark. */
 @keyframes district-cut {
   0%,
   10%,
@@ -411,26 +412,52 @@
   38% {
     opacity: 0.45;
   }
-  48% {
-    opacity: 0.9;
-  }
+  48%,
   100% {
+    opacity: 1;
+  }
+}
+
+/* The sky turns red as the bad uploads arrive, and stays that way */
+@keyframes alert-in {
+  from {
+    opacity: 0;
+  }
+  to {
     opacity: 0.5;
   }
 }
 
-/* Red alert pulse for the chaos */
-@keyframes alert-pulse {
-  0%,
-  100% {
+/* A bad upload drifts up into its place. It is solid well before it stops moving. */
+@keyframes card-in {
+  from {
     opacity: 0;
+    transform: translateY(2.5rem) scale(0.94);
   }
-  50% {
-    opacity: 0.55;
+  55%,
+  to {
+    opacity: 1;
   }
 }
 
-/* A district powers down, left to right, one light at a time */
+/* Seconds won back, under the clock */
+@keyframes bonus-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  20%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+/* The bulbs of a district coming on or going out, one after the other */
 @keyframes bulb-on {
   0% {
     opacity: 0.15;
@@ -592,8 +619,7 @@
 
 /* ---------------------------------------------------------------------------
    Relight: a district getting its power back. Only opacity and transform
-   move here, so the browser never has to redraw the city. The windows and
-   everything in the sky are drawn on canvases (see PowerUp and SkyShow).
+   move here, so the browser never has to redraw the city.
    --------------------------------------------------------------------------- */
 @keyframes power-rise {
   from {
@@ -875,7 +901,6 @@
   }
 }
 
-/* "Lumen is back" fades up while the city lights, then makes room */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

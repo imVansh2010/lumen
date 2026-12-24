@@ -85,7 +85,7 @@ export default function DebugPrompt({
                   type="button"
                   disabled={solved || wrong}
                   onClick={() => pickFix(f)}
-                  className={`rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                  className={`rounded-2xl border-2 px-4 py-3 text-left transition-colors ${
                     right
                       ? 'border-white bg-white text-navy-950'
                       : wrong

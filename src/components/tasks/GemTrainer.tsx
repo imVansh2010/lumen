@@ -105,7 +105,7 @@ export default function GemTrainer({
                 disabled={solved || Boolean(results)}
                 onClick={() => toggle(i)}
                 aria-pressed={on}
-                className={`grid aspect-square place-items-center rounded-2xl border-2 transition-all ${
+                className={`grid aspect-square place-items-center rounded-2xl border-2 transition-colors ${
                   on
                     ? 'border-white bg-white/20'
                     : 'border-white/15 bg-white/5 hover:border-white/50'

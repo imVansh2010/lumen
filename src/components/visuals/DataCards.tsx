@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
 /* The things people send Echo. Drawn small, so each one has to read at a glance
@@ -237,20 +237,32 @@ const BAD_UPLOADS: { art: Art; caption: string; slot: string; tilt: number }[] =
 /** How many bad uploads the story has named by each beat. */
 const REVEALED: Record<string, number> = { 'c3-1': 3 }
 
+/** Seconds until card `i` fades in. The last one waits for its own line, unless the scene
+    opened on that line and all four come in together. */
+const cardDelay = (i: number, openedOn: string) =>
+  i === 3 && openedOn === 'c3-1' ? 0.7 : 0.7 + i * 0.6
+
 export function BadUploads({ beatId }: { beatId: string }) {
+  const [openedOn] = useState(beatId)
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       <div
         className="absolute inset-0"
         style={{
           background: 'radial-gradient(circle at 50% 24%, rgba(239,68,68,0.38), transparent 60%)',
-          animation: 'alert-pulse 2.8s ease-in-out infinite',
+          animation: 'alert-in 2.4s ease-in-out both',
         }}
       />
-      {BAD_UPLOADS.slice(0, REVEALED[beatId] ?? BAD_UPLOADS.length).map((u) => (
+      {BAD_UPLOADS.slice(0, REVEALED[beatId] ?? BAD_UPLOADS.length).map((u, i) => (
         // The tilt sits on the outer box, so the entrance can't overwrite it.
         <div key={u.art} className={`absolute ${u.slot}`} style={{ rotate: `${u.tilt}deg` }}>
-          <div className="w-28 animate-fade-in rounded-xl border border-danger-500/70 bg-navy-900 p-1.5 sm:w-40 sm:p-2">
+          <div
+            className="w-28 rounded-xl border border-danger-500/70 bg-navy-900 p-1.5 sm:w-40 sm:p-2"
+            style={{
+              willChange: 'transform, opacity',
+              animation: `card-in 1.4s cubic-bezier(0.22, 1, 0.36, 1) ${cardDelay(i, openedOn)}s both`,
+            }}
+          >
             <Picture art={u.art} />
             <p className="mt-1.5 text-left text-sm leading-tight text-white/90 sm:text-base">
               {u.caption}

@@ -24,8 +24,6 @@ interface Props {
   part: number
   starsEarned: number
   starsPossible: number
-  /** The surge clock hit zero before the part was finished. */
-  surgeLost?: boolean
   nextPartTitle?: string
   nextDifficulty?: string
   nextSurge?: boolean
@@ -37,7 +35,7 @@ interface Props {
 
 function nextNote(boss: boolean, surge: boolean): string {
   if (boss) return 'Face the glitch. Every mistake costs a life.'
-  if (surge) return 'This part is timed. Every right answer adds a few seconds.'
+  if (surge) return 'This part is timed. Finish before the clock runs out.'
   return 'This part is a little harder.'
 }
 
@@ -55,7 +53,6 @@ export default function RelightCeremony({
   part,
   starsEarned,
   starsPossible,
-  surgeLost = false,
   nextPartTitle,
   nextDifficulty,
   nextSurge = false,
@@ -119,11 +116,7 @@ export default function RelightCeremony({
         ? { animation: `${name} ${duration}s ease-out ${delay}s both` }
         : { visibility: 'hidden' }
 
-  const headline = surgeLost
-    ? 'Out of time'
-    : whole
-      ? `${district} is back online`
-      : places[newBulb]
+  const headline = whole ? `${district} is back online` : places[newBulb]
 
   return (
     <div
@@ -153,11 +146,6 @@ export default function RelightCeremony({
         >
           {headline}
         </h2>
-        {surgeLost && (
-          <p className="mt-2 max-w-md text-danger-400" style={enter('rise-in', times.text + 0.2)}>
-            The light still comes on. Replay this part later to win back the stars.
-          </p>
-        )}
 
         {/* the district's bulbs, with the new one igniting */}
         <div

@@ -8,7 +8,7 @@ interface FixLabelTask {
   kind: 'fixLabel'
   id: string
   emoji: string
-  /** A real photo of the sample. Falls back to the emoji when absent. */
+  /** A real photo of the sample, in public/. Falls back to the emoji when absent. */
   image?: string
   /** The wrong label Echo ended up with. */
   badLabel: string
@@ -24,7 +24,7 @@ interface SortCrateTask {
   kind: 'sortCrate'
   id: string
   emoji: string
-  /** A real photo of the sample. Falls back to the emoji when absent. */
+  /** A real photo of the sample, in public/. Falls back to the emoji when absent. */
   image?: string
   /** What the sloppy label claims. Sometimes true, sometimes not. */
   label: string
@@ -37,7 +37,7 @@ interface SortCrateTask {
 export interface CleanSetTask {
   kind: 'cleanSet'
   id: string
-  label: string
+  question: string
   options: { emoji: string; name: string }[]
   /** Every example that does NOT belong in this set. */
   oddOnes: number[]
@@ -380,8 +380,6 @@ export function hasTaskArt(task: Task): boolean {
 /** Big prompt shown above the choices. */
 export function promptFor(task: Task): string {
   switch (task.kind) {
-    case 'cleanSet':
-      return `Which of these aren’t ${task.label.toLowerCase()}? Tap them.`
     case 'debugPrompt':
       return 'The reply isn’t what you wanted. Which part of the prompt is the problem?'
     default:

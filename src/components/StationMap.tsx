@@ -96,7 +96,7 @@ export default function StationMap({
   unlockAll = false,
 }: Props) {
   const lightsOn = totalLights(progress)
-  const portraits = usePortraits(lightArray(progress), 360, 400)
+  const portraits = usePortraits(lightArray(progress))
   const lightsTotal = totalLightsPossible()
   // Wiping every light is destructive, so the control asks once before it
   // does anything — a click-to-confirm is enough for a local save.
@@ -157,7 +157,7 @@ export default function StationMap({
         <div className="grid gap-5 sm:grid-cols-2 lg:gap-7 [@media(max-height:680px)]:gap-5 md:auto-rows-fr lg:grid-cols-3 md:landscape:grid-cols-3">
           {STATIONS.map((s, index) => {
             const total = sectionCount(s.id)
-            const lights = Math.max(districtLights(progress, s.id), 0)
+            const lights = districtLights(progress, s.id)
             const earned = unlockAll || stationUnlocked(progress, s.id)
             const built = total > 0
             const unlocked = earned && built
@@ -168,7 +168,7 @@ export default function StationMap({
             const action = online
               ? 'Play again'
               : started
-                ? `Continue part ${Math.min(lights + 1, total)}`
+                ? `Continue part ${lights + 1}`
                 : 'Start here'
 
             return (
@@ -181,7 +181,7 @@ export default function StationMap({
                 // `backwards`, so the finished entrance lets go of `transform`
                 // and the hover lift can use it.
                 style={{ animation: `rise-in 0.5s ease-out ${0.08 + index * 0.07}s backwards` }}
-                className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 px-7 py-6 text-left [@media(max-height:680px)]:py-5 transition-all ${
+                className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 px-7 py-6 text-left [@media(max-height:680px)]:py-5 transition ${
                   unlocked
                     ? online
                       ? 'border-glow/60 bg-navy-800/90 hover:-translate-y-1 hover:bg-navy-700/95'
