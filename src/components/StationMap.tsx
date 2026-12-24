@@ -15,7 +15,6 @@ import type { LevelRules } from '../game/difficulty'
 import { SCAN, type ScanRecord } from '../game/scan'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
 import { usePortraits } from './visuals/city/usePortraits'
-import TestBar from './TestBar'
 import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
@@ -32,10 +31,8 @@ interface Props {
   onOpenStation: (id: number) => void
   onReplayIntro: () => void
   onResetProgress: () => void
-  /** Test tools: open every district regardless of progress. */
+  /** Dev tools: open every district regardless of progress. */
   unlockAll?: boolean
-  /** Test tools: finish a district without playing it. Turns the button on. */
-  onSkipStation?: (id: number) => void
 }
 
 const chip =
@@ -97,18 +94,16 @@ export default function StationMap({
   onReplayIntro,
   onResetProgress,
   unlockAll = false,
-  onSkipStation,
 }: Props) {
   const lightsOn = totalLights(progress)
   const portraits = usePortraits(lightArray(progress), 360, 400)
   const lightsTotal = totalLightsPossible()
-  const nextStation = STATIONS.find((s) => districtLights(progress, s.id) < sectionCount(s.id))
   // Wiping every light is destructive, so the control asks once before it
   // does anything — a click-to-confirm is enough for a local save.
   const [confirmReset, setConfirmReset] = useState(false)
 
   return (
-    <div className="flex min-h-full w-full flex-col px-4 py-7 sm:px-10">
+    <div className="flex min-h-full w-full flex-col px-4 py-7 max-lg:pb-20 sm:px-10">
       {/* Fits a laptop screen without scrolling, with open space around it. */}
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
@@ -303,17 +298,6 @@ export default function StationMap({
             >
               Reset station progress
             </button>
-          )}
-
-          {onSkipStation && nextStation && (
-            <TestBar
-              actions={[
-                {
-                  label: `Skip station ${nextStation.id}`,
-                  onClick: () => onSkipStation(nextStation.id),
-                },
-              ]}
-            />
           )}
         </div>
       </div>

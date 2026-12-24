@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Mood } from '../../story/types'
 import { STATIONS } from '../../story/districts'
 import { maxStars, sectionsOf } from '../../game/stations'
@@ -10,7 +11,7 @@ import { sfx } from '../../game/audio'
 import { useFitRound } from '../../hooks/useFitRound'
 import type { DevStart } from '../../game/dev'
 import { BOLT_IDLE, BOLT_SOLVED, BOSS_HIT, MISS, PRAISE, lineFor } from '../../game/reactions'
-import TestBar from '../TestBar'
+import StationTools from '../dev/StationTools'
 import Briefing from './Briefing'
 import { GlitchBar, SurgeClock } from './PlayHud'
 import StationResults from './StationResults'
@@ -57,10 +58,10 @@ interface Props {
   level: LevelRules
   onBack: () => void
   onSectionComplete: (stationId: number, sectionIndex: number, stars: number) => void
-  /** Test tools: open straight into a part, round or reward screen. */
+  /** Dev tools: open straight into a part, round or reward screen. */
   start?: DevStart
-  /** Test tools: finish this station and leave. Turns the skip buttons on. */
-  onSkipStation?: () => void
+  /** Dev tools: where the controls for this station go while the panel is open. */
+  toolsSlot?: HTMLElement | null
 }
 
 /** Short quotes like “a wasp” stay on one line. */
@@ -74,20 +75,20 @@ export default function StationPlayer({
   onBack,
   onSectionComplete,
   start: devStart,
-  onSkipStation,
+  toolsSlot,
 }: Props) {
   const station = STATIONS.find((s) => s.id === stationId) ?? STATIONS[0]
   const sections = sectionsOf(stationId)
   const starsPossible = maxStars(stationId)
 
-  // A run that started from a test-panel jump never touches the save.
+  // A run that started from a dev tools jump never touches the save.
   const recordPart = devStart ? undefined : onSectionComplete
   const [phase, setPhase] = useState<Phase>(devStart?.phase ?? 'brief')
   const [sectionIndex, setSectionIndex] = useState(devStart?.section ?? 0)
   const [taskIndex, setTaskIndex] = useState(devStart?.task ?? 0)
   const [partSlips, setPartSlips] = useState(0)
   const [sectionStarsEarned, setSectionStarsEarned] = useState(
-    devStart && devStart.phase !== 'play' ? 3 : 0,
+    devStart?.phase === 'relight' || devStart?.phase === 'done' ? STARS_PER_PART : 0,
   )
   const [results, setResults] = useState<Record<number, number>>({})
   const [solved, setSolved] = useState(false)
@@ -291,25 +292,33 @@ export default function StationPlayer({
     }
   }
 
-  const nextTask = () => {
-    if (taskIndex < taskCount - 1) {
-      sfx.click()
-      if (pausedLeft !== null) {
-        setClockEnd(Date.now() + pausedLeft)
-        setNow(Date.now())
-        setPausedLeft(null)
-      }
-      setTaskIndex((t) => t + 1)
-      clearTaskState()
-      return
-    }
-    const earned = starsFor(partSlips, level)
+  const resumeClock = () => {
+    if (pausedLeft === null) return
+    setClockEnd(Date.now() + pausedLeft)
+    setNow(Date.now())
+    setPausedLeft(null)
+  }
+
+  const goToRound = (index: number) => {
+    sfx.click()
+    resumeClock()
+    setTaskIndex(index)
+    clearTaskState()
+  }
+
+  const finishPart = (index: number, earned: number) => {
+    setSectionIndex(index)
     setSectionStarsEarned(earned)
-    setResults((r) => ({ ...r, [sectionIndex]: earned }))
-    recordPart?.(stationId, sectionIndex, earned)
+    setResults((r) => ({ ...r, [index]: earned }))
+    recordPart?.(stationId, index, earned)
     sfx.success()
     setClockEnd(null)
     setPhase('relight')
+  }
+
+  const nextTask = () => {
+    if (taskIndex < taskCount - 1) goToRound(taskIndex + 1)
+    else finishPart(sectionIndex, starsFor(partSlips, level))
   }
 
   const afterRelight = () => {
@@ -384,35 +393,66 @@ export default function StationPlayer({
 
   const mistake = (message: string) => registerMistake('', message)
 
-  /** Test tools: win the current part and go straight to the next one. */
-  const skipPart = () => {
-    const index = phase === 'brief' ? Math.min(doneParts, sections.length - 1) : sectionIndex
-    recordPart?.(stationId, index, STARS_PER_PART)
-    setResults((r) => ({ ...r, [index]: STARS_PER_PART }))
-    if (index + 1 < sections.length) beginPart(index + 1)
-    else {
-      setSectionIndex(index)
-      setClockEnd(null)
-      setPhase('done')
-    }
+  /* Dev tools. On the briefing they work on the part that comes next. */
+  const toolsPart = phase === 'brief' ? Math.min(doneParts, sections.length - 1) : sectionIndex
+
+  const finishDistrict = () => {
+    sections.forEach((_, i) => recordPart?.(stationId, i, STARS_PER_PART))
+    setResults(Object.fromEntries(sections.map((_, i) => [i, STARS_PER_PART])))
+    setSectionIndex(sections.length - 1)
+    setSectionStarsEarned(STARS_PER_PART)
+    setClockEnd(null)
+    setPhase('done')
   }
 
-  const testBar = onSkipStation && (
-    <TestBar
-      actions={[
-        ...(phase === 'play'
-          ? [
-              {
-                label: solved ? 'Next round' : 'Solve round',
-                onClick: () => (solved ? nextTask() : succeed()),
-              },
-            ]
-          : []),
-        { label: 'Skip part', onClick: skipPart },
-        { label: 'Skip station', onClick: onSkipStation },
-      ]}
-    />
-  )
+  const where = {
+    brief: 'Briefing',
+    play: `Round ${taskIndex + 1} of ${taskCount} (${task.kind})`,
+    relight: 'Lights coming on',
+    fail: 'Out of lives',
+    done: 'Results',
+  }[phase]
+
+  const tools =
+    toolsSlot &&
+    createPortal(
+      <StationTools
+        district={station.name}
+        part={`Part ${toolsPart + 1}: ${sections[toolsPart].title}`}
+        where={where}
+        saved={recordPart !== undefined}
+        playing={phase === 'play'}
+        solved={solved}
+        onPrevious={phase === 'play' && taskIndex > 0 ? () => goToRound(taskIndex - 1) : undefined}
+        onSolve={succeed}
+        onNext={nextTask}
+        onRestart={() => beginPart(toolsPart)}
+        onFinishPart={(stars) => finishPart(toolsPart, stars)}
+        onFinishDistrict={finishDistrict}
+        onLoseLife={
+          phase === 'play' && section.boss
+            ? () => registerMistake('', 'The dev tools took a life.')
+            : undefined
+        }
+        clock={
+          phase === 'play' && remaining !== null
+            ? {
+                paused: pausedLeft !== null && !solved,
+                onPause: () => (pausedLeft === null ? setPausedLeft(remaining) : resumeClock()),
+                onAdd: () => {
+                  setClockEnd((end) => (end === null ? end : end + 30_000))
+                  setPausedLeft((left) => (left === null ? left : left + 30_000))
+                },
+                onEnd: () => {
+                  setPausedLeft(null)
+                  setClockEnd(Date.now())
+                },
+              }
+            : undefined
+        }
+      />,
+      toolsSlot,
+    )
 
   const boltLine = solved
     ? lineFor(BOLT_SOLVED, task.id)
@@ -439,9 +479,9 @@ export default function StationPlayer({
 
   if (phase === 'brief') {
     return (
-      <div className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
+      <div className="flex min-h-full w-full flex-col px-4 py-6 max-lg:pb-20 sm:px-8">
         <div className="m-auto w-full max-w-[80rem]">
-          {testBar && <div className="mb-4">{testBar}</div>}
+          {tools}
           <Briefing
             stationName={station.name}
             lesson={station.lesson}
@@ -464,6 +504,7 @@ export default function StationPlayer({
   if (phase === 'fail') {
     return (
       <div className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
+        {tools}
         <div className="m-auto w-full max-w-2xl animate-fade-in text-center">
           <div className="flex justify-center">
             <EchoOrb mood="glitch" size="7rem" />
@@ -499,43 +540,49 @@ export default function StationPlayer({
   if (phase === 'relight') {
     const next = sections[sectionIndex + 1]
     return (
-      <RelightCeremony
-        district={station.name}
-        places={station.places}
-        districtIndex={STATIONS.indexOf(station)}
-        lights={lightsByDistrict}
-        lit={lightsNow}
-        lightCount={sections.length}
-        part={sectionIndex + 1}
-        starsEarned={sectionStarsEarned}
-        starsPossible={STARS_PER_PART}
-        surgeLost={surgeLost}
-        nextPartTitle={next?.title}
-        nextDifficulty={next?.difficulty}
-        nextSurge={Boolean(next?.surge)}
-        nextBoss={Boolean(next?.boss)}
-        nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
-        onContinue={afterRelight}
-        onBack={onBack}
-      />
+      <>
+        {tools}
+        <RelightCeremony
+          district={station.name}
+          places={station.places}
+          districtIndex={STATIONS.indexOf(station)}
+          lights={lightsByDistrict}
+          lit={lightsNow}
+          lightCount={sections.length}
+          part={sectionIndex + 1}
+          starsEarned={sectionStarsEarned}
+          starsPossible={STARS_PER_PART}
+          surgeLost={surgeLost}
+          nextPartTitle={next?.title}
+          nextDifficulty={next?.difficulty}
+          nextSurge={Boolean(next?.surge)}
+          nextBoss={Boolean(next?.boss)}
+          nextStationName={STATIONS.find((s) => s.id === stationId + 1)?.name}
+          onContinue={afterRelight}
+          onBack={onBack}
+        />
+      </>
     )
   }
 
   if (phase === 'done') {
     return (
-      <StationResults
-        station={station}
-        lights={lightsByDistrict}
-        stars={totalStars}
-        starsPossible={starsPossible}
-        onReplay={start}
-        onBack={onBack}
-      />
+      <>
+        {tools}
+        <StationResults
+          station={station}
+          lights={lightsByDistrict}
+          stars={totalStars}
+          starsPossible={starsPossible}
+          onReplay={start}
+          onBack={onBack}
+        />
+      </>
     )
   }
 
   return (
-    <div ref={top} className="flex min-h-full w-full flex-col px-4 py-6 sm:px-8">
+    <div ref={top} className="flex min-h-full w-full flex-col px-4 py-6 max-lg:pb-20 sm:px-8">
       <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -554,7 +601,7 @@ export default function StationPlayer({
           </span>
         </div>
 
-        {testBar && <div className="mt-3">{testBar}</div>}
+        {tools}
 
         <div className="flex flex-1 animate-fade-in flex-col">
           <div className="mt-4 flex items-center gap-4">

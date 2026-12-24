@@ -75,11 +75,11 @@ export const LEVELS: Record<Level, LevelRules> = {
 
 export const LEVEL_ORDER: Level[] = ['rookie', 'pro', 'expert']
 
-const KEY = 'lumen.level'
+export const LEVEL_KEY = 'lumen.level'
 
 export function loadLevel(): Level | null {
   try {
-    const v = localStorage.getItem(KEY)
+    const v = localStorage.getItem(LEVEL_KEY)
     return v === 'rookie' || v === 'pro' || v === 'expert' ? v : null
   } catch {
     return null
@@ -88,7 +88,7 @@ export function loadLevel(): Level | null {
 
 export function saveLevel(level: Level): void {
   try {
-    localStorage.setItem(KEY, level)
+    localStorage.setItem(LEVEL_KEY, level)
   } catch {
     /* storage unavailable */
   }

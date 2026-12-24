@@ -27,13 +27,13 @@ export const SPEAKERS: Record<SpeakerId, Speaker> = {
    and every district went dark. A blank unit called Bolt wakes up in the
    repair bay, and a Trainer has to teach him properly so he can teach Echo. */
 export const BEATS: Beat[] = [
-  /* -------------------------- 1 · Meet Lumen ------------------------------ */
+  /* --------------------------- 1 · Meet Lumen --------------------------- */
   {
     id: 'c1-1',
     chapter: 'Meet Lumen',
     visual: 'city',
     speaker: 'narrator',
-    text: 'High above the clouds, a city called Lumen runs on one learning system.',
+    text: 'High above the clouds, a city called Lumen is run by an AI named Echo.',
     sfx: 'whoosh',
   },
   {
@@ -50,10 +50,10 @@ export const BEATS: Beat[] = [
     chapter: 'Meet Lumen',
     visual: 'city',
     speaker: 'narrator',
-    text: "Echo isn't magic. Everything she knows, she learned from pictures, messages and questions people sent her.",
+    text: 'Everything Echo knows, she learned from pictures, messages and questions people sent her.',
   },
 
-  /* ------------------------ 2 · The Festival of Ideas --------------------- */
+  /* --------------------- 2 · The Festival of Ideas ---------------------- */
   {
     id: 'c2-1',
     chapter: 'The Festival of Ideas',
@@ -67,37 +67,21 @@ export const BEATS: Beat[] = [
     id: 'c2-2',
     chapter: 'The Festival of Ideas',
     visual: 'festival',
-    speaker: 'echo',
-    mood: 'happy',
-    text: 'Keep it coming! Every new thing I learn makes me better at my job.',
-    sfx: 'upload',
-  },
-  {
-    id: 'c2-3',
-    chapter: 'The Festival of Ideas',
-    visual: 'festival',
     speaker: 'narrator',
     text: 'But this year, nobody checked the uploads before Echo learned from them.',
   },
 
-  /* --------------------- 3 · Bad Data, Bad Answers ----------------------- */
+  /* --------------------- 3 · Bad Data, Bad Answers ---------------------- */
   {
     id: 'c3-1',
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'narrator',
-    text: 'It started with a fake photo. Someone uploaded it as real, and Echo believed it.',
+    text: 'People sent in fake photos, rumors and false warnings, and Echo believed all of it.',
     sfx: 'whoosh',
   },
   {
     id: 'c3-2',
-    chapter: 'Bad Data, Bad Answers',
-    visual: 'chaos',
-    speaker: 'narrator',
-    text: 'Then people uploaded rumors and false warnings, and Echo believed those too.',
-  },
-  {
-    id: 'c3-3',
     chapter: 'Bad Data, Bad Answers',
     visual: 'chaos',
     speaker: 'echo',
@@ -107,45 +91,30 @@ export const BEATS: Beat[] = [
     sfx: 'alarm',
   },
   {
-    id: 'c3-4',
-    chapter: 'Bad Data, Bad Answers',
-    visual: 'chaos',
-    speaker: 'narrator',
-    text: 'Echo learned from all of it, and her answers got worse and worse.',
-  },
-  {
-    id: 'c3-5',
+    id: 'c3-3',
     chapter: 'Bad Data, Bad Answers',
     visual: 'blackout',
     speaker: 'narrator',
-    text: 'Then she cut the wrong power line, and every district went dark.',
+    text: 'Her answers got worse and worse. Then she cut the wrong power line, and every district went dark.',
     fx: ['blackout'],
     sfx: 'blackout',
   },
   {
-    id: 'c3-6',
-    chapter: 'Bad Data, Bad Answers',
-    visual: 'blackout',
-    speaker: 'echo',
-    mood: 'worried',
-    text: "I can't trust my own answers right now. I'm sorry, everyone. I need help.",
-  },
-  {
-    id: 'c3-7',
+    id: 'c3-4',
     chapter: 'Bad Data, Bad Answers',
     visual: 'blackout',
     speaker: 'echo',
     mood: 'glitch',
-    text: "Part of me still believes the bad data. I call it the glitch, and it doesn't want to be fixed.",
+    text: "I'm sorry, everyone. Part of me still believes the bad data. I call it the glitch, and it doesn't want to be fixed.",
   },
 
-  /* --------------------------- 4 · Bolt Wakes Up -------------------------- */
+  /* ------------------------- 4 · Bolt Wakes Up -------------------------- */
   {
     id: 'c4-1',
     chapter: 'Bolt Wakes Up',
     visual: 'shop',
     speaker: 'narrator',
-    text: 'In the repair bay, a new robot switched on for the first time.',
+    text: 'In the repair bay, a new robot named Bolt switched on for the first time.',
     sfx: 'boot',
   },
   {
@@ -161,58 +130,36 @@ export const BEATS: Beat[] = [
     chapter: 'Bolt Wakes Up',
     visual: 'meetBolt',
     speaker: 'narrator',
-    text: "This is Bolt. He hasn't learned anything yet, so he has no bad data to forget.",
+    text: "Echo can't fix herself, but Bolt has no bad data to forget. She needs you to teach him.",
   },
   {
     id: 'c4-4',
-    chapter: 'Bolt Wakes Up',
-    visual: 'meetBolt',
-    speaker: 'narrator',
-    text: "Echo can't fix herself. She needs you to teach Bolt with good data.",
-  },
-  {
-    id: 'c4-5',
     chapter: 'Bolt Wakes Up',
     visual: 'meetBolt',
     speaker: 'trainer',
     mood: 'happy',
     text: "Hi, Bolt. I'm your trainer. We've got a whole city to fix.",
   },
-  {
-    id: 'c4-6',
-    chapter: 'Bolt Wakes Up',
-    visual: 'meetBolt',
-    speaker: 'bolt',
-    mood: 'happy',
-    text: 'Great. Where do we start?',
-  },
 
-  /* --------------------- 5 · The Lessons to Learn ------------------------- */
+  /* ---------------------- 5 · The Lessons to Learn ---------------------- */
   {
     id: 'c5-1',
     chapter: 'The Lessons to Learn',
     visual: 'plan',
-    speaker: 'narrator',
-    text: 'Lumen has six districts, and each one teaches a different lesson about AI.',
+    speaker: 'echo',
+    mood: 'worried',
+    text: "Each of my six districts has a lesson about AI. Teach them to Bolt, and he'll pass them on to me.",
     sfx: 'chime',
   },
   {
     id: 'c5-2',
     chapter: 'The Lessons to Learn',
     visual: 'plan',
-    speaker: 'echo',
-    mood: 'worried',
-    text: "Teach Bolt each lesson, and he'll pass it on to me.",
-  },
-  {
-    id: 'c5-3',
-    chapter: 'The Lessons to Learn',
-    visual: 'plan',
     speaker: 'narrator',
     text: "Every district ends with a Check-In against the glitch. Win it, and that district's lights come back on.",
   },
   {
-    id: 'c5-4',
+    id: 'c5-3',
     chapter: 'The Lessons to Learn',
     visual: 'map',
     speaker: 'trainer',

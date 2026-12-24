@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { readDevFlag, skipsLogin, type DevStart } from './game/dev'
+import { readDevFlag, sampleScan, skipsLogin, type DevScreen, type DevStart } from './game/dev'
 import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
 import { setAudioEnabled, sfx, startMusic, stopMusic, unlockAudio } from './game/audio'
@@ -10,11 +10,12 @@ import {
   loadProgress,
   resetProgress,
   saveProgress,
+  setDistrictLights,
   totalLights,
   type Progress,
 } from './game/progress'
 import { useReducedMotion } from './hooks/useReducedMotion'
-import { LEVELS, loadLevel, saveLevel, type Level } from './game/difficulty'
+import { LEVELS, LEVEL_KEY, loadLevel, saveLevel, type Level } from './game/difficulty'
 import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
 import { STATION_IDS } from './story/districts'
 import LevelPicker from './components/LevelPicker'
@@ -24,7 +25,7 @@ import TitleScreen from './components/TitleScreen'
 import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
 import StationPlayer from './components/station/StationPlayer'
-import DevPanel from './components/DevPanel'
+import DevPanel from './components/dev/DevPanel'
 import { NO_POWER } from './components/visuals/city/shows'
 import Skyline from './components/visuals/skyline/Skyline'
 import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/LaunchSequence'
@@ -73,10 +74,12 @@ export default function App() {
   const [pickingLevel, setPickingLevel] = useState(false)
   const [scan, setScan] = useState<ScanRecord>(loadScan)
   const [scanMode, setScanMode] = useState<'pre' | 'post'>('pre')
-  // Test tools (see game/dev.ts for when they are on).
+  // Dev tools (see game/dev.ts)
   const [dev] = useState(readDevFlag)
   const [devUnlock, setDevUnlock] = useState(false)
   const [devStart, setDevStart] = useState<DevStart | null>(null)
+  const [devSlot, setDevSlot] = useState<HTMLElement | null>(null)
+  /** Goes up with every dev jump, so the same screen can be opened again from its start. */
   const [jumpKey, setJumpKey] = useState(0)
 
   useEffect(() => {
@@ -177,20 +180,57 @@ export default function App() {
     setScreen('station')
   }, [])
 
-  const devJump = useCallback((id: number, start: DevStart) => {
+  const devOpen = (to: Screen) => {
+    stopLaunch()
+    setPickingLevel(false)
+    setJumpKey((k) => k + 1)
+    setCityBefore(to === 'map' ? undefined : NO_POWER)
+    setScreen(to)
+  }
+
+  const devJump = (id: number, start: DevStart) => {
     setDevStart(start)
     setStationId(id)
-    setJumpKey((k) => k + 1)
-    setScreen('station')
-  }, [])
+    devOpen('station')
+  }
 
-  const devMarkDone = useCallback((id: number) => {
-    setProgress((p) => {
-      let next = p
-      for (let i = 0; i < sectionCount(id); i++) next = completeSection(next, id, i, 3)
-      return next
-    })
-  }, [])
+  const devScreen = (to: DevScreen) => {
+    if (to === 'finale') {
+      const last = STATION_IDS[STATION_IDS.length - 1]
+      devJump(last, { section: sectionCount(last) - 1, task: 0, phase: 'done' })
+    } else if (to === 'scan-pre' || to === 'scan-post') {
+      setScanMode(to === 'scan-pre' ? 'pre' : 'post')
+      devOpen('scan')
+    } else if (to === 'welcome' || to === 'login') {
+      setPlayer('')
+      setGreeted(to === 'login')
+      devOpen('login')
+    } else {
+      setEchoFrom(null)
+      devOpen(to)
+    }
+  }
+
+  const devScan = (record: ScanRecord) => {
+    setScan(record)
+    saveScan(record)
+  }
+
+  /** Back to how the game looks to somebody who has never opened it. The sound setting stays. */
+  const devResetAll = () => {
+    setProgress(resetProgress())
+    devScan({})
+    setLevel(null)
+    setKnown(false)
+    setDevUnlock(false)
+    try {
+      localStorage.removeItem(LEVEL_KEY)
+      localStorage.removeItem(KNOWN_KEY)
+    } catch {
+      /* storage unavailable, so nothing was saved */
+    }
+    devScreen('welcome')
+  }
 
   const handleSectionComplete = useCallback((id: number, sectionIndex: number, stars: number) => {
     setProgress((p) => completeSection(p, id, sectionIndex, stars))
@@ -202,14 +242,6 @@ export default function App() {
     setCityBefore(undefined)
     setScreen('map')
   }, [])
-
-  const skipStation = useCallback(
-    (id: number) => {
-      devMarkDone(id)
-      backToMap()
-    },
-    [devMarkDone, backToMap],
-  )
 
   const replay = useCallback(() => {
     sfx.click()
@@ -302,6 +334,7 @@ export default function App() {
 
       {screen === 'login' && (
         <LoginScreen
+          key={jumpKey}
           greet={!greeted}
           returning={known || totalLights(progress) > 0}
           onEnter={enter}
@@ -312,6 +345,7 @@ export default function App() {
 
       {screen === 'title' && (
         <TitleScreen
+          key={jumpKey}
           onPlay={play}
           launching={launching}
           onSkipToStations={skip}
@@ -355,7 +389,6 @@ export default function App() {
             onReplayIntro={replay}
             onResetProgress={resetStations}
             unlockAll={devUnlock}
-            onSkipStation={dev ? devMarkDone : undefined}
           />
           {(level === null || pickingLevel) && (
             <LevelPicker
@@ -369,7 +402,13 @@ export default function App() {
 
       {screen === 'scan' && (
         <div className="h-full w-full animate-fade-in overflow-y-auto">
-          <BrainScan mode={scanMode} record={scan} onFinish={finishScan} onExit={leaveScan} />
+          <BrainScan
+            key={jumpKey}
+            mode={scanMode}
+            record={scan}
+            onFinish={finishScan}
+            onExit={leaveScan}
+          />
         </div>
       )}
 
@@ -383,7 +422,7 @@ export default function App() {
             onBack={backToMap}
             onSectionComplete={handleSectionComplete}
             start={devStart ?? undefined}
-            onSkipStation={dev ? () => skipStation(stationId) : undefined}
+            toolsSlot={devSlot}
           />
         </div>
       )}
@@ -392,16 +431,29 @@ export default function App() {
 
       {dev && (
         <DevPanel
+          raised={screen === 'story'}
+          inStation={screen === 'station'}
+          onSlot={setDevSlot}
+          onScreen={devScreen}
+          onStory={(beat) => {
+            setBeatIndex(beat)
+            devOpen('story')
+          }}
+          onJump={devJump}
+          progress={progress}
+          onLights={(id, lights, stars) =>
+            setProgress((p) => setDistrictLights(p, id, lights, stars))
+          }
           unlockAll={devUnlock}
           onToggleUnlock={() => setDevUnlock((u) => !u)}
-          onJump={devJump}
-          onMarkDone={devMarkDone}
-          onFinale={() => {
-            const last = STATION_IDS[STATION_IDS.length - 1]
-            devJump(last, { section: sectionCount(last) - 1, task: 0, phase: 'done' })
-          }}
-          onLogin={signOut}
-          onReset={resetStations}
+          level={level}
+          onLevel={chooseLevel}
+          sound={sound}
+          onToggleSound={toggleSound}
+          hasScan={Boolean(scan.pre || scan.post)}
+          onSampleScan={() => devScan(sampleScan())}
+          onClearScan={() => devScan({})}
+          onResetAll={devResetAll}
         />
       )}
     </div>

@@ -58,7 +58,9 @@ npm install
 npm run dev
 ```
 
-Then open http://127.0.0.1:5173. In development there's a Dev button in the bottom left corner that jumps to any part of the game, which saves you from playing through everything to test one screen.
+Then open http://127.0.0.1:5173.
+
+These are the other commands:
 
 | Command | What it does |
 |---|---|
@@ -66,6 +68,16 @@ Then open http://127.0.0.1:5173. In development there's a Dev button in the bott
 | `npm run preview` | Serves the built version |
 | `npm run lint` | Runs ESLint |
 | `npm run format` | Formats the code with Prettier |
+
+## Dev tools
+
+The Dev button in the bottom left corner is there for everyone, on the live site too. The ` key opens it as well. From there you can:
+
+- jump to any screen, story line or round
+- solve a round, finish a part, or stop the clock in the district you're in
+- turn lights on and off, change the level, or reset everything on your device
+
+Rounds you open from the tools don't change your save. To hide the button, add `?dev=0` to the address. It stays hidden until you close the tab.
 
 ## Where things are
 

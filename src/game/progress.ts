@@ -103,6 +103,25 @@ export function completeSection(
   }
 }
 
+/** Dev tools: sets how many parts of a station are finished. Parts that were already done keep
+    their stars, and new ones get `stars`. */
+export function setDistrictLights(
+  progress: Progress,
+  stationId: number,
+  lights: number,
+  stars: number,
+): Progress {
+  const next = { done: { ...progress.done }, stars: { ...progress.stars } }
+  const had = districtLights(progress, stationId)
+  next.done[String(stationId)] = lights
+  for (let i = 0; i < sectionCount(stationId); i++) {
+    const key = `${stationId}-${i}`
+    if (i >= lights) delete next.stars[key]
+    else if (i >= had) next.stars[key] = stars
+  }
+  return next
+}
+
 export { maxStars }
 
 /** Total lights on across the whole city. */

@@ -1,23 +1,17 @@
-/* Testing shortcuts for whoever is building or reviewing the game.
+import { SCAN, scoreScan, type ScanRecord, type ScanResult } from './scan'
 
-   They are always on when the game runs from `npm run dev`. On the built site
-   they stay hidden until you add `?dev` to the address. Either way `?dev=0`
-   turns them off, and the choice sticks for that browser tab. */
+/* The dev tools are on for everybody. `?dev=0` in the address hides them until the browser tab is
+   closed, and `?dev` brings them back. */
 
 const KEY = 'lumen.dev'
 
 export function readDevFlag(): boolean {
   try {
     const params = new URLSearchParams(window.location.search)
-    if (params.has('dev')) {
-      const on = params.get('dev') !== '0'
-      sessionStorage.setItem(KEY, on ? '1' : '0')
-      return on
-    }
-    const saved = sessionStorage.getItem(KEY)
-    return saved === null ? import.meta.env.DEV : saved === '1'
+    if (params.has('dev')) sessionStorage.setItem(KEY, params.get('dev') === '0' ? '0' : '1')
+    return sessionStorage.getItem(KEY) !== '0'
   } catch {
-    return import.meta.env.DEV
+    return true
   }
 }
 
@@ -26,10 +20,22 @@ export function skipsLogin(): boolean {
   return new URLSearchParams(window.location.search).get('login') === '0'
 }
 
+export type DevScreen = 'welcome' | 'login' | 'title' | 'map' | 'scan-pre' | 'scan-post' | 'finale'
+
 /** Where a dev jump drops you inside a station. */
 export interface DevStart {
   section: number
   task: number
-  /** `relight` and `done` open the reward screens without playing the part. */
-  phase: 'play' | 'relight' | 'done'
+  /** Everything but `brief` and `play` opens a screen that comes after a part. */
+  phase: 'brief' | 'play' | 'relight' | 'fail' | 'done'
+}
+
+/** A finished scan with every `n`th question wrong. */
+function sampleResult(n: number): ScanResult {
+  return scoreScan(Object.fromEntries(SCAN.map((q, i) => [q.id, i % n === 0 ? [] : q.answer])))
+}
+
+/** Made-up scores from before and after the course. */
+export function sampleScan(): ScanRecord {
+  return { pre: sampleResult(2), post: sampleResult(8) }
 }

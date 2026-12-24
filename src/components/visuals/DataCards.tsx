@@ -235,7 +235,7 @@ const BAD_UPLOADS: { art: Art; caption: string; slot: string; tilt: number }[] =
 ]
 
 /** How many bad uploads the story has named by each beat. */
-const REVEALED: Record<string, number> = { 'c3-1': 1, 'c3-2': 3 }
+const REVEALED: Record<string, number> = { 'c3-1': 3 }
 
 export function BadUploads({ beatId }: { beatId: string }) {
   return (
