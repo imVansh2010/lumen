@@ -17,7 +17,7 @@ interface Props {
   greet: boolean
   /** Somebody has played on this device before, so start with "Sign in" instead of "Sign up". */
   returning: boolean
-  /** `echo` is where Echo was, so the title can pick her up from there. */
+  /** A guest has an empty name. `echo` is where Echo was, so the title can pick her up from there. */
   onEnter: (name: string, isNew: boolean, echo: DOMRect) => void
   sound: boolean
   onToggleSound: () => void
@@ -51,7 +51,7 @@ const COPY = {
     button: 'Sign in',
     busy: 'Signing in',
     ask: 'Hi again! What’s your username?',
-    hello: (name: string) => `Welcome back, ${name}!`,
+    hello: (name: string) => (name ? `Welcome back, ${name}!` : 'Welcome back!'),
     other: 'New here?',
     swap: 'Create an account',
   },
@@ -61,7 +61,7 @@ const COPY = {
     button: 'Create account',
     busy: 'Creating account',
     ask: 'Hi, I’m Echo. What should I call you?',
-    hello: (name: string) => `Nice to meet you, ${name}!`,
+    hello: (name: string) => (name ? `Nice to meet you, ${name}!` : 'Nice to meet you!'),
     other: 'Already have an account?',
     swap: 'Sign in',
   },
@@ -74,6 +74,7 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
   const reduced = useReducedMotion()
   const [isNew, setIsNew] = useState(!returning)
   const [stage, setStage] = useState<Stage>('form')
+  const [guest, setGuest] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [focus, setFocus] = useState<Field | null>(null)
@@ -171,6 +172,33 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
     )
   }
 
+  // Guests go wherever a player on this device would: to the title, or back to their stations.
+  const toTitle = guest ? !returning : isNew
+
+  /** Echo's hello, `wait` seconds from now, and then the next screen. */
+  const leave = (who: string, start: boolean, wait: number) => {
+    setUpset(false)
+    setError(null)
+    setShown(false)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    echo.current?.style.setProperty('--gaze-x', '0')
+    echo.current?.style.setProperty('--gaze-y', '0')
+    // The stations need their pictures soon. New players have the title to load them.
+    if (!start) warmUpCity()
+    later(wait + HELLO, () => setStage('out'))
+    later(wait + HELLO + OUT, () =>
+      onEnter(who, start, echo.current!.firstElementChild!.getBoundingClientRect()),
+    )
+  }
+
+  const playAsGuest = () => {
+    if (stage !== 'form') return
+    sfx.success()
+    setGuest(true)
+    setStage('hello')
+    leave('', !returning, 0)
+  }
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (stage !== 'form') return
@@ -179,23 +207,12 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
     if (isNew && code.length < SHORTEST)
       return refuse('code', `Use at least ${SHORTEST} characters.`)
     sfx.click()
-    setUpset(false)
-    setError(null)
-    setShown(false)
     setStage('checking')
-    ;(document.activeElement as HTMLElement | null)?.blur()
-    echo.current?.style.setProperty('--gaze-x', '0')
-    echo.current?.style.setProperty('--gaze-y', '0')
-    // The stations need their pictures soon. New players have the title to load them.
-    if (!isNew) warmUpCity()
     later(CHECK, () => {
       sfx.success()
       setStage('hello')
     })
-    later(CHECK + HELLO, () => setStage('out'))
-    later(CHECK + HELLO + OUT, () =>
-      onEnter(name.trim(), isNew, echo.current!.firstElementChild!.getBoundingClientRect()),
-    )
+    leave(name.trim(), isNew, CHECK)
   }
 
   const reveal = () => {
@@ -219,7 +236,9 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
   const secret = focus === 'code' && !upset
   const mood = upset ? 'glitch' : leaving ? 'happy' : 'calm'
   const line = leaving
-    ? copy.hello(name.trim())
+    ? guest
+      ? COPY[returning ? 'signIn' : 'signUp'].hello('')
+      : copy.hello(name.trim())
     : stage === 'checking'
       ? 'Just a second.'
       : upset
@@ -399,18 +418,27 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
               className="btn btn-primary relative mt-9 w-full overflow-hidden py-4 text-xl disabled:opacity-100"
               style={enter(4)}
             >
-              {stage !== 'form' && (
+              {stage !== 'form' && !guest && (
                 <span
                   className="absolute inset-0 origin-left bg-glow"
                   style={{ animation: `login-check ${CHECK}s ease-in-out both` }}
                 />
               )}
               <span className="relative inline-flex items-center gap-2">
-                {stage === 'form' ? copy.button : copy.busy}
-                {stage === 'form' && <IconArrow className="h-6 w-6" />}
+                {stage === 'form' || guest ? copy.button : copy.busy}
+                {(stage === 'form' || guest) && <IconArrow className="h-6 w-6" />}
               </span>
             </button>
-            <p className="mt-5 text-center text-lg text-white/75" style={enter(5)}>
+            <button
+              type="button"
+              onClick={playAsGuest}
+              disabled={stage !== 'form'}
+              className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
+              style={enter(5)}
+            >
+              Play as guest
+            </button>
+            <p className="mt-5 text-center text-lg text-white/75" style={enter(6)}>
               {copy.other}{' '}
               <button
                 type="button"
@@ -421,7 +449,7 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
                 {copy.swap}
               </button>
             </p>
-            <p className="mt-4 text-center text-sm text-white/60" style={enter(6)}>
+            <p className="mt-4 text-center text-sm text-white/60" style={enter(7)}>
               This is a demo. Please don’t use a real password.
             </p>
           </form>
@@ -431,7 +459,7 @@ export default function LoginScreen({ greet, returning, onEnter, sound, onToggle
             style={{
               // On the way to the title only her words go. She flies there herself.
               animation:
-                stage === 'out' && !isNew
+                stage === 'out' && !toTitle
                   ? `title-leave ${OUT}s ease-in forwards`
                   : greet && !reduced
                     ? undefined

@@ -33,6 +33,7 @@ import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
 import StationPlayer from './components/station/StationPlayer'
 import DevPanel from './components/dev/DevPanel'
+import { takePortraits } from './components/visuals/city/usePortraits'
 import { NO_POWER } from './components/visuals/city/shows'
 import Skyline from './components/visuals/skyline/Skyline'
 import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/LaunchSequence'
@@ -42,6 +43,8 @@ type Screen = 'login' | 'title' | 'story' | 'map' | 'station' | 'scan'
 const SOUND_KEY = 'lumen.sound'
 /** Set once somebody has signed up or in on this device. */
 const KNOWN_KEY = 'lumen.known'
+/** How long the story takes to fade out before the districts come in. */
+const STORY_OUT_MS = 400
 
 function readBool(key: string, fallback: boolean): boolean {
   try {
@@ -73,6 +76,9 @@ export default function App() {
   const [cityBefore, setCityBefore] = useState<number[]>()
   const [launching, setLaunching] = useState(false)
   const launchTimers = useRef<number[]>([])
+  /** The story is fading out, on its way to the districts. */
+  const [storyLeaving, setStoryLeaving] = useState(false)
+  const leaveTimer = useRef(0)
   const [beatIndex, setBeatIndex] = useState(0)
   const [stationId, setStationId] = useState(1)
   const [progress, setProgress] = useState<Progress>(loadProgress)
@@ -148,14 +154,40 @@ export default function App() {
     ]
   }, [reduced, stopLaunch])
 
+  const stopLeaving = useCallback(() => {
+    window.clearTimeout(leaveTimer.current)
+    leaveTimer.current = 0
+    setStoryLeaving(false)
+  }, [])
+
+  /** To the districts, from the title or the story. The title shares its city with them, so it
+      can go at once. The story fades out first. */
   const leaveStory = useCallback(() => {
+    if (leaveTimer.current) return
     sfx.click()
     stopLaunch()
-    setCityBefore(NO_POWER)
-    setScreen('map')
-  }, [stopLaunch])
+    const arrive = () => {
+      stopLeaving()
+      setCityBefore(NO_POWER)
+      setScreen('map')
+    }
+    if (screen !== 'story' || reduced) {
+      arrive()
+      return
+    }
+    setStoryLeaving(true)
+    leaveTimer.current = window.setTimeout(arrive, STORY_OUT_MS)
+  }, [reduced, screen, stopLaunch, stopLeaving])
+
+  // Takes the pictures on the district cards while the story fades out or a level is picked, so
+  // they don't pop in later.
+  const cardsSoon = storyLeaving || (screen === 'map' && !level)
+  useEffect(() => {
+    if (cardsSoon) return takePortraits(lightArray(progress))
+  }, [cardsSoon, progress])
 
   const next = useCallback(() => {
+    if (leaveTimer.current) return
     if (isLast) {
       leaveStory()
       return
@@ -168,15 +200,19 @@ export default function App() {
   }, [isLast, leaveStory])
 
   const back = useCallback(() => {
+    if (leaveTimer.current) return
     sfx.click()
     setBeatIndex((i) => Math.max(0, i - 1))
   }, [])
 
-  /** New players start at the title. Returning ones go straight to their stations. */
+  /** New players start at the title. Returning ones go straight to their stations.
+      Guests have no name, and don't count as somebody with an account. */
   const enter = useCallback((name: string, isNew: boolean, echo: DOMRect) => {
     setPlayer(name)
-    setKnown(true)
-    write(KNOWN_KEY, 'true')
+    if (name) {
+      setKnown(true)
+      write(KNOWN_KEY, 'true')
+    }
     setEchoFrom(echo)
     setCityBefore(NO_POWER)
     setScreen(isNew ? 'title' : 'map')
@@ -200,6 +236,7 @@ export default function App() {
 
   const devOpen = (to: Screen) => {
     stopLaunch()
+    stopLeaving()
     setPickingLevel(false)
     setJumpKey((k) => k + 1)
     setCityBefore(to === 'map' ? undefined : NO_POWER)
@@ -314,25 +351,31 @@ export default function App() {
            the map, where every finished part of a station keeps a piece of it lit. */
         <div
           className="pointer-events-none absolute inset-0"
-          style={
-            launching && screen === 'title'
-              ? { animation: 'launch-zoom 1s ease-in both' }
-              : undefined
-          }
+          style={{ animation: 'appear 0.6s ease-out' }}
           aria-hidden
         >
-          <Skyline
-            lights={screen === 'map' ? lightArray(progress) : NO_POWER}
-            before={cityBefore}
-            at={screen === 'map' ? (d) => 0.1 + d * 0.12 : undefined}
-            still={reduced}
-          />
-          {screen === 'map' && (
-            <div
-              className="absolute inset-0 bg-gradient-to-b from-navy-950/90 to-navy-950/80"
-              style={{ animation: 'appear 0.9s ease-out' }}
+          <div
+            className="absolute inset-0"
+            style={
+              launching && screen === 'title'
+                ? { animation: 'launch-zoom 1s ease-in both' }
+                : undefined
+            }
+          >
+            <Skyline
+              lights={screen === 'map' ? lightArray(progress) : NO_POWER}
+              before={cityBefore}
+              at={screen === 'map' ? (d) => 0.1 + d * 0.12 : undefined}
+              still={reduced}
             />
-          )}
+          </div>
+          {/* Always here, so it only fades when the city was already on screen. Coming from
+              anywhere else, the city must not show without it first. */}
+          <div
+            className={`absolute inset-0 bg-gradient-to-b from-navy-950/90 to-navy-950/80 transition-opacity duration-[900ms] ease-out ${
+              screen === 'map' ? '' : 'opacity-0'
+            }`}
+          />
         </div>
       )}
 
@@ -360,30 +403,38 @@ export default function App() {
       )}
 
       {screen === 'story' && (
-        <Stage
-          player={player}
-          beat={beat}
-          chapterIndex={chapterIndex}
-          chapterCount={CHAPTERS.length}
-          isLast={isLast}
-          isFirst={beatIndex === 0}
-          onNext={next}
-          onBack={back}
-          onSkip={leaveStory}
-          sound={sound}
-          onToggleSound={toggleSound}
-          reduced={reduced}
-          arriving={launching}
-        />
+        <div
+          className={`h-full w-full ${storyLeaving ? 'pointer-events-none' : ''}`}
+          style={
+            storyLeaving ? { animation: `vanish ${STORY_OUT_MS}ms ease-in forwards` } : undefined
+          }
+        >
+          <Stage
+            player={player}
+            beat={beat}
+            chapterIndex={chapterIndex}
+            chapterCount={CHAPTERS.length}
+            isLast={isLast}
+            isFirst={beatIndex === 0}
+            onNext={next}
+            onBack={back}
+            onSkip={leaveStory}
+            sound={sound}
+            onToggleSound={toggleSound}
+            reduced={reduced}
+            arriving={launching}
+          />
+        </div>
       )}
 
-      {screen === 'map' && (
+      {/* The first visit picks a level before the districts come in. */}
+      {screen === 'map' && level && (
         <div className="relative h-full w-full animate-fade-in overflow-y-auto">
           <StationMap
             player={player}
             onSignOut={signOut}
             progress={progress}
-            level={level ? LEVELS[level] : null}
+            level={LEVELS[level]}
             scan={scan}
             allOnline={allOnline}
             onOpenScan={openScan}

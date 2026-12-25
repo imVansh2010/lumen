@@ -84,6 +84,6 @@ If you want to read the lessons, start with `src/game/station1.ts`.
 
 ## What's not done yet
 
-The login page is only a mockup. Any username and password will work, and nothing you type gets sent anywhere. Real accounts would need a server, plus rules for handling kids' data.
+The login page is only a mockup. Any username and password will work, and nothing you type gets sent anywhere. You can also skip it and play as a guest. Real accounts would need a server, plus rules for handling kids' data.
 
 I've only tested the game in Chrome and Edge on a computer, so Safari, Firefox and real phones still need a proper check.

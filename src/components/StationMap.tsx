@@ -19,11 +19,11 @@ import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
 interface Props {
-  /** The name from the login page, if there was one. */
+  /** The name from the login page. Empty for a guest. */
   player: string
   onSignOut: () => void
   progress: Progress
-  level: LevelRules | null
+  level: LevelRules
   scan: ScanRecord
   allOnline: boolean
   onOpenScan: (mode: 'pre' | 'post') => void
@@ -108,18 +108,14 @@ export default function StationMap({
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
           <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
-            {player && (
-              <button type="button" onClick={onSignOut} className={`${chip} lg:left-0`}>
-                Player: <span className="font-bold text-white">{player}</span>
-                <span className="text-white/50">Sign out</span>
-              </button>
-            )}
-            {level && (
-              <button type="button" onClick={onChangeLevel} className={`${chip} lg:right-0`}>
-                Level: <span className="font-bold text-white">{level.name}</span>
-                <span className="text-white/50">Change</span>
-              </button>
-            )}
+            <button type="button" onClick={onSignOut} className={`${chip} lg:left-0`}>
+              Player: <span className="font-bold text-white">{player || 'Guest'}</span>
+              <span className="text-white/50">{player ? 'Sign out' : 'Sign in'}</span>
+            </button>
+            <button type="button" onClick={onChangeLevel} className={`${chip} lg:right-0`}>
+              Level: <span className="font-bold text-white">{level.name}</span>
+              <span className="text-white/50">Change</span>
+            </button>
           </div>
           <h2
             className="font-display text-4xl font-extrabold text-white sm:text-5xl"
@@ -193,6 +189,7 @@ export default function StationMap({
                   <img
                     src={portraits[index]}
                     alt=""
+                    style={{ animation: 'appear 0.4s ease-out' }}
                     className={`pointer-events-none absolute bottom-3 right-5 top-3 h-[calc(100%-1.5rem)] w-[42%] object-contain object-right transition-transform duration-300 lg:w-[33%] xl:w-[45%] ${
                       unlocked ? 'group-hover:scale-105' : ''
                     } ${online ? 'opacity-55' : started ? 'opacity-75' : 'brightness-125'}`}
