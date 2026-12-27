@@ -22,7 +22,8 @@ interface Props {
   sound: boolean
   onToggleSound: () => void
   reduced: boolean
-  /** The launch is still parting its clouds: hold the first line and the keys. */
+  /** The launch is still parting its clouds, or the story is fading out: hold the line and
+      the keys. */
   arriving: boolean
 }
 

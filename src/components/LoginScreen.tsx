@@ -15,8 +15,11 @@ import { LAMP_ON } from './visuals/PowerGrid'
 interface Props {
   /** Echo wakes up and says hello before the form comes in. */
   greet: boolean
-  /** Somebody has played on this device before, so start with "Sign in" instead of "Sign up". */
+  /** Somebody has played on this device before, so start with "Sign in" instead of "Sign up".
+      It also decides where guests go. */
   returning: boolean
+  /** The player asked for "Sign in", even if nothing is saved on this device. */
+  askedSignIn: boolean
   /** A guest has an empty name. `echo` is where Echo was, so the title can pick her up from there. */
   onEnter: (name: string, isNew: boolean, echo: DOMRect) => void
   sound: boolean
@@ -70,9 +73,16 @@ const COPY = {
 const inputStyle =
   'h-14 w-full rounded-xl border-2 border-white/20 bg-navy-950 px-4 text-xl text-white outline-none placeholder:text-white/30 focus:border-white disabled:opacity-60'
 
-export default function LoginScreen({ greet, returning, onEnter, sound, onToggleSound }: Props) {
+export default function LoginScreen({
+  greet,
+  returning,
+  askedSignIn,
+  onEnter,
+  sound,
+  onToggleSound,
+}: Props) {
   const reduced = useReducedMotion()
-  const [isNew, setIsNew] = useState(!returning)
+  const [isNew, setIsNew] = useState(!returning && !askedSignIn)
   const [stage, setStage] = useState<Stage>('form')
   const [guest, setGuest] = useState(false)
   const [name, setName] = useState('')

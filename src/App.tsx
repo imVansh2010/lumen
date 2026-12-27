@@ -71,6 +71,8 @@ export default function App() {
   const [known, setKnown] = useState(() => readBool(KNOWN_KEY, false))
   /** The hello plays when the site opens, not after signing out. */
   const [greeted, setGreeted] = useState(false)
+  /** Left the map with "Sign in" or "Sign out", so the login page opens on that form. */
+  const [askedSignIn, setAskedSignIn] = useState(false)
   const [echoFrom, setEchoFrom] = useState<DOMRect | null>(null)
   /** What the city behind the login page, title and map looked like before it changed. */
   const [cityBefore, setCityBefore] = useState<number[]>()
@@ -165,7 +167,8 @@ export default function App() {
   const leaveStory = useCallback(() => {
     if (leaveTimer.current) return
     sfx.click()
-    stopLaunch()
+    // From the story the clouds may still be parting. They finish on their own.
+    if (screen !== 'story') stopLaunch()
     const arrive = () => {
       stopLeaving()
       setCityBefore(NO_POWER)
@@ -223,6 +226,7 @@ export default function App() {
     stopLaunch()
     setPlayer('')
     setGreeted(true)
+    setAskedSignIn(true)
     setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
     setScreen('login')
   }, [progress, screen, stopLaunch])
@@ -259,6 +263,7 @@ export default function App() {
     } else if (to === 'welcome' || to === 'login') {
       setPlayer('')
       setGreeted(to === 'login')
+      setAskedSignIn(false)
       devOpen('login')
     } else {
       setEchoFrom(null)
@@ -384,6 +389,7 @@ export default function App() {
           key={jumpKey}
           greet={!greeted}
           returning={known || totalLights(progress) > 0}
+          askedSignIn={askedSignIn}
           onEnter={enter}
           sound={sound}
           onToggleSound={toggleSound}
@@ -404,7 +410,7 @@ export default function App() {
 
       {screen === 'story' && (
         <div
-          className={`h-full w-full ${storyLeaving ? 'pointer-events-none' : ''}`}
+          className="relative h-full w-full"
           style={
             storyLeaving ? { animation: `vanish ${STORY_OUT_MS}ms ease-in forwards` } : undefined
           }
@@ -422,8 +428,10 @@ export default function App() {
             sound={sound}
             onToggleSound={toggleSound}
             reduced={reduced}
-            arriving={launching}
+            arriving={launching || storyLeaving}
           />
+          {/* Takes the clicks, so nothing under it can be pressed on the way out. */}
+          {storyLeaving && <div className="absolute inset-0 z-50" />}
         </div>
       )}
 
