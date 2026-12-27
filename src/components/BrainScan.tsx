@@ -87,7 +87,7 @@ export default function BrainScan({ mode, record, onFinish, onExit }: Props) {
                 : `Answer the same ${SCAN.length} questions again to see how much you’ve learned. You’ll get all the correct answers at the end.`}
             </p>
             <p className="mt-3 text-white/60">
-              It’s optional, it takes about 8 minutes and there’s no timer.
+              It’s optional, it takes about 12 minutes and there’s no timer.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <button

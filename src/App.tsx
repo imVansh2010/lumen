@@ -24,13 +24,17 @@ import {
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { LEVELS, LEVEL_KEY, loadLevel, saveLevel, type Level } from './game/difficulty'
 import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
+import { currentAccount, rename, withPassword, type Account } from './cloud/account'
+import { useCloudSave } from './cloud/useCloudSave'
+import type { Save } from './cloud/merge'
 import { STATION_IDS } from './story/districts'
 import LevelPicker from './components/LevelPicker'
 import BrainScan from './components/BrainScan'
-import LoginScreen from './components/LoginScreen'
+import LoginScreen, { type Arrival } from './components/LoginScreen'
 import TitleScreen from './components/TitleScreen'
 import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
+import Settings from './components/Settings'
 import StationPlayer from './components/station/StationPlayer'
 import DevPanel from './components/dev/DevPanel'
 import { takePortraits } from './components/visuals/city/usePortraits'
@@ -40,6 +44,8 @@ import LaunchSequence, { LAUNCH_MS, LAUNCH_SWAP_MS } from './components/visuals/
 
 type Screen = 'login' | 'title' | 'story' | 'map' | 'station' | 'scan'
 
+/** The dev tools are for working on the game. The live site is built without them. */
+const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1'
 const SOUND_KEY = 'lumen.sound'
 /** Set once somebody has signed up or in on this device. */
 const KNOWN_KEY = 'lumen.known'
@@ -65,14 +71,19 @@ function write(key: string, value: string): void {
 
 export default function App() {
   const reduced = useReducedMotion()
-  const [screen, setScreen] = useState<Screen>(() => (skipsLogin() ? 'title' : 'login'))
-  // Only a name for this visit. There are no accounts behind the login page.
+  const [screen, setScreen] = useState<Screen>(() =>
+    DEV_TOOLS && skipsLogin() ? 'title' : 'login',
+  )
+  /** The signed-in player's name. */
   const [player, setPlayer] = useState('')
   const [known, setKnown] = useState(() => readBool(KNOWN_KEY, false))
   /** The hello plays when the site opens, not after signing out. */
-  const [greeted, setGreeted] = useState(false)
-  /** Left the map with "Sign in" or "Sign out", so the login page opens on that form. */
-  const [askedSignIn, setAskedSignIn] = useState(false)
+  const [greeted, setGreeted] = useState(() =>
+    // Coming back from Google is not opening the site again.
+    new URLSearchParams(window.location.search).has('code'),
+  )
+  /** Signing out must not sign straight back in. */
+  const [signedOut, setSignedOut] = useState(false)
   const [echoFrom, setEchoFrom] = useState<DOMRect | null>(null)
   /** What the city behind the login page, title and map looked like before it changed. */
   const [cityBefore, setCityBefore] = useState<number[]>()
@@ -87,10 +98,11 @@ export default function App() {
   const [sound, setSound] = useState(() => readBool(SOUND_KEY, true))
   const [level, setLevel] = useState<Level | null>(loadLevel)
   const [pickingLevel, setPickingLevel] = useState(false)
+  const [settings, setSettings] = useState(false)
   const [scan, setScan] = useState<ScanRecord>(loadScan)
   const [scanMode, setScanMode] = useState<'pre' | 'post'>('pre')
   // Dev tools (see game/dev.ts)
-  const [dev] = useState(readDevFlag)
+  const [dev] = useState(() => DEV_TOOLS && readDevFlag())
   const [devUnlock, setDevUnlock] = useState(false)
   const [devStart, setDevStart] = useState<DevStart | null>(null)
   const [devSlot, setDevSlot] = useState<HTMLElement | null>(null)
@@ -122,6 +134,34 @@ export default function App() {
   useEffect(() => {
     saveScan(scan)
   }, [scan])
+
+  const applySave = useCallback((save: Save) => {
+    setProgress(save.progress)
+    setLevel(save.level)
+    setScan(save.scan)
+  }, [])
+  const { open: openSave, close: closeSave } = useCloudSave({ progress, level, scan }, applySave)
+
+  /** Opens an account's save, and says where its player should go. */
+  const arrive = useCallback(
+    async (account: Account): Promise<Arrival> => {
+      const { save, created } = await openSave(account)
+      const fresh = Object.values(save.progress.done).every((parts) => !parts)
+      return { name: account.name, start: fresh, created }
+    },
+    [openSave],
+  )
+
+  const signIn = useCallback(
+    async (email: string, password: string, newName?: string) =>
+      arrive(await withPassword(email, password, newName)),
+    [arrive],
+  )
+
+  const resume = useCallback(async () => {
+    const account = await currentAccount()
+    return account ? arrive(account) : null
+  }, [arrive])
 
   const beat = BEATS[beatIndex]
   useEffect(() => {
@@ -208,28 +248,29 @@ export default function App() {
     setBeatIndex((i) => Math.max(0, i - 1))
   }, [])
 
-  /** New players start at the title. Returning ones go straight to their stations.
-      Guests have no name, and don't count as somebody with an account. */
+  /** New players start at the title. Returning ones go straight to their stations. */
   const enter = useCallback((name: string, isNew: boolean, echo: DOMRect) => {
     setPlayer(name)
-    if (name) {
-      setKnown(true)
-      write(KNOWN_KEY, 'true')
-    }
+    setKnown(true)
+    write(KNOWN_KEY, 'true')
     setEchoFrom(echo)
     setCityBefore(NO_POWER)
     setScreen(isNew ? 'title' : 'map')
   }, [])
 
+  const closeSettings = useCallback(() => setSettings(false), [])
+
   const signOut = useCallback(() => {
     sfx.map()
     stopLaunch()
+    setSettings(false)
     setPlayer('')
     setGreeted(true)
-    setAskedSignIn(true)
+    setSignedOut(true)
     setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
     setScreen('login')
-  }, [progress, screen, stopLaunch])
+    void closeSave()
+  }, [closeSave, progress, screen, stopLaunch])
 
   const openStation = useCallback((id: number) => {
     sfx.click()
@@ -263,7 +304,7 @@ export default function App() {
     } else if (to === 'welcome' || to === 'login') {
       setPlayer('')
       setGreeted(to === 'login')
-      setAskedSignIn(false)
+      setSignedOut(false)
       devOpen('login')
     } else {
       setEchoFrom(null)
@@ -273,7 +314,7 @@ export default function App() {
 
   /** Back to how the game looks to somebody who has never opened it. The sound setting stays. */
   const devResetAll = () => {
-    setProgress(resetProgress())
+    setProgress(resetProgress)
     setScan({})
     setLevel(null)
     setKnown(false)
@@ -307,7 +348,7 @@ export default function App() {
   /** Wipes every station light and star; the briefing and sound setting stay. */
   const resetStations = useCallback(() => {
     sfx.click()
-    setProgress(resetProgress())
+    setProgress(resetProgress)
     setStationId(1)
   }, [])
 
@@ -389,7 +430,8 @@ export default function App() {
           key={jumpKey}
           greet={!greeted}
           returning={known || totalLights(progress) > 0}
-          askedSignIn={askedSignIn}
+          onSignIn={signIn}
+          resume={signedOut ? undefined : resume}
           onEnter={enter}
           sound={sound}
           onToggleSound={toggleSound}
@@ -440,7 +482,7 @@ export default function App() {
         <div className="relative h-full w-full animate-fade-in overflow-y-auto">
           <StationMap
             player={player}
-            onSignOut={signOut}
+            onSettings={() => setSettings(true)}
             progress={progress}
             level={LEVELS[level]}
             scan={scan}
@@ -461,6 +503,18 @@ export default function App() {
           current={level}
           onPick={chooseLevel}
           onClose={level ? () => setPickingLevel(false) : undefined}
+        />
+      )}
+
+      {screen === 'map' && settings && (
+        <Settings
+          name={player}
+          onRename={async (name) => {
+            await rename(name)
+            setPlayer(name)
+          }}
+          onSignOut={signOut}
+          onClose={closeSettings}
         />
       )}
 
@@ -493,7 +547,7 @@ export default function App() {
 
       {launching && <LaunchSequence />}
 
-      {dev && (
+      {DEV_TOOLS && dev && (
         <DevPanel
           raised={screen === 'story'}
           inStation={screen === 'station'}

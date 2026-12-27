@@ -16,6 +16,7 @@ export default function Investigate({
   const [ruledOut, setRuledOut] = useState<string[]>([])
   const [options] = useState(() => shuffle(task.options))
   const left = task.limit - used.length
+  const ready = used.length > 0 || solved
 
   const check = (i: number) => {
     if (left <= 0 || used.includes(i)) return
@@ -75,17 +76,20 @@ export default function Investigate({
         </div>
       </div>
 
-      {/* Its room is there from the start, so the round doesn't grow off the screen */}
-      <div className={used.length > 0 || solved ? 'animate-fade-in' : 'invisible'}>
-        <p className="text-center text-sm text-glow/80">Your decision</p>
+      {/* Dimmed until something has been checked. It is there from the start, so the round doesn't
+          grow or look off center. */}
+      <div className={`transition-opacity ${ready ? '' : 'opacity-50'}`}>
+        <p className="text-center text-sm text-glow/80">
+          {ready ? 'Your decision' : 'Check a source, then decide'}
+        </p>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           {options.map((o) => (
             <button
               key={o}
               type="button"
-              disabled={solved || ruledOut.includes(o)}
+              disabled={!ready || solved || ruledOut.includes(o)}
               onClick={() => decide(o)}
-              className={`btn px-4 py-3 text-base ${solved && o === task.answer ? 'btn-primary disabled:opacity-100' : 'btn-ghost'} ${ruledOut.includes(o) ? 'opacity-40' : ''}`}
+              className={`btn px-4 py-3 text-base ${solved && o === task.answer ? 'btn-primary disabled:opacity-100' : 'btn-ghost'} ${ruledOut.includes(o) ? 'opacity-40' : ''} ${ready ? '' : 'disabled:opacity-100'}`}
             >
               {o}
             </button>

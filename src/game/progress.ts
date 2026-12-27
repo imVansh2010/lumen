@@ -12,6 +12,8 @@ export interface Progress {
   done: Record<string, number>
   /** "stationId-sectionIndex" → best stars earned in that section. */
   stars: Record<string, number>
+  /** Goes up when progress is taken away on purpose, so that an older copy can't bring it back. */
+  wipes?: number
 }
 
 function emptyProgress(): Progress {
@@ -27,7 +29,7 @@ const KEY = 'lumen.progress'
    districts. Version 4 adds a fourth part (the Check-In) to every station, so
    a version 3 save would show finished districts as unfinished. Bumping the
    version retires it cleanly. */
-const PROGRESS_VERSION = 4
+export const PROGRESS_VERSION = 4
 
 export function loadProgress(): Progress {
   try {
@@ -35,7 +37,7 @@ export function loadProgress(): Progress {
     if (!raw) return emptyProgress()
     const parsed = JSON.parse(raw) as Partial<Progress> & { version?: number }
     if (parsed.version !== PROGRESS_VERSION) return emptyProgress()
-    return { done: parsed.done ?? {}, stars: parsed.stars ?? {} }
+    return { done: parsed.done ?? {}, stars: parsed.stars ?? {}, wipes: parsed.wipes }
   } catch {
     return emptyProgress()
   }
@@ -50,8 +52,8 @@ export function saveProgress(progress: Progress): void {
 }
 
 /** A clean slate: every light dark, every star unearned. */
-export function resetProgress(): Progress {
-  return emptyProgress()
+export function resetProgress(previous: Progress): Progress {
+  return { ...emptyProgress(), wipes: (previous.wipes ?? 0) + 1 }
 }
 
 /** How many lights are on in one district (0 … sectionCount). */
@@ -98,6 +100,7 @@ export function completeSection(
   const starKey = `${stationId}-${sectionIndex}`
   const best = Math.max(progress.stars[starKey] ?? 0, stars)
   return {
+    ...progress,
     done: { ...progress.done, [key]: done },
     stars: { ...progress.stars, [starKey]: best },
   }
@@ -111,7 +114,12 @@ export function setDistrictLights(
   lights: number,
   stars: number,
 ): Progress {
-  const next = { done: { ...progress.done }, stars: { ...progress.stars } }
+  const next = {
+    done: { ...progress.done },
+    stars: { ...progress.stars },
+    // This can take lights away, which counts as a wipe.
+    wipes: (progress.wipes ?? 0) + 1,
+  }
   const had = districtLights(progress, stationId)
   next.done[String(stationId)] = lights
   for (let i = 0; i < sectionCount(stationId); i++) {

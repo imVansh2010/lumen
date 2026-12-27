@@ -37,7 +37,7 @@ You can play on Rookie, Pro or Expert. The lessons are the same on all three, bu
 
 ## How it's built
 
-The game is React and TypeScript, with Tailwind for styling and Vite to build it. The 3D city uses three.js. There's no backend, so progress is saved in your browser and never leaves it.
+The game is React and TypeScript, with Tailwind for styling and Vite to build it. The 3D city uses three.js. You sign in to play. Progress is saved to Supabase, so you can pick up on another computer, and database rules only let each player reach their own rows.
 
 Each of the six districts is a file that lists its rounds, and every kind of round has its own component. The components don't know anything about scores, lives or timers. That means adding a question is just editing a list, and TypeScript complains if I add a new kind of round and forget to handle it somewhere.
 
@@ -74,6 +74,7 @@ src/
   App.tsx        decides which screen is showing
   story/         the intro script and the districts
   game/          lessons, scoring, levels, saving and sound
+  cloud/         accounts and saving online
   components/
     station/     runs a district from briefing to results
     tasks/       one component for each kind of round
@@ -84,6 +85,6 @@ If you want to read the lessons, start with `src/game/station1.ts`.
 
 ## What's not done yet
 
-The login page is only a mockup. Any username and password will work, and nothing you type gets sent anywhere. You can also skip it and play as a guest. Real accounts would need a server, plus rules for handling kids' data.
+Password reset emails and Google sign-in are built but not switched on yet.
 
 I've only tested the game in Chrome and Edge on a computer, so Safari, Firefox and real phones still need a proper check.

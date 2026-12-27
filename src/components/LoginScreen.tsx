@@ -1,5 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { sfx } from '../game/audio'
+import {
+  AccountError,
+  NAME_MAX,
+  PASSWORD_MAX,
+  googleEnabled,
+  weakness,
+  withGoogle,
+} from '../cloud/account'
+import { EMAIL_ON } from '../cloud/config'
+import ResetPassword from './ResetPassword'
 import { usePageClock } from '../hooks/usePageClock'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { StoryTopBar } from './story/Controls'
@@ -9,18 +19,28 @@ import EchoOrb from './visuals/EchoOrb'
 import { warmUpCity } from './visuals/city/load'
 import { LAMP_ON } from './visuals/PowerGrid'
 
-/* A mock login page. There are no accounts: any username and password work, and the
-   password never leaves this component. The game only gets the name, to show it. */
+/* Sign up or sign in. Accounts live in `cloud/`, and playing needs one. */
+
+/** Where a signed-in player goes next. */
+export interface Arrival {
+  name: string
+  /** To the title, for a player with no lights yet. */
+  start: boolean
+  /** The account has never saved anything. */
+  created: boolean
+}
 
 interface Props {
   /** Echo wakes up and says hello before the form comes in. */
   greet: boolean
   /** Somebody has played on this device before, so start with "Sign in" instead of "Sign up".
-      It also decides where guests go. */
+   */
   returning: boolean
-  /** The player asked for "Sign in", even if nothing is saved on this device. */
-  askedSignIn: boolean
-  /** A guest has an empty name. `echo` is where Echo was, so the title can pick her up from there. */
+  /** A new player also gives the name they want to be called. */
+  onSignIn: (email: string, password: string, newName?: string) => Promise<Arrival>
+  /** Signs in whoever is still signed in on this computer. */
+  resume?: () => Promise<Arrival | null>
+  /** `echo` is where Echo was, so the title can pick her up from there. */
   onEnter: (name: string, isNew: boolean, echo: DOMRect) => void
   sound: boolean
   onToggleSound: () => void
@@ -28,9 +48,10 @@ interface Props {
 
 /** The form, Echo looking it up, her hello, then making room for the next screen. */
 type Stage = 'form' | 'checking' | 'hello' | 'out'
-type Field = 'name' | 'code'
+/** `called` is the player's name, `name` their email and `code` their password. */
+type Field = 'called' | 'name' | 'code'
 
-const SHORTEST = 4
+const EMAIL = /^\S+@\S+\.\S+$/
 /** Seconds each stage lasts. */
 const CHECK = 1
 const HELLO = 1.3
@@ -53,22 +74,25 @@ const COPY = {
     intro: 'Pick up where you left off.',
     button: 'Sign in',
     busy: 'Signing in',
-    ask: 'Hi again! What’s your username?',
+    ask: 'Hi again! What’s your email?',
     hello: (name: string) => (name ? `Welcome back, ${name}!` : 'Welcome back!'),
     other: 'New here?',
     swap: 'Create an account',
   },
   signUp: {
     title: 'Sign up',
-    intro: 'Choose a username and a password.',
+    intro: 'Add your name, email and a password.',
     button: 'Create account',
     busy: 'Creating account',
-    ask: 'Hi, I’m Echo. What should I call you?',
+    ask: 'Hi, I’m Echo. What’s your name?',
     hello: (name: string) => (name ? `Nice to meet you, ${name}!` : 'Nice to meet you!'),
     other: 'Already have an account?',
     swap: 'Sign in',
   },
 }
+
+const link =
+  'rounded underline decoration-white/40 underline-offset-4 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow'
 
 const inputStyle =
   'h-14 w-full rounded-xl border-2 border-white/20 bg-navy-950 px-4 text-xl text-white outline-none placeholder:text-white/30 focus:border-white disabled:opacity-60'
@@ -76,15 +100,19 @@ const inputStyle =
 export default function LoginScreen({
   greet,
   returning,
-  askedSignIn,
+  onSignIn,
+  resume,
   onEnter,
   sound,
   onToggleSound,
 }: Props) {
   const reduced = useReducedMotion()
-  const [isNew, setIsNew] = useState(!returning && !askedSignIn)
+  const [isNew, setIsNew] = useState(!returning)
   const [stage, setStage] = useState<Stage>('form')
-  const [guest, setGuest] = useState(false)
+  const [arrival, setArrival] = useState<Arrival>()
+  const [google, setGoogle] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [called, setCalled] = useState('')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [focus, setFocus] = useState<Field | null>(null)
@@ -97,6 +125,7 @@ export default function LoginScreen({
   /** Puts Echo in the middle of the screen during the hello. */
   const [middle, setMiddle] = useState('none')
   const echo = useRef<HTMLDivElement>(null)
+  const calledBox = useRef<HTMLInputElement>(null)
   const nameBox = useRef<HTMLInputElement>(null)
   const codeBox = useRef<HTMLInputElement>(null)
   const timers = useRef<number[]>([])
@@ -150,17 +179,18 @@ export default function LoginScreen({
     el.style.setProperty('--gaze-y', (dy / far).toFixed(2))
   }
 
-  /** Echo reads along: she looks at about the last letter of the username. */
-  const readName = (letters: number) => {
-    const box = nameBox.current!.getBoundingClientRect()
+  /** Echo reads along: she looks at about the last letter of what is typed. */
+  const readName = (input: HTMLInputElement, letters: number) => {
+    const box = input.getBoundingClientRect()
     look(box.left + Math.min(box.width - 24, 24 + letters * 12), box.top + box.height / 2)
   }
 
   const type = (field: Field, value: string) => {
     setError(null)
-    if (field === 'name') {
-      setName(value)
-      readName(value.length)
+    if (field !== 'code') {
+      if (field === 'called') setCalled(value)
+      else setName(value)
+      readName((field === 'called' ? calledBox : nameBox).current!, value.length)
       sfx.consoleKey()
     } else {
       setCode(value)
@@ -173,8 +203,9 @@ export default function LoginScreen({
     setError({ field, text })
     setUpset(true)
     later(1.1, () => setUpset(false))
-    const box = field === 'name' ? nameBox : codeBox
-    box.current?.focus()
+    const box = { called: calledBox, name: nameBox, code: codeBox }[field]
+    // A moment later, because a box can't take the cursor while it is still disabled.
+    later(0, () => box.current?.focus())
     if (reduced) return
     box.current?.parentElement?.animate(
       [0, -8, 7, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
@@ -182,8 +213,7 @@ export default function LoginScreen({
     )
   }
 
-  // Guests go wherever a player on this device would: to the title, or back to their stations.
-  const toTitle = guest ? !returning : isNew
+  const toTitle = arrival?.start ?? isNew
 
   /** Echo's hello, `wait` seconds from now, and then the next screen. */
   const leave = (who: string, start: boolean, wait: number) => {
@@ -201,28 +231,67 @@ export default function LoginScreen({
     )
   }
 
-  const playAsGuest = () => {
-    if (stage !== 'form') return
-    sfx.success()
-    setGuest(true)
-    setStage('hello')
-    leave('', !returning, 0)
+  /** False once the page is gone, so a slow answer is dropped. */
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    void googleEnabled().then((on) => alive.current && setGoogle(on))
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  const fail = (problem: unknown) => {
+    if (!alive.current) return
+    const known =
+      problem instanceof AccountError
+        ? problem
+        : new AccountError('code', 'Something went wrong. Try again.')
+    setStage('form')
+    refuse(known.field, known.message)
   }
+
+  const welcome = (next: Arrival) => {
+    if (!alive.current) return
+    sfx.success()
+    setArrival(next)
+    setStage('hello')
+    leave(next.name, next.start, 0)
+  }
+
+  // Once the hello is over, somebody still signed in goes straight through.
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (greeting || resumed.current || !resume) return
+    resumed.current = true
+    void resume().then((next) => next && welcome(next), fail)
+    // Only when the hello ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [greeting])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (stage !== 'form') return
-    if (!name.trim()) return refuse('name', 'Enter your username.')
+    if (isNew && !called.trim()) return refuse('called', 'Enter your name.')
+    if (!EMAIL.test(name.trim())) return refuse('name', 'Enter your email address.')
     if (!code) return refuse('code', 'Enter your password.')
-    if (isNew && code.length < SHORTEST)
-      return refuse('code', `Use at least ${SHORTEST} characters.`)
+    const weak = isNew && weakness(code)
+    if (weak) return refuse('code', weak)
+    sfx.click()
+    setError(null)
+    setStage('checking')
+    const pause = new Promise<void>((done) => later(CHECK, done))
+    const newName = isNew ? called.trim() : undefined
+    void Promise.all([onSignIn(name.trim(), code, newName), pause]).then(
+      ([next]) => welcome(next),
+      fail,
+    )
+  }
+
+  const useGoogle = () => {
     sfx.click()
     setStage('checking')
-    later(CHECK, () => {
-      sfx.success()
-      setStage('hello')
-    })
-    leave(name.trim(), isNew, CHECK)
+    withGoogle().catch(fail)
   }
 
   const reveal = () => {
@@ -245,18 +314,17 @@ export default function LoginScreen({
   const leaving = stage === 'hello' || stage === 'out'
   const secret = focus === 'code' && !upset
   const mood = upset ? 'glitch' : leaving ? 'happy' : 'calm'
+  const short = isNew ? called.trim() : ''
   const line = leaving
-    ? guest
-      ? COPY[returning ? 'signIn' : 'signUp'].hello('')
-      : copy.hello(name.trim())
+    ? COPY[arrival?.created ? 'signUp' : 'signIn'].hello(arrival?.name ?? short)
     : stage === 'checking'
       ? 'Just a second.'
       : upset
-        ? 'You missed something.'
+        ? 'Something’s not right.'
         : secret
           ? 'I won’t look.'
-          : name.trim()
-            ? `Hi, ${name.trim()}!`
+          : short
+            ? `Hi, ${short}!`
             : copy.ask
 
   const problem = (field: Field) =>
@@ -304,9 +372,10 @@ export default function LoginScreen({
         </>
       )}
       <StoryTopBar sound={sound} onToggleSound={onToggleSound} />
+      {forgot && <ResetPassword email={name.trim()} onClose={() => setForgot(false)} />}
 
       <div className="relative z-20 h-full overflow-y-auto overflow-x-hidden">
-        <div className="mx-auto flex min-h-full max-w-[76rem] flex-col-reverse items-center justify-center gap-6 px-5 py-20 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
+        <div className="mx-auto flex min-h-full max-w-[76rem] flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
           <form
             onSubmit={submit}
             noValidate
@@ -334,26 +403,55 @@ export default function LoginScreen({
               {copy.intro}
             </p>
 
-            <div className="relative mt-6" style={enter(2)}>
+            {isNew && (
+              <div className="relative mt-5" style={enter(2)}>
+                <label htmlFor="login-called" className="mb-1.5 block text-lg text-white/85">
+                  Name
+                </label>
+                <input
+                  ref={calledBox}
+                  id="login-called"
+                  className={`${inputStyle} transition-colors`}
+                  value={called}
+                  maxLength={NAME_MAX}
+                  placeholder="First name or nickname"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={stage !== 'form'}
+                  aria-invalid={error?.field === 'called'}
+                  aria-describedby={error?.field === 'called' ? 'called-error' : undefined}
+                  onChange={(e) => type('called', e.target.value)}
+                  onFocus={(e) => {
+                    setFocus('called')
+                    readName(e.target, called.length)
+                  }}
+                  onBlur={() => setFocus(null)}
+                />
+                {problem('called')}
+              </div>
+            )}
+
+            <div className={`relative ${isNew ? 'mt-7' : 'mt-6'}`} style={enter(2)}>
               <label htmlFor="login-name" className="mb-1.5 block text-lg text-white/85">
-                Username
+                Email
               </label>
               <div>
                 <input
                   ref={nameBox}
                   id="login-name"
                   className={`${inputStyle} transition-colors`}
+                  type="email"
                   value={name}
-                  maxLength={14}
+                  maxLength={254}
                   autoComplete="off"
                   spellCheck={false}
                   disabled={stage !== 'form'}
                   aria-invalid={error?.field === 'name'}
                   aria-describedby={error?.field === 'name' ? 'name-error' : undefined}
                   onChange={(e) => type('name', e.target.value)}
-                  onFocus={() => {
+                  onFocus={(e) => {
                     setFocus('name')
-                    readName(name.length)
+                    readName(e.target, name.length)
                   }}
                   onBlur={() => setFocus(null)}
                 />
@@ -372,7 +470,7 @@ export default function LoginScreen({
                   type={shown ? 'text' : 'password'}
                   className={`${inputStyle} pr-14 font-mono tracking-[0.375rem] !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
                   value={code}
-                  maxLength={16}
+                  maxLength={PASSWORD_MAX}
                   autoComplete="off"
                   spellCheck={false}
                   disabled={stage !== 'form'}
@@ -428,26 +526,28 @@ export default function LoginScreen({
               className="btn btn-primary relative mt-9 w-full overflow-hidden py-4 text-xl disabled:opacity-100"
               style={enter(4)}
             >
-              {stage !== 'form' && !guest && (
+              {stage !== 'form' && (
                 <span
                   className="absolute inset-0 origin-left bg-glow"
                   style={{ animation: `login-check ${CHECK}s ease-in-out both` }}
                 />
               )}
               <span className="relative inline-flex items-center gap-2">
-                {stage === 'form' || guest ? copy.button : copy.busy}
-                {(stage === 'form' || guest) && <IconArrow className="h-6 w-6" />}
+                {stage === 'form' ? copy.button : copy.busy}
+                {stage === 'form' && <IconArrow className="h-6 w-6" />}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={playAsGuest}
-              disabled={stage !== 'form'}
-              className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
-              style={enter(5)}
-            >
-              Play as guest
-            </button>
+            {google && (
+              <button
+                type="button"
+                onClick={useGoogle}
+                disabled={stage !== 'form'}
+                className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
+                style={enter(5)}
+              >
+                Continue with Google
+              </button>
+            )}
             <p className="mt-5 text-center text-lg text-white/75" style={enter(6)}>
               {copy.other}{' '}
               <button
@@ -460,7 +560,24 @@ export default function LoginScreen({
               </button>
             </p>
             <p className="mt-4 text-center text-sm text-white/60" style={enter(7)}>
-              This is a demo. Please don’t use a real password.
+              {isNew ? (
+                'Ask a grown-up first. We save your name, email and progress.'
+              ) : EMAIL_ON ? (
+                <button type="button" onClick={() => setForgot(true)} className={link}>
+                  Forgot your password?
+                </button>
+              ) : (
+                <>
+                  Forgot your password? Ask a grown-up to email{' '}
+                  <a href="mailto:techoftomorrowsocials@gmail.com" className={link}>
+                    techoftomorrowsocials@gmail.com
+                  </a>
+                  .
+                </>
+              )}{' '}
+              <a href="./privacy" target="_blank" rel="noreferrer" className={link}>
+                Privacy policy
+              </a>
             </p>
           </form>
 

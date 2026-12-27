@@ -1,0 +1,29 @@
+# Settings for the hosted project. `npx supabase config push` applies what is written here.
+project_id = "lumen"
+
+[auth]
+site_url = "https://totlumen.vercel.app"
+additional_redirect_urls = [
+  "https://totlumen.vercel.app/",
+  "https://imvansh2010.github.io/lumen/",
+  "http://127.0.0.1:5173/",
+]
+enable_signup = true
+minimum_password_length = 8
+password_requirements = "letters_digits"
+
+[auth.email]
+enable_signup = true
+# Off until there is a service that can send the emails. Turn it on before Google sign-in, so that
+# nobody can set up an account under somebody else's address and wait for them.
+enable_confirmations = false
+
+# Once email sends: remove the # marks, push, and build the game with VITE_EMAIL_ON=1 (or set
+# EMAIL_ON in src/cloud/config.ts). The message holds a code instead of a link.
+# [auth.email.template.recovery]
+# subject = "Your Lumen password code"
+# content_path = "./supabase/templates/recovery.html"
+
+[auth.rate_limit]
+# Per address, every 5 minutes. A whole class shares one school address.
+sign_in_sign_ups = 100

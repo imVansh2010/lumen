@@ -19,9 +19,9 @@ import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
 interface Props {
-  /** The name from the login page. Empty for a guest. */
+  /** The name the player chose. */
   player: string
-  onSignOut: () => void
+  onSettings: () => void
   progress: Progress
   level: LevelRules
   scan: ScanRecord
@@ -83,7 +83,7 @@ function ScanCard({
 
 export default function StationMap({
   player,
-  onSignOut,
+  onSettings,
   progress,
   level,
   scan,
@@ -108,9 +108,9 @@ export default function StationMap({
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
           <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
-            <button type="button" onClick={onSignOut} className={`${chip} lg:left-0`}>
-              Player: <span className="font-bold text-white">{player || 'Guest'}</span>
-              <span className="text-white/50">{player ? 'Sign out' : 'Sign in'}</span>
+            <button type="button" onClick={onSettings} className={`${chip} lg:left-0`}>
+              Player: <span className="font-bold text-white">{player}</span>
+              <span className="text-white/50">Settings</span>
             </button>
             <button type="button" onClick={onChangeLevel} className={`${chip} lg:right-0`}>
               Level: <span className="font-bold text-white">{level.name}</span>

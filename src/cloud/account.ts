@@ -1,0 +1,222 @@
+/* Sign-in and the saved game, kept in Supabase. This is the only file that talks to it. */
+
+import { createClient, type AuthError, type User } from '@supabase/supabase-js'
+import { PROGRESS_VERSION } from '../game/progress'
+import { SCAN_VERSION } from '../game/scan'
+import { RESET } from '../game/reset'
+import { SUPABASE_KEY, SUPABASE_URL } from './config'
+import type { Save } from './merge'
+
+const client =
+  SUPABASE_URL && SUPABASE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } })
+    : null
+
+export const PASSWORD_MIN = 8
+export const PASSWORD_MAX = 20
+export const NAME_MAX = 16
+
+/** The same rule the server has (supabase/config.toml). Says what is missing, or nothing. */
+export function weakness(password: string): string | null {
+  if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`
+  if (!/[a-z]/i.test(password) || !/\d/.test(password))
+    return 'Use letters and at least one number.'
+  return null
+}
+
+const CHECK_EMAIL = 'Check your email to finish signing up.'
+
+/** What went wrong, and which box to point at. */
+export class AccountError extends Error {
+  constructor(
+    readonly field: 'name' | 'code',
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+const OFFLINE = 'Can’t reach the server. Check your internet and try again.'
+
+function explain(error: AuthError): AccountError {
+  switch (error.code) {
+    case 'invalid_credentials':
+      return new AccountError('code', 'That email or password is wrong.')
+    case 'user_already_exists':
+    case 'email_exists':
+      return new AccountError('name', 'That email already has an account.')
+    case 'email_address_invalid':
+    case 'validation_failed':
+      return new AccountError('name', 'Enter a real email address.')
+    case 'weak_password':
+      return new AccountError('code', 'Pick a password that is harder to guess.')
+    case 'email_not_confirmed':
+      return new AccountError('name', CHECK_EMAIL)
+    case 'otp_expired':
+      return new AccountError('name', 'That code is wrong or too old.')
+    case 'same_password':
+      return new AccountError('code', 'Pick a password you haven’t used here.')
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return new AccountError('code', 'Too many tries. Wait a few minutes.')
+    default:
+      return new AccountError('code', OFFLINE)
+  }
+}
+
+export interface Account {
+  id: string
+  /** The name the player chose. */
+  name: string
+}
+
+/** Our own key, because Google fills in `name` with the player's full name. */
+const account = (user: User): Account => ({
+  id: user.id,
+  name: String(user.user_metadata?.player_name ?? '').slice(0, NAME_MAX) || 'Trainer',
+})
+
+/** Signs in, or signs up if there is a name for the new player. */
+export async function withPassword(
+  email: string,
+  password: string,
+  newName?: string,
+): Promise<Account> {
+  if (!client) throw new AccountError('code', OFFLINE)
+  const { data, error } = newName
+    ? await client.auth.signUp({ email, password, options: { data: { player_name: newName } } })
+    : await client.auth.signInWithPassword({ email, password })
+  if (error) throw explain(error)
+  // No session after signing up means the address has to be confirmed first.
+  if (!data.session) throw new AccountError('name', CHECK_EMAIL)
+  return account(data.session.user)
+}
+
+/** Who is already signed in on this computer, including on the way back from Google. */
+export async function currentAccount(): Promise<Account | null> {
+  if (!client) return null
+  const { data } = await client.auth.getSession()
+  if (!data.session) return null
+  // Asked again, in case the name was changed on another computer.
+  const fresh = await client.auth.getUser()
+  return account(fresh.data.user ?? data.session.user)
+}
+
+export async function rename(name: string): Promise<void> {
+  if (!client) throw new AccountError('name', OFFLINE)
+  const { error } = await client.auth.updateUser({ data: { player_name: name } })
+  if (error) throw explain(error)
+}
+
+/** The button only shows once Google sign-in has been switched on for the project. */
+export async function googleEnabled(): Promise<boolean> {
+  if (!client) return false
+  try {
+    const reply = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_KEY },
+    })
+    return Boolean((await reply.json()).external?.google)
+  } catch {
+    return false
+  }
+}
+
+/** Leaves the page for Google, which sends the player back here. */
+export async function withGoogle(): Promise<void> {
+  if (!client) throw new AccountError('code', OFFLINE)
+  const { error } = await client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname },
+  })
+  if (error) throw explain(error)
+}
+
+/** Emails a code for choosing a new password. It says nothing about whether the address has an
+    account. */
+export async function sendResetCode(email: string): Promise<void> {
+  if (!client) throw new AccountError('name', OFFLINE)
+  const { error } = await client.auth.resetPasswordForEmail(email)
+  if (error) throw explain(error)
+}
+
+/** The emailed code signs the player in, and then the password can be changed. */
+export async function resetPassword(email: string, code: string, password: string): Promise<void> {
+  if (!client) throw new AccountError('name', OFFLINE)
+  const { error } = await client.auth.verifyOtp({ email, token: code, type: 'recovery' })
+  if (error) throw explain(error)
+  const changed = await client.auth.updateUser({ password })
+  if (changed.error) {
+    await client.auth.signOut({ scope: 'local' })
+    throw explain(changed.error)
+  }
+}
+
+/** Signs out this browser only, so the player stays signed in on their other computers. */
+export async function signOutHere(): Promise<void> {
+  await client?.auth.signOut({ scope: 'local' })
+}
+
+interface Stored extends Save {
+  reset: number
+  progressVersion: number
+  scanVersion: number
+}
+
+/** The account's save, or null if it has none. Parts from older rules are left out. */
+export async function fetchSave(user: string): Promise<Save | null> {
+  if (!client) return null
+  const { data, error } = await client
+    .from('saves')
+    .select('data')
+    .eq('user_id', user)
+    .maybeSingle()
+  if (error) throw new AccountError('code', 'Couldn’t load your save. Try again.')
+  const stored = data?.data as Stored | undefined
+  if (!stored || stored.reset !== RESET) return null
+  return {
+    progress:
+      stored.progressVersion === PROGRESS_VERSION ? stored.progress : { done: {}, stars: {} },
+    level: stored.level,
+    scan: stored.scanVersion === SCAN_VERSION ? stored.scan : {},
+  }
+}
+
+/** True once the server has the save. */
+export async function storeSave(user: string, save: Save): Promise<boolean> {
+  if (!client) return false
+  const stored: Stored = {
+    ...save,
+    reset: RESET,
+    progressVersion: PROGRESS_VERSION,
+    scanVersion: SCAN_VERSION,
+  }
+  const { error } = await client.from('saves').upsert({ user_id: user, data: stored })
+  return !error && (await recordScans(user, save))
+}
+
+/** Adds each finished Brain Scan to a list that is never overwritten, so that a retake doesn't
+    lose the earlier score. One that is already there is left alone. */
+async function recordScans(user: string, { scan }: Save): Promise<boolean> {
+  const attempts = (['pre', 'post'] as const).flatMap((kind) => {
+    const result = scan[kind]
+    if (!result) return []
+    const { at, score, total, modules, answers } = result
+    return [
+      {
+        user_id: user,
+        kind,
+        taken_at: at,
+        quiz_version: SCAN_VERSION,
+        score,
+        total,
+        modules,
+        answers,
+      },
+    ]
+  })
+  if (!client || attempts.length === 0) return true
+  const { error } = await client
+    .from('scan_attempts')
+    .upsert(attempts, { onConflict: 'user_id,kind,taken_at', ignoreDuplicates: true })
+  return !error
+}

@@ -587,7 +587,13 @@ export default function StationPlayer({
       ref={top}
       className="flex min-h-full w-full flex-col px-4 pb-20 pt-6 sm:px-8 lg:pb-5 lg:pt-5"
     >
+      {/* The screen is spaced as one piece: the margin over the header matches the one under the
+          last line, and the gap over the round matches the one under it. The last line sits in the
+          middle of the feedback's room, so half that room (3.5rem) is under it and under the round.
+          The two spaces marked "half" make up for it on top. They fill before the others, and
+          shrink to nothing when a round needs the room. */}
       <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col">
+        <div className="max-h-0 grow-[100] basis-0 lg:max-h-14" aria-hidden />
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -608,7 +614,7 @@ export default function StationPlayer({
         {tools}
 
         {/* Only fades. If it moved as well, the round would be measured too tall. */}
-        <div className="flex flex-1 flex-col" style={{ animation: 'appear 0.6s ease-out' }}>
+        <div className="flex grow flex-col" style={{ animation: 'appear 0.6s ease-out' }}>
           <div className="mt-6 flex items-center gap-4 sm:gap-6 lg:mt-5">
             <span className="shrink-0 font-semibold text-white/80">
               Round {taskIndex + 1} of {taskCount}
@@ -661,9 +667,9 @@ export default function StationPlayer({
             </div>
           )}
 
-          {/* The round sits in the middle of what is left, as large as fits. The line under it
-              counts for a little, so there is less space above than below. */}
-          <div className="min-h-7 grow-[3] basis-0" aria-hidden />
+          {/* Half */}
+          <div className="max-h-0 grow-[100] basis-0 lg:max-h-14" aria-hidden />
+          <div className="min-h-7 grow basis-0" aria-hidden />
           <div
             ref={round}
             className={`shrink-0 ${
@@ -781,10 +787,12 @@ export default function StationPlayer({
             </div>
           </div>
 
+          <div className="grow basis-0" aria-hidden />
+
           {/* feedback */}
           <div
             ref={feedback}
-            className="flex min-h-[8.5rem] grow-[3] basis-0 scroll-mb-4 flex-col justify-center pt-6"
+            className="flex min-h-[8.5rem] shrink-0 scroll-mb-4 flex-col justify-center"
             aria-live="polite"
           >
             {solved ? (
@@ -840,8 +848,6 @@ export default function StationPlayer({
               </div>
             )}
           </div>
-          {/* When space is tight, a quarter of it goes under the feedback, off the window's edge. */}
-          <div className="grow basis-0" aria-hidden />
         </div>
       </div>
     </div>

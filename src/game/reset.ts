@@ -3,7 +3,7 @@
 
    To do it again, raise RESET by one. Everything is cleared except the sound setting. */
 
-const RESET = 1
+export const RESET = 1
 const KEY = 'lumen.reset'
 const KEEP = [KEY, 'lumen.sound']
 
