@@ -117,7 +117,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         <List
           items={[
             'Supabase, which provides sign-in and database services in the United States;',
-            'Vercel and GitHub, which host the Game’s website;',
+            'Vercel, which hosts the Game’s website;',
             'Google, if you choose to sign in with Google, and as our email provider when you write to us;',
             'an email delivery provider, solely to send messages about your account; and',
             'government authorities or other parties when required by law, or when necessary to protect the safety of any person.',
