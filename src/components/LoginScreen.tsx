@@ -64,7 +64,7 @@ const GLANCES: [at: number, x: string][] = [
   [1.7, '0.8'],
   [2.15, '0'],
 ]
-const GREET_END = 6.8
+const GREET_END = 6
 /** How dark the city stays meanwhile, so the words stand out. */
 const GREET_SHADE = 0.55
 
