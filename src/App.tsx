@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { readDevFlag, sampleScan, skipsLogin, type DevScreen, type DevStart } from './game/dev'
 import { sectionCount } from './game/stations'
 import { BEATS, CHAPTERS } from './story/script'
@@ -36,6 +36,7 @@ import Stage from './components/story/Stage'
 import StationMap from './components/StationMap'
 import Settings from './components/Settings'
 import StationPlayer from './components/station/StationPlayer'
+import TotLink from './components/ui/TotLink'
 import DevPanel from './components/dev/DevPanel'
 import { takePortraits } from './components/visuals/city/usePortraits'
 import { NO_POWER } from './components/visuals/city/shows'
@@ -67,6 +68,18 @@ function write(key: string, value: string): void {
   } catch {
     /* storage unavailable — settings simply won't persist */
   }
+}
+
+/** A screen that scrolls, with the Tech of Tomorrow link staying put. From 1080px on, 1rem follows the
+    window, and the screens leave at least 5rem free at the sides, so the link fits in the corner.
+    On anything smaller it gets a row of its own. */
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative flex h-full w-full animate-fade-in flex-col">
+      <TotLink className="z-30 mx-4 mt-3 shrink-0 self-start min-[1080px]:absolute min-[1080px]:left-4 min-[1080px]:top-4 min-[1080px]:m-0" />
+      <div className="min-h-0 w-full flex-1 overflow-y-auto">{children}</div>
+    </div>
+  )
 }
 
 export default function App() {
@@ -479,7 +492,7 @@ export default function App() {
 
       {/* The first visit picks a level before the districts come in. */}
       {screen === 'map' && level && (
-        <div className="relative h-full w-full animate-fade-in overflow-y-auto">
+        <Page>
           <StationMap
             player={player}
             onSettings={() => setSettings(true)}
@@ -494,7 +507,7 @@ export default function App() {
             onResetProgress={resetStations}
             unlockAll={devUnlock}
           />
-        </div>
+        </Page>
       )}
 
       {/* Outside the map, which scrolls and would take it along. */}
@@ -519,7 +532,7 @@ export default function App() {
       )}
 
       {screen === 'scan' && (
-        <div className="h-full w-full animate-fade-in overflow-y-auto">
+        <Page>
           <BrainScan
             key={jumpKey}
             mode={scanMode}
@@ -527,11 +540,11 @@ export default function App() {
             onFinish={finishScan}
             onExit={leaveScan}
           />
-        </div>
+        </Page>
       )}
 
       {screen === 'station' && (
-        <div className="h-full w-full animate-fade-in overflow-y-auto">
+        <Page>
           <StationPlayer
             key={`${stationId}-${jumpKey}`}
             stationId={stationId}
@@ -542,7 +555,11 @@ export default function App() {
             start={devStart ?? undefined}
             toolsSlot={devSlot}
           />
-        </div>
+        </Page>
+      )}
+
+      {(screen === 'login' || screen === 'title' || screen === 'story') && (
+        <TotLink named className="absolute left-4 top-4 z-30 sm:left-6 sm:top-6" />
       )}
 
       {launching && <LaunchSequence />}

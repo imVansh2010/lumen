@@ -152,6 +152,14 @@ export const BEATS: Beat[] = [
     sfx: 'chime',
   },
   {
+    id: 'c5-literacy',
+    chapter: 'The Lessons to Learn',
+    visual: 'plan',
+    speaker: 'echo',
+    mood: 'worried',
+    text: "To teach him, you'll need to know how AI works, when to check its answers and how to use it safely. That's called AI literacy.",
+  },
+  {
     id: 'c5-2',
     chapter: 'The Lessons to Learn',
     visual: 'plan',

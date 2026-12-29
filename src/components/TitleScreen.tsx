@@ -180,6 +180,12 @@ export default function TitleScreen({
             loose={3}
           />
         </h1>
+        <p
+          className="mt-5 text-balance text-lg text-white/80 sm:text-2xl"
+          style={{ animation: 'appear 0.8s ease-out 0.4s backwards' }}
+        >
+          Use AI to think more, not less.
+        </p>
 
         <div className="pointer-events-none mb-2 mt-9">
           <div ref={echo}>

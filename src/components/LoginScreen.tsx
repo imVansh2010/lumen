@@ -64,7 +64,7 @@ const GLANCES: [at: number, x: string][] = [
   [1.7, '0.8'],
   [2.15, '0'],
 ]
-const GREET_END = 3.4
+const GREET_END = 6.8
 /** How dark the city stays meanwhile, so the words stand out. */
 const GREET_SHADE = 0.55
 
@@ -370,6 +370,18 @@ export default function LoginScreen({
               aria-label="Welcome to Lumen"
             >
               <NeonText text="Welcome to Lumen" delay={1.5} step={0.05} />
+            </p>
+            <p
+              className="mt-4 text-xl text-white sm:text-3xl"
+              style={{ animation: 'fade-in 0.5s ease-out 2.8s backwards' }}
+            >
+              AI literacy for the minds of tomorrow
+            </p>
+            <p
+              className="mt-3 text-lg font-semibold text-danger-500 sm:text-2xl"
+              style={{ animation: 'fade-in 0.5s ease-out 3.1s backwards' }}
+            >
+              Created by Tech of Tomorrow
             </p>
           </div>
         </>

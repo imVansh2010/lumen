@@ -108,7 +108,12 @@ export default function StationMap({
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
           <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
-            <button type="button" onClick={onSettings} className={`${chip} lg:left-0`}>
+            {/* Moves over when the Tech of Tomorrow link in the corner needs the room. */}
+            <button
+              type="button"
+              onClick={onSettings}
+              className={`${chip} lg:left-[clamp(0rem,54.25rem_-_50vw,2.75rem)]`}
+            >
               Player: <span className="font-bold text-white">{player}</span>
               <span className="text-white/50">Settings</span>
             </button>

@@ -1,4 +1,5 @@
 import { LEVEL_ORDER, LEVELS, type Level } from '../game/difficulty'
+import TotLink from './ui/TotLink'
 import Bolt from './visuals/Bolt'
 
 interface Props {
@@ -15,6 +16,7 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
       className="absolute inset-0 z-50 flex overflow-y-auto bg-navy-950/95 px-4 py-8"
       style={{ animation: 'appear 0.4s ease-out' }}
     >
+      <TotLink className="absolute left-4 top-4" />
       {/* `m-auto` centers it, and still lets a small screen scroll up to the top. */}
       <div className="m-auto w-full max-w-4xl animate-fade-in">
         <div className="flex flex-col items-center text-center">

@@ -15,6 +15,7 @@ import {
   finaleLaunch,
 } from '../visuals/city/shows'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
+import { TOT_URL } from '../ui/TotLink'
 import { IconChevron, IconReplay, IconStar } from '../ui/icons'
 
 interface Props {
@@ -133,7 +134,7 @@ export default function StationResults({
         </>
       )}
       <div
-        className="relative z-10 m-auto w-full max-w-4xl px-4 py-6 text-center sm:px-8"
+        className="relative z-10 m-auto w-full max-w-4xl px-4 py-6 text-center max-lg:pb-20 sm:px-8"
         style={finale ? after('panel-in', CONTENT, 0.7) : undefined}
       >
         <p className="font-display text-sm font-bold text-glow">District online</p>
@@ -174,8 +175,20 @@ export default function StationResults({
           <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-navy-900/90 p-5">
             <p className="text-sm text-glow/80">Every district online</p>
             <p className="font-display text-2xl font-bold text-white">Lumen is back.</p>
-            <p className="mx-auto mt-1 max-w-lg text-white/80">
+            <p className="mt-1 text-white/80">
               You can take the Brain Scan on the map now to see how much you learned.
+            </p>
+            <p className="mt-1 text-white/80">
+              Tech of Tomorrow made this game. Their free AI course is at{' '}
+              <a
+                href={TOT_URL}
+                target="_blank"
+                rel="noopener"
+                className="rounded font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+              >
+                techoftomorrow.net
+              </a>
+              .
             </p>
           </div>
         )}

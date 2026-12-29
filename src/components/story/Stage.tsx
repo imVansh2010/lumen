@@ -93,9 +93,9 @@ export default function Stage({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // On a button these two press that button.
+      // On a button or link these two press it.
       const press = e.key === 'Enter' || e.key === ' '
-      if (press && e.target instanceof Element && e.target.closest('button')) return
+      if (press && e.target instanceof Element && e.target.closest('button, a')) return
       if (e.key === 'ArrowRight' || press) {
         e.preventDefault()
         advance()
