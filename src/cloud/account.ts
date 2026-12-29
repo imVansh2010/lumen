@@ -37,6 +37,7 @@ export class AccountError extends Error {
 }
 
 const OFFLINE = 'Can’t reach the server. Check your internet and try again.'
+const SERVER_TROUBLE = 'Our server had a problem. Try again in a few minutes.'
 
 function explain(error: AuthError): AccountError {
   switch (error.code) {
@@ -60,7 +61,8 @@ function explain(error: AuthError): AccountError {
     case 'over_request_rate_limit':
       return new AccountError('code', 'Too many tries. Wait a few minutes.')
     default:
-      return new AccountError('code', OFFLINE)
+      // Without a status, no proper answer came back. With one, the internet is fine.
+      return new AccountError('code', error.status ? SERVER_TROUBLE : OFFLINE)
   }
 }
 

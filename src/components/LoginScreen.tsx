@@ -108,6 +108,8 @@ export default function LoginScreen({
 }: Props) {
   const reduced = useReducedMotion()
   const [isNew, setIsNew] = useState(!returning)
+  /** The player has switched forms, so what changes comes in without the page's opening delays. */
+  const [swapped, setSwapped] = useState(false)
   const [stage, setStage] = useState<Stage>('form')
   const [arrival, setArrival] = useState<Arrival>()
   const [google, setGoogle] = useState(false)
@@ -305,6 +307,7 @@ export default function LoginScreen({
   const swap = () => {
     sfx.click()
     setIsNew((n) => !n)
+    setSwapped(true)
     setCode('')
     setError(null)
     setShown(false)
@@ -395,7 +398,7 @@ export default function LoginScreen({
               <NeonText
                 key={`${copy.title}${greeting}`}
                 text={copy.title}
-                delay={0.4}
+                delay={swapped ? 0 : 0.4}
                 step={0.07}
               />
             </h1>
@@ -404,7 +407,10 @@ export default function LoginScreen({
             </p>
 
             {isNew && (
-              <div className="relative mt-5" style={enter(2)}>
+              <div
+                className="relative mt-5"
+                style={swapped ? { animation: 'rise-in 0.3s ease-out backwards' } : enter(2)}
+              >
                 <label htmlFor="login-called" className="mb-1.5 block text-lg text-white/85">
                   Name
                 </label>
@@ -617,7 +623,7 @@ export default function LoginScreen({
                 visibility: greeting ? 'hidden' : undefined,
                 animation: greeting
                   ? undefined
-                  : `fade-in 0.4s ease-out ${greet && line === copy.ask ? 0.5 : 0}s backwards`,
+                  : `fade-in 0.4s ease-out ${greet && !swapped && line === copy.ask ? 0.5 : 0}s backwards`,
               }}
             >
               {line}

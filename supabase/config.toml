@@ -13,16 +13,38 @@ password_requirements = "letters_digits"
 
 [auth.email]
 enable_signup = true
-# Off until there is a service that can send the emails. Turn it on before Google sign-in, so that
+# Off until the game has its own domain to send email from. Turn it on before Google sign-in, so that
 # nobody can set up an account under somebody else's address and wait for them.
 enable_confirmations = false
 
-# Once email sends: remove the # marks, push, and build the game with VITE_EMAIL_ON=1 (or set
-# EMAIL_ON in src/cloud/config.ts). The message holds a code instead of a link.
+# Once there is a domain and an email service: fill these in and remove the # marks. Without
+# `enabled`, the rest of the block is ignored. The password is read from the environment, so that it
+# stays out of the repository.
+# [auth.email.smtp]
+# enabled = true
+# host = ""
+# port = 587
+# user = ""
+# pass = "env(SUPABASE_SMTP_PASSWORD)"
+# admin_email = ""
+# sender_name = "Lumen"
+
+# The message holds a code instead of a link. "Forgot password?" also needs the game built with
+# VITE_EMAIL_ON=1 (or EMAIL_ON set in src/cloud/config.ts).
 # [auth.email.template.recovery]
 # subject = "Your Lumen password code"
 # content_path = "./supabase/templates/recovery.html"
 
+# Google sign-in, once email works: put in the client ID, remove the # marks, set
+# SUPABASE_GOOGLE_SECRET to the client secret, and run `config push`. The button then shows by
+# itself.
+# [auth.external.google]
+# enabled = true
+# client_id = ""
+# secret = "env(SUPABASE_GOOGLE_SECRET)"
+
 [auth.rate_limit]
 # Per address, every 5 minutes. A whole class shares one school address.
 sign_in_sign_ups = 100
+# Emails per hour, for the whole game. Goes with the email service above.
+# email_sent = 100
