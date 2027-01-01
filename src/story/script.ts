@@ -42,15 +42,8 @@ export const BEATS: Beat[] = [
     visual: 'city',
     speaker: 'echo',
     mood: 'happy',
-    text: "Hi, I'm Echo. I help run everything in Lumen, from the trains to the lights.",
+    text: "Hi, I'm Echo. I run the trains, the lights and more. I learn from what people send me.",
     sfx: 'chime',
-  },
-  {
-    id: 'c1-3',
-    chapter: 'Meet Lumen',
-    visual: 'city',
-    speaker: 'narrator',
-    text: 'Everything Echo knows, she learned from pictures, messages and questions people sent her.',
   },
 
   /* --------------------- 2 · The Festival of Ideas ---------------------- */
@@ -68,7 +61,7 @@ export const BEATS: Beat[] = [
     chapter: 'The Festival of Ideas',
     visual: 'festival',
     speaker: 'narrator',
-    text: 'But this year, nobody checked the uploads before Echo learned from them.',
+    text: 'But this year, nobody checked the uploads first.',
   },
 
   /* --------------------- 3 · Bad Data, Bad Answers ---------------------- */
@@ -86,7 +79,7 @@ export const BEATS: Beat[] = [
     visual: 'chaos',
     speaker: 'echo',
     mood: 'glitch',
-    text: 'Wait. Nobody checked any of this. And someone just posted my private code.',
+    text: 'Wait. Is any of this true? And someone just posted my private code.',
     fx: ['shake'],
     sfx: 'alarm',
   },
@@ -95,7 +88,7 @@ export const BEATS: Beat[] = [
     chapter: 'Bad Data, Bad Answers',
     visual: 'blackout',
     speaker: 'narrator',
-    text: 'Her answers got worse and worse. Then she cut the wrong power line, and every district went dark.',
+    text: 'Her answers got worse. Then she cut the wrong power line, and every district went dark.',
     fx: ['blackout'],
     sfx: 'blackout',
   },
@@ -105,7 +98,7 @@ export const BEATS: Beat[] = [
     visual: 'blackout',
     speaker: 'echo',
     mood: 'glitch',
-    text: "I'm sorry, everyone. Part of me still believes the bad data. I call it the glitch, and it doesn't want to be fixed.",
+    text: "I'm sorry, everyone. Part of me still believes the bad data. I call that part the glitch.",
   },
 
   /* ------------------------- 4 · Bolt Wakes Up -------------------------- */
@@ -132,14 +125,6 @@ export const BEATS: Beat[] = [
     speaker: 'narrator',
     text: "Echo can't fix herself, but Bolt has no bad data to forget. She needs you to teach him.",
   },
-  {
-    id: 'c4-4',
-    chapter: 'Bolt Wakes Up',
-    visual: 'meetBolt',
-    speaker: 'trainer',
-    mood: 'happy',
-    text: "Hi, Bolt. I'm your trainer. We've got a whole city to fix.",
-  },
 
   /* ---------------------- 5 · The Lessons to Learn ---------------------- */
   {
@@ -157,14 +142,7 @@ export const BEATS: Beat[] = [
     visual: 'plan',
     speaker: 'echo',
     mood: 'worried',
-    text: "To teach him, you'll need to know how AI works, when to check its answers and how to use it safely. That's called AI literacy.",
-  },
-  {
-    id: 'c5-2',
-    chapter: 'The Lessons to Learn',
-    visual: 'plan',
-    speaker: 'narrator',
-    text: "Every district ends with a Check-In against the glitch. Win it, and that district's lights come back on.",
+    text: "You'll need to know how AI works, when to check its answers and how to use it safely. That's called AI literacy.",
   },
   {
     id: 'c5-3',
@@ -172,7 +150,7 @@ export const BEATS: Beat[] = [
     visual: 'map',
     speaker: 'trainer',
     mood: 'happy',
-    text: "Ready? Let's start at Station 1, the Sorting Yard.",
+    text: "Ready, Bolt? Let's start at Station 1, the Sorting Yard.",
     sfx: 'chime',
   },
 ]

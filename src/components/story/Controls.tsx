@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { IconArrow, IconChevron, IconSkip, IconSound } from '../ui/icons'
+import { IconArrow, IconChevron, IconSkip } from '../ui/icons'
+import SoundButton, { CORNER_BUTTON, CORNER_QUIET } from '../ui/SoundButton'
 
 /* ------------------------------- Top bar ---------------------------------- */
 
@@ -26,28 +27,10 @@ export function StoryTopBar({ onSkip, sound, onToggleSound, makeRoom }: TopBarPr
     return () => slide.cancel()
   }, [makeRoom])
 
-  // One height, one shape, one border, so the two read as a pair.
-  const button =
-    'inline-flex h-12 items-center justify-center rounded-xl border-2 font-display font-semibold transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40'
-  const quiet =
-    'border-white/20 bg-navy-900/80 text-white/80 hover:border-white/50 hover:text-white'
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-end p-4 sm:p-6">
       <div className="pointer-events-auto flex items-center gap-3">
-        <button
-          ref={soundButton}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleSound()
-          }}
-          aria-pressed={sound}
-          aria-label={sound ? 'Turn sound off' : 'Turn sound on'}
-          title={sound ? 'Sound: on' : 'Sound: off'}
-          className={`${button} w-12 ${sound ? 'border-white bg-white text-navy-950' : quiet}`}
-        >
-          <IconSound muted={!sound} className="h-6 w-6" />
-        </button>
+        <SoundButton ref={soundButton} sound={sound} onToggle={onToggleSound} />
         {onSkip && (
           <button
             ref={skipButton}
@@ -57,10 +40,10 @@ export function StoryTopBar({ onSkip, sound, onToggleSound, makeRoom }: TopBarPr
               e.stopPropagation()
               onSkip()
             }}
-            className={`${button} ${quiet} gap-2.5 px-4 text-lg sm:px-6`}
+            className={`${CORNER_BUTTON} ${CORNER_QUIET} gap-2 px-3 text-base sm:px-4`}
             aria-label="Skip the story and go to the stations"
           >
-            <IconSkip className="h-6 w-6" /> Skip
+            <IconSkip className="h-5 w-5" /> Skip
           </button>
         )}
       </div>
@@ -114,7 +97,7 @@ export function StoryControls({
           {Array.from({ length: chapterCount }, (_, i) => (
             <span
               key={i}
-              className={`h-1.5 rounded-sm transition-all ${
+              className={`h-1.5 rounded-sm transition-[width,background-color] duration-300 ${
                 i === chapterIndex
                   ? 'w-8 bg-danger-500'
                   : i < chapterIndex

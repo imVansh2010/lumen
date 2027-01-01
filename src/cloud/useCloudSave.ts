@@ -2,9 +2,9 @@
    apart. The browser keeps its own copy too. */
 
 import { useCallback, useEffect, useRef } from 'react'
-import { loadProgress } from '../game/progress'
-import { LEVEL_KEY, loadLevel, saveLevel } from '../game/difficulty'
-import { loadScan } from '../game/scan'
+import { cleanProgress, loadProgress } from '../game/progress'
+import { LEVEL_KEY, isLevel, loadLevel, saveLevel } from '../game/difficulty'
+import { cleanScan, loadScan } from '../game/scan'
 import { fetchSave, signOutHere, storeSave, type Account } from './account'
 import { chooseSave, mergeSaves, type Save } from './merge'
 
@@ -14,8 +14,14 @@ const OWNER_KEY = 'lumen.owner'
 const UNSYNCED_KEY = 'lumen.unsynced'
 /** Changes that couldn't be sent before another player needed the computer, kept by account. */
 const WAITING_KEY = 'lumen.waiting.'
-/** How often to try again while something hasn't reached the server, in milliseconds. */
+/** Set from the moment somebody signs out until it is done, in case they close the tab first. */
+const LEAVING_KEY = 'lumen.leaving'
+/** How long signing out waits for the last changes to be sent, in milliseconds. */
+const LAST_UPLOAD = 4_000
+/** How soon to try again while something hasn't reached the server, in milliseconds. The wait
+    doubles each time, up to the longest one. */
 const RETRY = 30_000
+const RETRY_MAX = 600_000
 
 function read(key: string): string | null {
   try {
@@ -47,7 +53,14 @@ function setAside(): void {
 
 function waiting(user: string): Save | null {
   try {
-    return JSON.parse(read(WAITING_KEY + user) ?? 'null') as Save | null
+    const left = JSON.parse(read(WAITING_KEY + user) ?? 'null') as Save | null
+    return (
+      left && {
+        progress: cleanProgress(left.progress),
+        level: isLevel(left.level) ? left.level : null,
+        scan: cleanScan(left.scan),
+      }
+    )
   } catch {
     return null
   }
@@ -60,15 +73,26 @@ export function useCloudSave(save: Save, apply: (save: Save) => void) {
   /** Uploads go one at a time, so an older one can't land last. */
   const queue = useRef(Promise.resolve(true))
   const changes = useRef(0)
+  /** Uploads that haven't finished. */
+  const sending = useRef(0)
+  /** Uploads that failed in a row. */
+  const failures = useRef(0)
+  /** The last sign-out, which still has to send and clear things after the login page is up. */
+  const closing = useRef(Promise.resolve())
 
   const upload = useCallback(() => {
     const id = user.current
     if (!id) return queue.current
     const change = changes.current
     const data = latest.current
+    sending.current++
     queue.current = queue.current.then(async () => {
-      const sent = await storeSave(id, data)
-      if (sent && change === changes.current) put(UNSYNCED_KEY, null)
+      // An error here would stop every upload after it.
+      const sent = await storeSave(id, data).catch(() => false)
+      sending.current--
+      failures.current = sent ? 0 : failures.current + 1
+      // A late one must not touch the next player's mark.
+      if (sent && change === changes.current && read(OWNER_KEY) === id) put(UNSYNCED_KEY, null)
       return sent
     })
     return queue.current
@@ -85,15 +109,27 @@ export function useCloudSave(save: Save, apply: (save: Save) => void) {
 
   useEffect(() => {
     const retry = () => {
-      if (read(UNSYNCED_KEY)) void upload()
+      if (read(UNSYNCED_KEY) && !sending.current) void upload()
     }
+    let timer = 0
+    // Random, so that after an outage a whole school doesn't come back in the same second.
+    const wait = () => {
+      const longest = Math.min(RETRY * 2 ** failures.current, RETRY_MAX)
+      timer = window.setTimeout(
+        () => {
+          retry()
+          wait()
+        },
+        longest * (0.5 + Math.random() / 2),
+      )
+    }
+    wait()
     window.addEventListener('online', retry)
     document.addEventListener('visibilitychange', retry)
-    const timer = window.setInterval(retry, RETRY)
     return () => {
       window.removeEventListener('online', retry)
       document.removeEventListener('visibilitychange', retry)
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
   }, [upload])
 
@@ -140,13 +176,34 @@ export function useCloudSave(save: Save, apply: (save: Save) => void) {
 
   /** Sends the last changes, signs out, and clears the computer for the next player. If they
       couldn't be sent, they stay until this player signs in again. */
-  const close = useCallback(async () => {
-    if (!user.current) return
-    const sent = await upload()
-    user.current = null
-    await signOutHere()
-    if (sent) clear()
+  const close = useCallback(() => {
+    const run = async () => {
+      if (!user.current) return
+      put(LEAVING_KEY, 'true')
+      const sent = await Promise.race([
+        upload(),
+        new Promise<boolean>((done) => window.setTimeout(() => done(false), LAST_UPLOAD)),
+      ])
+      user.current = null
+      await signOutHere()
+      put(LEAVING_KEY, null)
+      if (sent) clear()
+    }
+    closing.current = run().catch(() => undefined)
   }, [upload, clear])
 
-  return { open, close }
+  /** Resolves once the last player is fully signed out. Signing in before that would sign the new
+      player out again. */
+  const settled = useCallback(() => closing.current, [])
+
+  /** Finishes a sign-out that was cut off when the tab closed. */
+  const finishClosing = useCallback(() => {
+    if (read(LEAVING_KEY))
+      closing.current = signOutHere()
+        .catch(() => undefined)
+        .then(() => put(LEAVING_KEY, null))
+    return closing.current
+  }, [])
+
+  return { open, close, settled, finishClosing }
 }

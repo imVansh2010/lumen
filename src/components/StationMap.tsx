@@ -36,7 +36,7 @@ interface Props {
 }
 
 const chip =
-  'inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900/80 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white lg:absolute lg:top-0'
+  'inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white lg:absolute lg:top-0'
 
 /** The Brain Scan strip above the districts: once before the first station, and
     again when the whole city is online. */
@@ -63,7 +63,7 @@ function ScanCard({
         : 'Take the quiz to see how much you’ve learned.'
 
   return (
-    <div className="flex flex-col items-center justify-between gap-3 rounded-3xl border-2 border-glow/40 bg-navy-800/90 px-6 py-4 text-center sm:flex-row sm:text-left">
+    <div className="flex flex-col items-center justify-between gap-3 rounded-3xl border-2 border-glow/40 bg-navy-800 px-6 py-4 text-center sm:flex-row sm:text-left">
       <p className="text-lg text-white/75">
         <span className="mr-3 font-display text-xl font-bold text-white">
           {before ? 'Brain Scan: Before' : 'Brain Scan: After'}
@@ -108,7 +108,7 @@ export default function StationMap({
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
         <div className="relative text-center">
           <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
-            {/* Moves over when the Tech of Tomorrow link in the corner needs the room. */}
+            {/* These move over when the link and the sound button in the corners need the room. */}
             <button
               type="button"
               onClick={onSettings}
@@ -117,7 +117,11 @@ export default function StationMap({
               Player: <span className="font-bold text-white">{player}</span>
               <span className="text-white/50">Settings</span>
             </button>
-            <button type="button" onClick={onChangeLevel} className={`${chip} lg:right-0`}>
+            <button
+              type="button"
+              onClick={onChangeLevel}
+              className={`${chip} lg:right-[clamp(0rem,54.25rem_-_50vw,2.75rem)]`}
+            >
               Level: <span className="font-bold text-white">{level.name}</span>
               <span className="text-white/50">Change</span>
             </button>
@@ -185,8 +189,8 @@ export default function StationMap({
                 className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 px-7 py-6 text-left [@media(max-height:680px)]:py-5 transition ${
                   unlocked
                     ? online
-                      ? 'border-glow/60 bg-navy-800/90 hover:-translate-y-1 hover:bg-navy-700/95'
-                      : 'border-white bg-navy-700/90 hover:-translate-y-1 hover:bg-navy-600/95'
+                      ? 'border-glow/60 bg-navy-800 hover:-translate-y-1 hover:bg-navy-700'
+                      : 'border-white bg-navy-700 hover:-translate-y-1 hover:bg-navy-600'
                     : 'cursor-not-allowed border-white/10 bg-navy-900'
                 }`}
               >
@@ -270,7 +274,7 @@ export default function StationMap({
           </button>
 
           {confirmReset ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-danger-600/10 px-4 py-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-navy-900 px-4 py-1.5">
               <span className="text-sm font-medium text-danger-400">
                 Wipe every light and star?
               </span>

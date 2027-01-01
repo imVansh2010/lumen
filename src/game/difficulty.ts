@@ -78,10 +78,12 @@ export const LEVEL_ORDER: Level[] = ['rookie', 'pro', 'expert']
 
 export const LEVEL_KEY = 'lumen.level'
 
+export const isLevel = (value: unknown): value is Level => LEVEL_ORDER.includes(value as Level)
+
 export function loadLevel(): Level | null {
   try {
     const v = localStorage.getItem(LEVEL_KEY)
-    return v === 'rookie' || v === 'pro' || v === 'expert' ? v : null
+    return isLevel(v) ? v : null
   } catch {
     return null
   }

@@ -31,13 +31,31 @@ const KEY = 'lumen.progress'
    version retires it cleanly. */
 export const PROGRESS_VERSION = 4
 
+/** The whole numbers in `value` whose keys look right. Anything else is dropped. */
+function counts(value: unknown, key: RegExp): Record<string, number> {
+  if (typeof value !== 'object' || value === null) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(([k, n]) => key.test(k) && Number.isInteger(n) && n >= 0),
+  )
+}
+
+/** Saves come from storage and from the server, and a damaged one must not break the game. */
+export function cleanProgress(value: unknown): Progress {
+  const { done, stars, wipes } = (value ?? {}) as Partial<Record<keyof Progress, unknown>>
+  return {
+    done: counts(done, /^\d+$/),
+    stars: counts(stars, /^\d+-\d+$/),
+    wipes: Number.isInteger(wipes) ? (wipes as number) : undefined,
+  }
+}
+
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return emptyProgress()
-    const parsed = JSON.parse(raw) as Partial<Progress> & { version?: number }
-    if (parsed.version !== PROGRESS_VERSION) return emptyProgress()
-    return { done: parsed.done ?? {}, stars: parsed.stars ?? {}, wipes: parsed.wipes }
+    const parsed = JSON.parse(raw) as { version?: number } | null
+    if (parsed?.version !== PROGRESS_VERSION) return emptyProgress()
+    return cleanProgress(parsed)
   } catch {
     return emptyProgress()
   }

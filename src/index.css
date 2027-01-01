@@ -100,11 +100,12 @@
   .btn-primary:hover:not(:disabled) {
     background: #dbe9ff;
   }
+  /* Solid, because it also sits over the city. */
   .btn-ghost {
-    @apply border-white/20 bg-white/5 text-white/80;
+    @apply border-white/20 bg-[#141d32] text-white/80;
   }
   .btn-ghost:hover:not(:disabled) {
-    @apply border-white/40 bg-white/10 text-white;
+    @apply border-white/40 bg-[#212940] text-white;
   }
 
   /* Emails, posts and notes: an off-white page with one solid edge. */
@@ -175,7 +176,7 @@
   /* ---- Dialogue box ----------------------------------------------------
      Always tall enough for two lines, so the box stays put between lines. */
   .dialogue-box {
-    @apply relative mx-auto w-full max-w-[58rem] rounded-3xl border border-white/15 bg-navy-900/90 px-5 pb-4 pt-3 sm:px-9 sm:pb-5 sm:pt-3.5;
+    @apply relative mx-auto w-full max-w-[58rem] rounded-3xl border border-white/15 bg-navy-900 px-5 pb-4 pt-3 sm:px-9 sm:pb-5 sm:pt-3.5;
   }
   /* The player's own lines */
   .dialogue-box--trainer {

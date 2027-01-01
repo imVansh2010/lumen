@@ -16,18 +16,16 @@ interface Props {
 function CharacterSpot({ active, children }: { active: boolean; children: ReactNode }) {
   return (
     <div
-      className="relative transition-[transform,filter] duration-500"
-      style={{
-        transform: active ? 'scale(1.04)' : 'scale(0.94)',
-        filter: active ? 'none' : 'brightness(0.72)',
-      }}
+      className="relative transition-[transform,opacity] duration-500"
+      style={{ transform: active ? 'scale(1.04)' : 'scale(0.94)', opacity: active ? 1 : 0.72 }}
     >
-      {active && (
-        <span
-          className="pointer-events-none absolute inset-[-30%] rounded-full blur-2xl"
-          style={{ background: 'radial-gradient(circle, rgba(156,200,255,0.3), transparent 70%)' }}
-        />
-      )}
+      <span
+        className="pointer-events-none absolute inset-[-45%] rounded-full transition-opacity duration-500"
+        style={{
+          background: 'radial-gradient(circle, rgba(156,200,255,0.24), transparent 65%)',
+          opacity: active ? 1 : 0,
+        }}
+      />
       <div className="relative">{children}</div>
     </div>
   )

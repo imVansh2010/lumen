@@ -399,13 +399,37 @@ const KEY = 'lumen.scan'
     compared with each other. */
 export const SCAN_VERSION = 5
 
+function cleanResult(value: unknown): ScanResult | undefined {
+  const r = (value ?? {}) as Partial<ScanResult>
+  const good =
+    Number.isInteger(r.score) &&
+    Number.isInteger(r.total) &&
+    Array.isArray(r.modules) &&
+    r.modules.every(Number.isInteger) &&
+    typeof r.answers === 'object' &&
+    r.answers !== null &&
+    Object.values(r.answers).every(Array.isArray) &&
+    typeof r.at === 'string'
+  return good ? (r as ScanResult) : undefined
+}
+
+/** Leaves out a damaged result, for the same reason as `cleanProgress`. */
+export function cleanScan(value: unknown): ScanRecord {
+  const { pre, post, skippedPre } = (value ?? {}) as ScanRecord
+  return {
+    pre: cleanResult(pre),
+    post: cleanResult(post),
+    skippedPre: skippedPre === true || undefined,
+  }
+}
+
 export function loadScan(): ScanRecord {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return {}
-    const saved = JSON.parse(raw) as ScanRecord & { version?: number }
-    if (saved.version !== SCAN_VERSION) return {}
-    return { pre: saved.pre, post: saved.post, skippedPre: saved.skippedPre }
+    const saved = JSON.parse(raw) as { version?: number } | null
+    if (saved?.version !== SCAN_VERSION) return {}
+    return cleanScan(saved)
   } catch {
     return {}
   }

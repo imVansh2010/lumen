@@ -1,19 +1,39 @@
 /* Sign-in and the saved game, kept in Supabase. This is the only file that talks to it. */
 
 import { createClient, type AuthError, type User } from '@supabase/supabase-js'
-import { PROGRESS_VERSION } from '../game/progress'
-import { SCAN_VERSION } from '../game/scan'
+import { isLevel } from '../game/difficulty'
+import { PROGRESS_VERSION, cleanProgress } from '../game/progress'
+import { SCAN_VERSION, cleanScan } from '../game/scan'
 import { RESET } from '../game/reset'
 import { SUPABASE_KEY, SUPABASE_URL } from './config'
 import type { Save } from './merge'
 
+/** How long the server gets to answer. Without a limit, bad wifi could leave the login page waiting
+    for good. */
+const TIMEOUT = 15_000
+/** Signing out gets less. The browser has forgotten the player by then, and the next one may be
+    waiting. */
+const SIGN_OUT_TIMEOUT = 3_000
+const timedFetch: typeof fetch = (input, init) => {
+  if (init?.signal) return fetch(input, init)
+  const url = input instanceof Request ? input.url : String(input)
+  // AbortSignal.timeout would be shorter, but older iPads don't have it.
+  const stop = new AbortController()
+  window.setTimeout(() => stop.abort(), url.includes('/logout') ? SIGN_OUT_TIMEOUT : TIMEOUT)
+  return fetch(input, { ...init, signal: stop.signal })
+}
+
 const client =
   SUPABASE_URL && SUPABASE_KEY
-    ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } })
+    ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { flowType: 'pkce' },
+        global: { fetch: timedFetch },
+      })
     : null
 
 export const PASSWORD_MIN = 8
-export const PASSWORD_MAX = 20
+/** Long enough for a password manager. The server cuts off at 72. */
+export const PASSWORD_MAX = 64
 export const NAME_MAX = 16
 
 /** The same rule the server has (supabase/config.toml). Says what is missing, or nothing. */
@@ -36,8 +56,9 @@ export class AccountError extends Error {
   }
 }
 
-const OFFLINE = 'Can’t reach the server. Check your internet and try again.'
-const SERVER_TROUBLE = 'Our server had a problem. Try again in a few minutes.'
+// Short enough for one line under a field on a phone. A second line would cover the button.
+const OFFLINE = 'Can’t connect. Check your internet.'
+const SERVER_TROUBLE = 'Our server had a problem. Try later.'
 
 function explain(error: AuthError): AccountError {
   switch (error.code) {
@@ -114,7 +135,7 @@ export async function rename(name: string): Promise<void> {
 export async function googleEnabled(): Promise<boolean> {
   if (!client) return false
   try {
-    const reply = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+    const reply = await timedFetch(`${SUPABASE_URL}/auth/v1/settings`, {
       headers: { apikey: SUPABASE_KEY },
     })
     return Boolean((await reply.json()).external?.google)
@@ -177,9 +198,11 @@ export async function fetchSave(user: string): Promise<Save | null> {
   if (!stored || stored.reset !== RESET) return null
   return {
     progress:
-      stored.progressVersion === PROGRESS_VERSION ? stored.progress : { done: {}, stars: {} },
-    level: stored.level,
-    scan: stored.scanVersion === SCAN_VERSION ? stored.scan : {},
+      stored.progressVersion === PROGRESS_VERSION
+        ? cleanProgress(stored.progress)
+        : { done: {}, stars: {} },
+    level: isLevel(stored.level) ? stored.level : null,
+    scan: stored.scanVersion === SCAN_VERSION ? cleanScan(stored.scan) : {},
   }
 }
 

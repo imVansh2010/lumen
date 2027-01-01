@@ -50,7 +50,7 @@ export default function ResetPassword({ email: typed, onClose }: Props) {
   }
 
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-navy-950/85 p-5">
+    <div className="absolute inset-0 z-40 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-navy-950/85 p-5">
       <form
         onSubmit={submit}
         role="dialog"

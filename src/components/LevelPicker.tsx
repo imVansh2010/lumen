@@ -13,7 +13,7 @@ interface Props {
 export default function LevelPicker({ current, onPick, onClose }: Props) {
   return (
     <div
-      className="absolute inset-0 z-50 flex overflow-y-auto bg-navy-950/95 px-4 py-8"
+      className="absolute inset-0 z-50 flex overflow-y-auto bg-navy-950 px-4 py-8"
       style={{ animation: 'appear 0.4s ease-out' }}
     >
       <TotLink className="absolute left-4 top-4" />
@@ -21,7 +21,7 @@ export default function LevelPicker({ current, onPick, onClose }: Props) {
       <div className="m-auto w-full max-w-4xl animate-fade-in">
         <div className="flex flex-col items-center text-center">
           <Bolt mood="happy" size="5.5rem" />
-          <h2 className="mt-3 font-display text-3xl font-extrabold text-white sm:text-4xl">
+          <h2 className="mt-3 text-balance font-display text-3xl font-extrabold text-white sm:text-4xl">
             How hard should Bolt push you?
           </h2>
           <p className="mt-2 max-w-xl text-white/75">

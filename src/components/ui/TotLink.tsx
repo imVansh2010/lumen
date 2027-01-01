@@ -17,7 +17,7 @@ export default function TotLink({ named = false, className = '' }: Props) {
       rel="noopener"
       aria-label="Tech of Tomorrow website (opens in a new tab)"
       title="Visit Tech of Tomorrow"
-      className={`inline-flex h-12 items-center overflow-hidden rounded-xl border-2 border-white/20 bg-navy-900/80 font-display font-semibold text-white/80 transition-colors hover:border-white/50 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 ${className}`}
+      className={`inline-flex h-9 items-center overflow-hidden rounded-xl border-2 border-white/20 bg-navy-900 font-display font-semibold text-white/80 transition-colors hover:border-white/50 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-glow/40 ${className}`}
     >
       <img
         src="/images/tech-of-tomorrow.jpg"
@@ -25,7 +25,9 @@ export default function TotLink({ named = false, className = '' }: Props) {
         className="aspect-square h-full"
         draggable={false}
       />
-      {named && <span className="hidden whitespace-nowrap px-4 sm:inline">Tech of Tomorrow</span>}
+      {named && (
+        <span className="hidden whitespace-nowrap px-3 text-sm sm:inline">Tech of Tomorrow</span>
+      )}
     </a>
   )
 }

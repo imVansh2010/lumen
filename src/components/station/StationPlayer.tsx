@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Mood } from '../../story/types'
 import { STATIONS } from '../../story/districts'
-import { maxStars, sectionsOf } from '../../game/stations'
+import { sectionCount, maxStars, sectionsOf } from '../../game/stations'
 import { STARS_PER_PART, hasTaskArt, promptFor } from '../../game/tasks'
 import { starsFor, trimOptions, type LevelRules } from '../../game/difficulty'
 import { districtLights, sectionStars } from '../../game/progress'
@@ -53,6 +53,8 @@ import {
 type Phase = 'brief' | 'play' | 'relight' | 'fail' | 'done'
 
 interface Props {
+  /** The signed-in player's name. */
+  player: string
   stationId: number
   progress: Progress
   level: LevelRules
@@ -69,6 +71,7 @@ const keepQuotes = (text: string) =>
   text.replace(/“[^”]{1,14}”/g, (quote) => quote.replace(/ /g, '\u00a0'))
 
 export default function StationPlayer({
+  player,
   stationId,
   progress,
   level,
@@ -458,9 +461,12 @@ export default function StationPlayer({
 
   const partStars = starsFor(partSlips, level)
   const lightsNow = Math.max(districtLights(progress, stationId), sectionIndex + 1)
-  const lightsByDistrict = STATIONS.map((st) =>
-    st.id === stationId ? lightsNow : districtLights(progress, st.id),
-  )
+  const lightsByDistrict = STATIONS.map((st) => {
+    if (st.id === stationId) return lightsNow
+    // A jump from the dev tools can skip districts that a player has to finish first.
+    if (devStart && st.id < stationId) return sectionCount(st.id)
+    return districtLights(progress, st.id)
+  })
   const mech = {
     task,
     solved,
@@ -571,6 +577,7 @@ export default function StationPlayer({
       <>
         {tools}
         <StationResults
+          player={player}
           station={station}
           lights={lightsByDistrict}
           stars={totalStars}

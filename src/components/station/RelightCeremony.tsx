@@ -214,7 +214,7 @@ export default function RelightCeremony({
 
         {/* what's next, sliding up once the show is over */}
         <div
-          className="mt-8 w-full max-w-xl rounded-3xl border-2 border-white/20 bg-navy-950/90 p-4 sm:p-5"
+          className="mt-8 w-full max-w-xl rounded-3xl border-2 border-white/20 bg-navy-950 p-4 sm:p-5"
           style={enter('panel-in', times.panel, 0.5)}
           onClick={(e) => e.stopPropagation()}
         >

@@ -44,7 +44,7 @@ export default function Settings({ name, onRename, onSignOut, onClose }: Props) 
   }
 
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-navy-950/85 p-5">
+    <div className="absolute inset-0 z-40 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-navy-950/85 p-5">
       <div
         role="dialog"
         aria-labelledby="settings-title"

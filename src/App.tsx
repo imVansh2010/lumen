@@ -37,6 +37,7 @@ import StationMap from './components/StationMap'
 import Settings from './components/Settings'
 import StationPlayer from './components/station/StationPlayer'
 import TotLink from './components/ui/TotLink'
+import SoundButton from './components/ui/SoundButton'
 import DevPanel from './components/dev/DevPanel'
 import { takePortraits } from './components/visuals/city/usePortraits'
 import { NO_POWER } from './components/visuals/city/shows'
@@ -153,7 +154,12 @@ export default function App() {
     setLevel(save.level)
     setScan(save.scan)
   }, [])
-  const { open: openSave, close: closeSave } = useCloudSave({ progress, level, scan }, applySave)
+  const {
+    open: openSave,
+    close: closeSave,
+    settled,
+    finishClosing,
+  } = useCloudSave({ progress, level, scan }, applySave)
 
   /** Opens an account's save, and says where its player should go. */
   const arrive = useCallback(
@@ -166,15 +172,18 @@ export default function App() {
   )
 
   const signIn = useCallback(
-    async (email: string, password: string, newName?: string) =>
-      arrive(await withPassword(email, password, newName)),
-    [arrive],
+    async (email: string, password: string, newName?: string) => {
+      await settled()
+      return arrive(await withPassword(email, password, newName))
+    },
+    [arrive, settled],
   )
 
   const resume = useCallback(async () => {
+    await finishClosing()
     const account = await currentAccount()
     return account ? arrive(account) : null
-  }, [arrive])
+  }, [arrive, finishClosing])
 
   const beat = BEATS[beatIndex]
   useEffect(() => {
@@ -282,7 +291,7 @@ export default function App() {
     setSignedOut(true)
     setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
     setScreen('login')
-    void closeSave()
+    closeSave()
   }, [closeSave, progress, screen, stopLaunch])
 
   const openStation = useCallback((id: number) => {
@@ -531,6 +540,16 @@ export default function App() {
         />
       )}
 
+      {/* The other screens have it in their own top bar. Here it stays over everything, so it also
+          works during a light-up and while a window is open. */}
+      {(screen === 'map' || screen === 'station' || screen === 'scan') && (
+        <SoundButton
+          sound={sound}
+          onToggle={toggleSound}
+          className="absolute right-4 top-3 z-[60] min-[1080px]:top-4"
+        />
+      )}
+
       {screen === 'scan' && (
         <Page>
           <BrainScan
@@ -547,6 +566,7 @@ export default function App() {
         <Page>
           <StationPlayer
             key={`${stationId}-${jumpKey}`}
+            player={player}
             stationId={stationId}
             progress={progress}
             level={LEVELS[level ?? 'pro']}

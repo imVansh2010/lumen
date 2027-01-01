@@ -109,7 +109,7 @@ export default function PowerGrid({
               /* During the blackout each card holds its charge, surges, then
                  fizzles out on its own delayed beat — matching the sound. */
               className={`rounded-xl border px-2.5 py-2 text-center transition-colors ${
-                online ? 'border-glow/60 bg-glow/10' : 'border-white/15 bg-navy-900/70'
+                online ? 'border-glow/60 bg-navy-700' : 'border-white/15 bg-navy-900'
               }`}
               style={
                 shutdown
@@ -127,7 +127,7 @@ export default function PowerGrid({
               </div>
               <div
                 className={`text-sm font-medium ${
-                  online ? 'text-glow' : lit > 0 ? 'text-white/70' : 'text-white/45'
+                  online ? 'text-glow' : lit > 0 ? 'text-white/80' : 'text-white/65'
                 }`}
               >
                 {online ? 'Online' : lit > 0 ? `${lit} of ${total} on` : 'No power'}

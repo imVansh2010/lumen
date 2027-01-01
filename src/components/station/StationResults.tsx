@@ -19,6 +19,8 @@ import { TOT_URL } from '../ui/TotLink'
 import { IconChevron, IconReplay, IconStar } from '../ui/icons'
 
 interface Props {
+  /** The player's name, for the congratulations at the end of the game. */
+  player: string
   station: (typeof STATIONS)[number]
   /** Lit bulbs per district, this one included. */
   lights: number[]
@@ -43,6 +45,7 @@ const FINALE = { kind: 'finale' } as const
 /** Shown when a district is fully online. After the last district the whole city
     powers up first, and a tap skips straight to the results. */
 export default function StationResults({
+  player,
   station,
   lights,
   stars,
@@ -137,26 +140,39 @@ export default function StationResults({
         className="relative z-10 m-auto w-full max-w-4xl px-4 py-6 text-center max-lg:pb-20 sm:px-8"
         style={finale ? after('panel-in', CONTENT, 0.7) : undefined}
       >
-        <p className="font-display text-sm font-bold text-glow">District online</p>
-        <h2 className="mt-1 font-display text-4xl font-extrabold text-white sm:text-5xl">
-          {station.name}
+        <p className="font-display text-sm font-bold text-glow">
+          {last ? 'All six districts online' : 'District online'}
+        </p>
+        <h2 className="mt-1 text-balance break-words font-display text-4xl font-extrabold text-white sm:text-5xl">
+          {last ? `Congratulations${player ? `, ${player}` : ''}!` : station.name}
         </h2>
+        {last && (
+          <p className="mt-3 text-balance text-xl text-white/90">
+            You finished the game and turned every light in Lumen back on.
+          </p>
+        )}
 
-        <div className="mt-6 flex flex-col items-center gap-4 rounded-3xl border-2 border-white/10 bg-navy-900/70 p-5 sm:flex-row sm:text-left">
+        <div className="mt-6 flex flex-col items-center gap-4 rounded-3xl border-2 border-white/15 bg-navy-900 p-5 sm:flex-row sm:text-left">
           <EchoOrb mood="proud" size="5rem" />
           <p className="text-lg text-white/85">“{station.relit}”</p>
         </div>
 
-        <div className="mt-5 rounded-3xl border-2 border-white bg-white/10 p-5 sm:p-6">
+        <div className="mt-5 rounded-3xl border-2 border-white bg-navy-700 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <IconStar filled className="h-8 w-8 text-glow" />
             <span className="font-display text-4xl font-extrabold text-white">
               {stars}
-              <span className="text-2xl text-white/60"> / {starsPossible}</span>
+              <span className="text-2xl text-white/75"> / {starsPossible}</span>
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold text-white">{summary.title}</p>
-          <p className="mx-auto mt-1 max-w-lg text-white/80">{summary.blurb}</p>
+          {last ? (
+            <p className="mt-1 text-white/80">Your stars in {station.name}</p>
+          ) : (
+            <>
+              <p className="mt-2 font-display text-2xl font-bold text-white">{summary.title}</p>
+              <p className="mx-auto mt-1 max-w-lg text-white/80">{summary.blurb}</p>
+            </>
+          )}
         </div>
 
         <div className="mt-5">
@@ -164,19 +180,18 @@ export default function StationResults({
         </div>
 
         {nextStation && sectionCount(nextStation.id) > 0 && (
-          <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-navy-900/90 p-5">
-            <p className="text-sm text-glow/80">Unlocked</p>
+          <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-navy-900 p-5">
+            <p className="text-sm text-glow">Unlocked</p>
             <p className="font-display text-xl font-bold text-white">{nextStation.name}</p>
             <p className="mt-1 text-white/80">{nextStation.blurb}</p>
           </div>
         )}
 
         {!nextStation && (
-          <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-navy-900/90 p-5">
-            <p className="text-sm text-glow/80">Every district online</p>
-            <p className="font-display text-2xl font-bold text-white">Lumen is back.</p>
+          <div className="mt-5 rounded-3xl border-2 border-glow/50 bg-navy-900 p-5">
+            <p className="font-display text-2xl font-bold text-white">See how much you learned</p>
             <p className="mt-1 text-white/80">
-              You can take the Brain Scan on the map now to see how much you learned.
+              The Brain Scan is open on the map. Take it to check what you know now.
             </p>
             <p className="mt-1 text-white/80">
               Tech of Tomorrow made this game. Their free AI course is at{' '}

@@ -130,6 +130,10 @@ export default function LoginScreen({
   const calledBox = useRef<HTMLInputElement>(null)
   const nameBox = useRef<HTMLInputElement>(null)
   const codeBox = useRef<HTMLInputElement>(null)
+  /** The lights or letters drawn over the password field. */
+  const dots = useRef<HTMLSpanElement>(null)
+  /** How many letters of the password are before the cursor. */
+  const [cursor, setCursor] = useState(0)
   const timers = useRef<number[]>([])
 
   const later = (seconds: number, run: () => void) => {
@@ -186,6 +190,17 @@ export default function LoginScreen({
     const box = input.getBoundingClientRect()
     look(box.left + Math.min(box.width - 24, 24 + letters * 12), box.top + box.height / 2)
   }
+
+  /** A long password scrolls inside its field, so what is drawn over it has to move along. */
+  const follow = () => {
+    const box = codeBox.current
+    if (!box || !dots.current) return
+    setCursor(box.selectionEnd ?? box.value.length)
+    dots.current.style.transform = `translateX(${-box.scrollLeft}px)`
+    // A password manager can widen the padding to fit its own button.
+    dots.current.parentElement!.style.right = getComputedStyle(box).paddingRight
+  }
+  useLayoutEffect(follow, [code, shown])
 
   const type = (field: Field, value: string) => {
     setError(null)
@@ -301,7 +316,11 @@ export default function LoginScreen({
     setShown((s) => !s)
     box.focus()
     // Browsers move the cursor to the front when the field changes its type.
-    requestAnimationFrame(() => box.setSelectionRange(box.value.length, box.value.length))
+    requestAnimationFrame(() => {
+      box.setSelectionRange(box.value.length, box.value.length)
+      box.scrollLeft = box.scrollWidth
+      follow()
+    })
   }
 
   const swap = () => {
@@ -396,7 +415,7 @@ export default function LoginScreen({
             noValidate
             autoComplete="off"
             aria-hidden={leaving || greeting}
-            className="w-full max-w-[27rem] rounded-3xl border-2 border-white/20 bg-navy-900/90 p-6 sm:p-8"
+            className="w-full max-w-[27rem] rounded-3xl border-2 border-white/20 bg-navy-900 p-6 sm:p-8"
             style={{
               visibility: greeting ? 'hidden' : undefined,
               animation: greeting
@@ -495,6 +514,8 @@ export default function LoginScreen({
                   aria-invalid={error?.field === 'code'}
                   aria-describedby={error?.field === 'code' ? 'code-error' : undefined}
                   onChange={(e) => type('code', e.target.value)}
+                  onScroll={follow}
+                  onSelect={follow}
                   onFocus={() => setFocus('code')}
                   onBlur={() => setFocus(null)}
                 />
@@ -502,25 +523,34 @@ export default function LoginScreen({
                     in the same spot, so showing the password only fades one into the other. */}
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-y-0 left-[1.125rem] flex items-center gap-1.5 font-mono text-xl text-white"
+                  className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
                 >
-                  {Array.from(code, (letter, i) => (
-                    <span key={i} className="relative grid w-3 place-items-center">
-                      <span
-                        className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
-                      >
-                        {letter}
+                  <span ref={dots} className="relative flex h-full w-max items-center gap-1.5">
+                    {Array.from(code, (letter, i) => (
+                      <span key={i} className="relative grid w-3 place-items-center">
+                        <span
+                          className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
+                        >
+                          {letter}
+                        </span>
+                        <span
+                          className={`absolute h-3 w-3 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
+                          style={{
+                            background: LAMP_ON,
+                            animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
+                          }}
+                        />
                       </span>
+                    ))}
+                    {!shown && focus === 'code' && (
+                      // The key starts the blink over, so the cursor shows while it moves.
                       <span
-                        className={`absolute h-3 w-3 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
-                        style={{
-                          background: LAMP_ON,
-                          animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
-                        }}
+                        key={cursor}
+                        className="password-caret absolute"
+                        style={{ left: `${cursor * 1.125}rem` }}
                       />
-                    </span>
-                  ))}
-                  {!shown && focus === 'code' && <span className="password-caret" />}
+                    )}
+                  </span>
                 </span>
                 <button
                   type="button"

@@ -37,7 +37,7 @@ function out(): GainNode | null {
   if (!c) return null
   if (!master) {
     master = c.createGain()
-    master.gain.value = 1
+    master.gain.value = enabled ? 1 : 0
     master.connect(c.destination)
   }
   return master
@@ -46,6 +46,8 @@ function out(): GainNode | null {
 export function setAudioEnabled(v: boolean): void {
   enabled = v
   if (!v) stopMusic()
+  // Also takes what is already playing, and fades a little so it doesn't click.
+  if (master && ctx) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.03)
 }
 
 /* --------------------------------- SFX ----------------------------------- */

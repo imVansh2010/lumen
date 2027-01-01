@@ -116,6 +116,9 @@ export interface Visit {
   leave: () => void
 }
 
+/** Seconds the last frame takes to fade away when somebody skips ahead. */
+const SKIP_FADE = 0.45
+
 /** Lets the screen move on. The city is built in small steps, so nothing ever freezes. */
 const pause = () =>
   new Promise<void>((done) => {
@@ -312,6 +315,25 @@ async function build() {
     const ms = Math.min(first, frame())
     if (ms > ROOM && sharp > PLENTY) sharp = Math.max(PLENTY, sharp * Math.sqrt(ROOM / ms))
   }
+  /** Skipping moves the camera far in one frame. A copy of the picture from before lies on top
+      and fades out, so it reads as a cut between two shots and not as a glitch. */
+  const fadeFromHere = (box: HTMLElement) => {
+    draw(now())
+    const copy = document.createElement('canvas')
+    copy.width = canvas.width
+    copy.height = canvas.height
+    // Right after drawing, because the browser may empty the canvas later.
+    copy.getContext('2d')?.drawImage(canvas, 0, 0)
+    copy.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
+    box.append(copy)
+    const fade = copy.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: SKIP_FADE * 1000,
+      easing: 'ease-out',
+      fill: 'forwards',
+    })
+    fade.onfinish = () => copy.remove()
+  }
+
   const loop = () => {
     raf = requestAnimationFrame(loop)
     draw(now())
@@ -378,7 +400,12 @@ async function build() {
       if (!next.still) raf = requestAnimationFrame(loop)
       return {
         finish: () => {
-          start = Math.min(start, performance.now() - endOf(show) * 1000)
+          if (playing !== next) return
+          const end = performance.now() - endOf(show) * 1000
+          // A show that ran to its end is already there.
+          if (start <= end + 100) return
+          if (!next.still) fadeFromHere(box)
+          start = end
         },
         leave: () => {
           canvas.removeEventListener('webglcontextlost', onLost)
