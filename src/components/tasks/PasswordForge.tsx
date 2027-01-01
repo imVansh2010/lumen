@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { PasswordTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
+import { findGroup } from '../../game/groups'
 import { shuffle } from '../../game/shuffle'
 import type { MechanicProps } from './types'
 
@@ -18,18 +19,31 @@ function strength(pieces: Piece[]): { score: number; label: string } {
   let score = Math.min(100, pw.length * 4.5 + kinds * 6)
   if (pieces.some((p) => p.personal)) score = Math.min(score, 25)
   if (pieces.some((p) => p.common)) score = Math.min(score, 30)
-  const label = score >= 75 ? 'Strong' : score >= 45 ? 'Okay' : pw ? 'Weak' : 'Empty'
+  const label = score >= STRONG ? 'Strong' : score >= 45 ? 'Okay' : pw ? 'Weak' : 'Empty'
   return { score, label }
+}
+
+/** The score a password needs. */
+const STRONG = 75
+
+function strongPieces(task: PasswordTask): number[] {
+  return findGroup(task.pieces.length, (group) => {
+    const pieces = group.map((i) => task.pieces[i])
+    return pieces.length <= task.maxPieces && strength(pieces).score >= STRONG
+  })
 }
 
 export default function PasswordForge({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<PasswordTask>) {
   const [order] = useState(() => shuffle(task.pieces.map((_, i) => i)))
-  const [built, setBuilt] = useState<number[]>([])
+  const [chosen, setBuilt] = useState<number[]>([])
+  const answer = useMemo(() => (revealed ? strongPieces(task) : null), [revealed, task])
+  const built = answer ?? chosen
 
   const pieces = built.map((i) => task.pieces[i])
   const { score, label } = strength(pieces)
@@ -60,14 +74,14 @@ export default function PasswordForge({
       onMistake(`"${common.text}" is one of the most common passwords, so hackers try it first.`)
       return
     }
-    if (score < 75) {
+    if (score < STRONG) {
       onMistake('It’s still too easy to guess. Make it longer, and add a number or a symbol.')
       return
     }
     onSolved()
   }
 
-  const barColor = score >= 75 ? 'bg-glow' : score >= 45 ? 'bg-white' : 'bg-danger-500'
+  const barColor = score >= STRONG ? 'bg-glow' : score >= 45 ? 'bg-white' : 'bg-danger-500'
 
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]">

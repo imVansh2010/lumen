@@ -297,16 +297,22 @@ function shuffledSteps(task: OrderStepsTask): number[] {
 export function StepOrder({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: {
   task: OrderStepsTask
   solved: boolean
+  /** Shows the steps in their right order. */
+  revealed: boolean
   onMistake: () => void
   onSolved: () => void
 }) {
-  const [placed, setPlaced] = useState<number[]>([])
-  const [display] = useState(() => shuffledSteps(task))
+  const [chosen, setPlaced] = useState<number[]>([])
+  const [shuffled] = useState(() => shuffledSteps(task))
+  const right = task.steps.map((_, i) => i)
+  const placed = revealed ? right : chosen
+  const display = revealed ? right : shuffled
 
   const toggle = (step: number) => {
     if (solved) return
@@ -365,9 +371,11 @@ export function StepOrder({
           <IconCheck className="h-5 w-5" /> Check the order
         </button>
         <p className="text-sm text-white/55">
-          {placed.length === 0
-            ? 'Tap the steps in the order they should happen.'
-            : `${placed.length} of ${task.steps.length} placed. Tap a step again to take it out.`}
+          {revealed
+            ? 'The steps in the right order'
+            : placed.length === 0
+              ? 'Tap the steps in the order they should happen.'
+              : `${placed.length} of ${task.steps.length} placed. Tap a step again to take it out.`}
         </p>
       </div>
     </div>

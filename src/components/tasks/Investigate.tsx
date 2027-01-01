@@ -9,10 +9,15 @@ import type { MechanicProps } from './types'
 export default function Investigate({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<InvestigateTask>) {
-  const [used, setUsed] = useState<number[]>([])
+  const [opened, setUsed] = useState<number[]>([])
+  // With the answer come as many notes as there was time for.
+  const used = revealed
+    ? [...new Set([...opened, ...task.checks.keys()])].slice(0, task.limit)
+    : opened
   const [ruledOut, setRuledOut] = useState<string[]>([])
   const [options] = useState(() => shuffle(task.options))
   const left = task.limit - used.length

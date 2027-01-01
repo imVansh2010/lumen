@@ -13,12 +13,13 @@ export default function FindSignal({
   onProgress,
   onSolved,
 }: MechanicProps<FindSignalTask>) {
-  const [found, setFound] = useState(false)
+  const [spotted, setFound] = useState(false)
+  const found = spotted || solved
   const [ruledOut, setRuledOut] = useState<number[]>([])
   const [options] = useState(() => shuffle(task.next.options))
 
   const pick = (i: number) => {
-    if (solved || found || ruledOut.includes(i)) return
+    if (found || ruledOut.includes(i)) return
     if (i === task.answer) {
       sfx.stamp()
       setFound(true)
@@ -48,7 +49,7 @@ export default function FindSignal({
                 <th key={c} className="p-1.5">
                   <button
                     type="button"
-                    disabled={solved || found || ruledOut.includes(i)}
+                    disabled={found || ruledOut.includes(i)}
                     onClick={() => pick(i)}
                     className={`w-full rounded-xl border-2 px-2 py-2.5 text-sm font-bold sm:text-base ${
                       found && i === task.answer
@@ -80,7 +81,7 @@ export default function FindSignal({
                 </td>
               </tr>
             ))}
-            {(found || solved) && (
+            {found && (
               <tr className="animate-fade-in border-t-2 border-dashed border-glow/60 bg-glow/10">
                 {task.next.cells.map((cell, i) => (
                   <td key={i} className={`px-2 py-2.5 text-sm sm:text-base ${shade(i)}`}>

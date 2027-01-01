@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { cleanProgress, loadProgress } from '../game/progress'
 import { LEVEL_KEY, isLevel, loadLevel, saveLevel } from '../game/difficulty'
 import { cleanScan, loadScan } from '../game/scan'
-import { fetchSave, signOutHere, storeSave, type Account } from './account'
+import { deleteAccount, fetchSave, signOutHere, storeSave, type Account } from './account'
 import { chooseSave, mergeSaves, type Save } from './merge'
 
 /** The account the browser's copy belongs to. One from before there were accounts has none. */
@@ -192,6 +192,17 @@ export function useCloudSave(save: Save, apply: (save: Save) => void) {
     closing.current = run().catch(() => undefined)
   }, [upload, clear])
 
+  /** Deletes the account, and everything this computer keeps for it. Rejects if the server didn't. */
+  const remove = useCallback(async () => {
+    const id = user.current
+    await deleteAccount()
+    // From here on nothing may be sent for it.
+    user.current = null
+    if (id) put(WAITING_KEY + id, null)
+    await signOutHere().catch(() => undefined)
+    clear()
+  }, [clear])
+
   /** Resolves once the last player is fully signed out. Signing in before that would sign the new
       player out again. */
   const settled = useCallback(() => closing.current, [])
@@ -205,5 +216,5 @@ export function useCloudSave(save: Save, apply: (save: Save) => void) {
     return closing.current
   }, [])
 
-  return { open, close, settled, finishClosing }
+  return { open, close, remove, settled, finishClosing }
 }

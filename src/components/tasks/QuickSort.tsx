@@ -10,6 +10,7 @@ import type { MechanicProps } from './types'
 export default function QuickSort({
   task,
   solved,
+  revealed,
   onMistake,
   onProgress,
   onSolved,
@@ -52,6 +53,30 @@ export default function QuickSort({
   })
 
   const done = index >= order.length || solved
+
+  if (revealed)
+    return (
+      <div className="mt-6 grid animate-fade-in gap-3 sm:grid-cols-2 sm:gap-5">
+        {task.bins.map((bin, b) => (
+          <div
+            key={bin}
+            className={`rounded-3xl border-2 bg-navy-900 p-5 ${b === 0 ? 'border-glow/50' : 'border-danger-500/60'}`}
+          >
+            <p className="font-display text-lg font-bold text-white">{bin}</p>
+            <ul className="mt-3 space-y-2">
+              {task.cards
+                .filter((c) => c.bin === b)
+                .map((c) => (
+                  <li key={c.text} className="flex items-center gap-3 leading-snug text-white/90">
+                    {c.emoji && <EmojiGlyph emoji={c.emoji} className="h-7 w-7 shrink-0" />}
+                    {c.text}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    )
 
   return (
     <div className="mt-6">

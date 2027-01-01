@@ -9,7 +9,7 @@ interface Props {
 }
 
 /** Full-screen chooser for Rookie / Pro / Expert. Shown on the first visit to
-    the map, and any time after from the map's level chip. */
+    the map, and any time after from the map's level button. */
 export default function LevelPicker({ current, onPick, onClose }: Props) {
   return (
     <div

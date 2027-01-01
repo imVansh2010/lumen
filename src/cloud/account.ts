@@ -122,6 +122,11 @@ export async function currentAccount(): Promise<Account | null> {
   if (!data.session) return null
   // Asked again, in case the name was changed on another computer.
   const fresh = await client.auth.getUser()
+  // The account was deleted on another computer.
+  if (fresh.error?.code === 'user_not_found') {
+    await signOutHere()
+    return null
+  }
   return account(fresh.data.user ?? data.session.user)
 }
 
@@ -177,6 +182,14 @@ export async function resetPassword(email: string, code: string, password: strin
 /** Signs out this browser only, so the player stays signed in on their other computers. */
 export async function signOutHere(): Promise<void> {
   await client?.auth.signOut({ scope: 'local' })
+}
+
+/** Deletes the signed-in player's account, and with it everything saved under it. */
+export async function deleteAccount(): Promise<void> {
+  if (!client) throw new AccountError('code', OFFLINE)
+  const { error, status } = await client.rpc('delete_own_account')
+  // Without a status, no answer came back.
+  if (error) throw new AccountError('code', status ? SERVER_TROUBLE : OFFLINE)
 }
 
 interface Stored extends Save {

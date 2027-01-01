@@ -44,6 +44,7 @@ import {
   IconArrow,
   IconCheck,
   IconChevron,
+  IconEye,
   IconLock,
   IconReplay,
   IconStar,
@@ -65,6 +66,11 @@ interface Props {
   /** Dev tools: where the controls for this station go while the panel is open. */
   toolsSlot?: HTMLElement | null
 }
+
+/** How many times a player can miss a round before the game offers to show the answer. */
+const REVEAL_AFTER = 3
+/** How much longer the clock gets each time it runs out on a part, as a share of its normal length. */
+const EXTRA_TIME = 0.5
 
 /** Short quotes like “a wasp” stay on one line. */
 const keepQuotes = (text: string) =>
@@ -95,6 +101,13 @@ export default function StationPlayer({
   )
   const [results, setResults] = useState<Record<number, number>>({})
   const [solved, setSolved] = useState(false)
+  /** The player asked for this round's answer. */
+  const [revealed, setRevealed] = useState(false)
+  /** Misses on each round. They count on after a part starts again, so that running out of
+      lives can't keep anybody from seeing an answer. */
+  const [misses, setMisses] = useState<Record<string, number>>({})
+  /** How often the clock ran out on each part. */
+  const [timeouts, setTimeouts] = useState<Record<number, number>>({})
   const [wrongIds, setWrongIds] = useState<string[]>([])
   const [selected, setSelected] = useState<number[]>([])
   const [attempt, setAttempt] = useState(0)
@@ -141,10 +154,11 @@ export default function StationPlayer({
       sfx.timeUp()
       // Out of time means trying again, the same as running out of lives.
       setClockEnd(null)
+      setTimeouts((all) => ({ ...all, [sectionIndex]: (all[sectionIndex] ?? 0) + 1 }))
       setPhase('fail')
     }, 250)
     return () => window.clearInterval(id)
-  }, [phase, clockEnd, pausedLeft])
+  }, [phase, clockEnd, pausedLeft, sectionIndex])
 
   useEffect(() => {
     if (phase !== 'play' || secondsLeft === null) return
@@ -195,9 +209,12 @@ export default function StationPlayer({
   }
 
   const taskCount = section.tasks.length
+  /** Ids are only unique within a part. */
+  const roundKey = `${sectionIndex}-${task.id}`
 
   const clearTaskState = () => {
     setSolved(false)
+    setRevealed(false)
     setWrongIds([])
     setSelected([])
     setHint(null)
@@ -221,7 +238,8 @@ export default function StationPlayer({
       setClockTotal(0)
       return
     }
-    const ms = Math.round(limit * level.clock) * 1000
+    const longer = 1 + EXTRA_TIME * (timeouts[index] ?? 0)
+    const ms = Math.round(limit * level.clock * longer) * 1000
     setClockTotal(ms)
     setClockEnd(Date.now() + ms)
     setNow(Date.now())
@@ -243,12 +261,14 @@ export default function StationPlayer({
   const start = () => {
     sfx.chime()
     setResults({})
+    setMisses({})
     beginPart(allDone ? 0 : Math.min(doneParts, sections.length - 1))
   }
 
   const registerMistake = (id: string, message: string) => {
     sfx.nudge()
     setPartSlips((s) => s + 1)
+    setMisses((all) => ({ ...all, [roundKey]: (all[roundKey] ?? 0) + 1 }))
     if (id) setWrongIds((ids) => [...ids, id])
     setAttempt((a) => a + 1)
     setBoltMood('worried')
@@ -289,6 +309,22 @@ export default function StationPlayer({
       setBonusKey((k) => k + 1)
       sfx.timeBonus()
     }
+  }
+
+  const canReveal = !solved && (misses[roundKey] ?? 0) >= REVEAL_AFTER
+
+  /** Shows the answer and lets the player move on. The part then earns its lowest number of stars. */
+  const reveal = () => {
+    sfx.click()
+    setRevealed(true)
+    setSolved(true)
+    setWrongIds([])
+    if (task.kind === 'cleanSet') setSelected(task.oddOnes)
+    setHint(null)
+    setTip(null)
+    setBoltMood('blank')
+    setPartSlips((s) => Math.max(s, level.starSlips[1] + 1))
+    if (remaining !== null) setPausedLeft(remaining)
   }
 
   const resumeClock = () => {
@@ -453,11 +489,13 @@ export default function StationPlayer({
       toolsSlot,
     )
 
-  const boltLine = solved
-    ? lineFor(BOLT_SOLVED, task.id)
-    : hint
-      ? 'Let’s try again.'
-      : lineFor(BOLT_IDLE, `${stationId}${task.id}`)
+  const boltLine = revealed
+    ? 'Take your time with this one.'
+    : solved
+      ? lineFor(BOLT_SOLVED, task.id)
+      : hint
+        ? 'Let’s try again.'
+        : lineFor(BOLT_IDLE, `${stationId}${task.id}`)
 
   const partStars = starsFor(partSlips, level)
   const lightsNow = Math.max(districtLights(progress, stationId), sectionIndex + 1)
@@ -470,12 +508,23 @@ export default function StationPlayer({
   const mech = {
     task,
     solved,
+    revealed,
     level,
     onMistake: mistake,
     onProgress: progressed,
     onSolved: succeed,
   }
   const mechKey = `${task.id}-${runKey}-${sectionIndex}`
+
+  const revealButton = (
+    <button
+      type="button"
+      onClick={reveal}
+      className="btn btn-ghost mt-3 shrink-0 gap-2 px-5 py-3 lg:mt-0"
+    >
+      <IconEye className="h-5 w-5" /> Show me the answer
+    </button>
+  )
 
   /* ------------------------------- Renders -------------------------------- */
 
@@ -526,6 +575,7 @@ export default function StationPlayer({
               : `You finished ${taskIndex} of ${taskCount} rounds. Try again to ${
                   section.boss ? 'beat it' : 'turn them on'
                 }.`}
+            {!section.boss && ' You’ll get more time.'}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -689,7 +739,7 @@ export default function StationPlayer({
                   <span className="mb-2 max-w-[8rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
                     {boltLine}
                   </span>
-                  <Bolt mood={boltMood} size="6.5rem" waving={solved} />
+                  <Bolt mood={boltMood} size="6.5rem" waving={solved && !revealed} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <ItemCard key={task.id} task={task} />
@@ -767,6 +817,7 @@ export default function StationPlayer({
                   key={`${mechKey}-${attempt}`}
                   task={task}
                   solved={solved}
+                  revealed={revealed}
                   onMistake={() =>
                     registerMistake(
                       task.id,
@@ -806,18 +857,22 @@ export default function StationPlayer({
               <div className="animate-fade-in rounded-3xl border border-white/40 bg-navy-700 p-4 sm:p-5 lg:flex lg:items-center lg:gap-8">
                 <div className="lg:flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="relative grid shrink-0 place-items-center">
-                      <span
-                        className="absolute inset-0 rounded-full border-2 border-glow opacity-0"
-                        style={{ animation: 'ring-out 0.7s ease-out 0.1s' }}
-                        aria-hidden
-                      />
-                      <IconCheck className="h-6 w-6 text-glow" />
-                    </span>
+                    {!revealed && (
+                      <span className="relative grid shrink-0 place-items-center">
+                        <span
+                          className="absolute inset-0 rounded-full border-2 border-glow opacity-0"
+                          style={{ animation: 'ring-out 0.7s ease-out 0.1s' }}
+                          aria-hidden
+                        />
+                        <IconCheck className="h-6 w-6 text-glow" />
+                      </span>
+                    )}
                     <span className="font-display text-xl font-bold text-white">
-                      {lineFor(section.boss ? BOSS_HIT : PRAISE, `${stationId}-${task.id}`)}
+                      {revealed
+                        ? 'Here’s the answer'
+                        : lineFor(section.boss ? BOSS_HIT : PRAISE, `${stationId}-${task.id}`)}
                     </span>
-                    {remaining !== null && (
+                    {remaining !== null && !revealed && (
                       <span className="ml-auto text-sm font-bold text-glow">+{level.bonus}s</span>
                     )}
                   </div>
@@ -834,15 +889,23 @@ export default function StationPlayer({
               </div>
             ) : hint ? (
               <div
-                className="rounded-3xl border-2 border-danger-500/70 bg-danger-600/15 p-4 sm:p-5"
+                className="rounded-3xl border-2 border-danger-500/70 bg-danger-600/15 p-4 sm:p-5 lg:flex lg:items-center lg:gap-8"
                 style={{ animation: 'fade-in 0.25s ease-out both' }}
               >
-                <p className="font-display text-lg font-bold text-danger-400">
-                  {section.boss
-                    ? `Ouch. ${lives} ${lives === 1 ? 'life' : 'lives'} left.`
-                    : lineFor(MISS, `${task.id}-${attempt}`)}
-                </p>
-                <p className="mt-1 text-white/85">{hint}</p>
+                <div className="lg:flex-1">
+                  <p className="font-display text-lg font-bold text-danger-400">
+                    {section.boss
+                      ? `Ouch. ${lives} ${lives === 1 ? 'life' : 'lives'} left.`
+                      : lineFor(MISS, `${task.id}-${attempt}`)}
+                  </p>
+                  <p className="mt-1 text-white/85">{hint}</p>
+                </div>
+                {canReveal && revealButton}
+              </div>
+            ) : canReveal ? (
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 p-4 text-center text-white/70">
+                {tip ?? 'Still stuck on this one?'}
+                {revealButton}
               </div>
             ) : (
               <div className="p-4 text-center text-white/50">

@@ -57,12 +57,15 @@ export function RecipeStrip({
 export default function PromptLab({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<PromptLabTask>) {
   const [orders] = useState(() => task.slots.map((s) => shuffle(s.options.map((_, i) => i))))
-  const [choice, setChoice] = useState<(number | null)[]>(() => task.slots.map(() => null))
-  const [bad, setBad] = useState<number[]>([])
+  const [chosen, setChoice] = useState<(number | null)[]>(() => task.slots.map(() => null))
+  const [missed, setBad] = useState<number[]>([])
+  const choice = revealed ? task.slots.map((s) => s.options.findIndex((o) => o.good)) : chosen
+  const bad = revealed ? [] : missed
   const [ran, setRan] = useState(false)
 
   const pick = (slot: number, opt: number) => {

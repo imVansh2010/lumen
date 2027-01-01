@@ -5,6 +5,8 @@ import type { LevelRules } from '../../game/difficulty'
 export interface MechanicProps<T> {
   task: T
   solved: boolean
+  /** The player asked for the answer, so the round shows it. `solved` is true as well. */
+  revealed: boolean
   level: LevelRules
   /** A slip. The message tells the player what went wrong. */
   onMistake: (message: string) => void

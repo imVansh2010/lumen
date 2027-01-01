@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { STATIONS } from '../story/districts'
 import { sectionCount } from '../game/stations'
 import {
@@ -11,7 +10,6 @@ import {
   totalLightsPossible,
 } from '../game/progress'
 import type { Progress } from '../game/progress'
-import type { LevelRules } from '../game/difficulty'
 import { SCAN, type ScanRecord } from '../game/scan'
 import { LIGHTS_PER_DISTRICT, Bulbs } from './visuals/PowerGrid'
 import { usePortraits } from './visuals/city/usePortraits'
@@ -19,24 +17,15 @@ import NeonText from './ui/NeonText'
 import { IconCheck, IconChevron, IconLock, IconReplay, IconStar, IconStation } from './ui/icons'
 
 interface Props {
-  /** The name the player chose. */
-  player: string
-  onSettings: () => void
   progress: Progress
-  level: LevelRules
   scan: ScanRecord
   allOnline: boolean
   onOpenScan: (mode: 'pre' | 'post') => void
-  onChangeLevel: () => void
   onOpenStation: (id: number) => void
   onReplayIntro: () => void
-  onResetProgress: () => void
   /** Dev tools: open every district regardless of progress. */
   unlockAll?: boolean
 }
-
-const chip =
-  'inline-flex items-center gap-2 rounded-full border-2 border-white/20 bg-navy-900 px-4 py-1.5 text-base text-white/80 transition-colors hover:border-glow/60 hover:text-white lg:absolute lg:top-0'
 
 /** The Brain Scan strip above the districts: once before the first station, and
     again when the whole city is online. */
@@ -82,50 +71,23 @@ function ScanCard({
 }
 
 export default function StationMap({
-  player,
-  onSettings,
   progress,
-  level,
   scan,
   allOnline,
   onOpenScan,
-  onChangeLevel,
   onOpenStation,
   onReplayIntro,
-  onResetProgress,
   unlockAll = false,
 }: Props) {
   const lightsOn = totalLights(progress)
   const portraits = usePortraits(lightArray(progress))
   const lightsTotal = totalLightsPossible()
-  // Wiping every light is destructive, so the control asks once before it
-  // does anything — a click-to-confirm is enough for a local save.
-  const [confirmReset, setConfirmReset] = useState(false)
 
   return (
     <div className="flex min-h-full w-full flex-col px-4 py-7 max-lg:pb-20 sm:px-10">
       {/* Fits a laptop screen without scrolling, with open space around it. */}
       <div className="m-auto flex w-full max-w-[98rem] flex-col gap-9 [@media(max-aspect-ratio:17/10)]:gap-7 [@media(max-height:680px)]:gap-6">
-        <div className="relative text-center">
-          <div className="mb-4 flex flex-wrap justify-center gap-3 lg:contents">
-            {/* These move over when the link and the sound button in the corners need the room. */}
-            <button
-              type="button"
-              onClick={onSettings}
-              className={`${chip} lg:left-[clamp(0rem,54.25rem_-_50vw,2.75rem)]`}
-            >
-              Player: <span className="font-bold text-white">{player}</span>
-              <span className="text-white/50">Settings</span>
-            </button>
-            <button
-              type="button"
-              onClick={onChangeLevel}
-              className={`${chip} lg:right-[clamp(0rem,54.25rem_-_50vw,2.75rem)]`}
-            >
-              Level: <span className="font-bold text-white">{level.name}</span>
-              <span className="text-white/50">Change</span>
-            </button>
-          </div>
+        <div className="text-center">
           <h2
             className="font-display text-4xl font-extrabold text-white sm:text-5xl"
             aria-label="Pick a district"
@@ -268,43 +230,10 @@ export default function StationMap({
           })}
         </div>
 
-        <div className="flex min-h-[3.25rem] flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <div className="flex justify-center">
           <button type="button" onClick={onReplayIntro} className="btn btn-ghost gap-2">
             <IconReplay className="h-5 w-5" /> Replay the story
           </button>
-
-          {confirmReset ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-danger-500/60 bg-navy-900 px-4 py-1.5">
-              <span className="text-sm font-medium text-danger-400">
-                Wipe every light and star?
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmReset(false)
-                  onResetProgress()
-                }}
-                className="btn btn-primary gap-2 px-5 py-2 text-base"
-              >
-                <IconCheck className="h-4 w-4" /> Yes, reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="btn btn-ghost gap-2 px-4 py-2 text-base"
-              >
-                Keep it
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-2 text-base font-medium text-white/60 transition-colors hover:text-danger-400"
-            >
-              Reset station progress
-            </button>
-          )}
         </div>
       </div>
     </div>

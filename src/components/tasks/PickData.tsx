@@ -10,11 +10,13 @@ import type { MechanicProps } from './types'
 export default function PickData({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<PickDataTask>) {
   const [order] = useState(() => shuffle(task.sets.map((_, i) => i)))
-  const [picked, setPicked] = useState<number[]>([])
+  const [chosen, setPicked] = useState<number[]>([])
+  const picked = revealed ? order.filter((i) => task.sets[i].good) : chosen
   const [ran, setRan] = useState(false)
   const full = picked.length === task.pick
 

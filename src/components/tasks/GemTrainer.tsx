@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Gem, TrainSorterTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { IconCheck, IconCross } from '../ui/icons'
 import GemIcon from './GemIcon'
 import { describeGem } from '../../game/gems'
+import { findGroup } from '../../game/groups'
 import type { MechanicProps } from './types'
 
 const FEATURES: (keyof Gem)[] = ['color', 'shape', 'size']
@@ -34,18 +35,43 @@ function ruleText(rule: Partial<Gem>): string {
 
 type Result = { gem: Gem; said: boolean; truth: boolean }
 
+const isTarget = (task: TrainSorterTask, g: Gem) =>
+  String(g[task.target.feature]) === task.target.value
+
+/** What Bolt learns from some picks, and how he then does on the test gems. */
+function train(task: TrainSorterTask, picks: number[]) {
+  const rule = learn(picks.map((i) => task.pool[i]))
+  const results: Result[] = task.tests.map((gem) => ({
+    gem,
+    said: matches(rule, gem),
+    truth: isTarget(task, gem),
+  }))
+  return { rule, results }
+}
+
+const allRight = (results: Result[]) => results.every((r) => r.said === r.truth)
+
 export default function GemTrainer({
   task,
   solved,
+  revealed,
   onMistake,
   onProgress,
   onSolved,
 }: MechanicProps<TrainSorterTask>) {
-  const [picked, setPicked] = useState<number[]>([])
-  const [results, setResults] = useState<Result[] | null>(null)
-  const [learned, setLearned] = useState<Partial<Gem> | null>(null)
-
-  const isTarget = (g: Gem) => String(g[task.target.feature]) === task.target.value
+  const [chosen, setPicked] = useState<number[]>([])
+  const [test, setTest] = useState<ReturnType<typeof train> | null>(null)
+  /** Gems that teach the right rule, once the player asks for the answer. */
+  const answer = useMemo(() => {
+    if (!revealed) return null
+    const picks = findGroup(
+      task.pool.length,
+      (group) => group.length === task.pick && allRight(train(task, group).results),
+    )
+    return { picks, ...train(task, picks) }
+  }, [revealed, task])
+  const picked = answer?.picks ?? chosen
+  const { rule: learned, results } = answer ?? test ?? { rule: null, results: null }
 
   const toggle = (i: number) => {
     if (solved || results) return
@@ -55,13 +81,12 @@ export default function GemTrainer({
     )
   }
 
-  const train = () => {
+  const run = () => {
     if (picked.length < task.pick) return
-    const rule = learn(picked.map((i) => task.pool[i]))
-    const res = task.tests.map((gem) => ({ gem, said: matches(rule, gem), truth: isTarget(gem) }))
-    setLearned(rule)
-    setResults(res)
-    const misses = res.filter((r) => r.said !== r.truth)
+    const trained = train(task, picked)
+    const { rule } = trained
+    setTest(trained)
+    const misses = trained.results.filter((r) => r.said !== r.truth)
     if (misses.length === 0) {
       onSolved()
       return
@@ -77,8 +102,7 @@ export default function GemTrainer({
 
   const retry = () => {
     sfx.click()
-    setResults(null)
-    setLearned(null)
+    setTest(null)
     onProgress()
     setPicked([])
   }
@@ -120,7 +144,7 @@ export default function GemTrainer({
           <div className="mt-4 flex justify-center">
             <button
               type="button"
-              onClick={train}
+              onClick={run}
               disabled={picked.length < task.pick}
               className="btn btn-primary px-7 py-3 text-lg"
             >

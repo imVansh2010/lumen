@@ -42,8 +42,9 @@ You play as the Trainer. You teach a blank robot named Bolt using examples you'v
 - **Hands-on activities.** In one round you pick three gems to teach a sorter what "blue" means. If all three happen to be round, it decides that only round gems can be blue and gets the test wrong. In others you build a spam filter, fix a prompt that got a bad answer, or text with someone who might be a scammer.
 - **A 3D city** that lights up as you finish each part.
 - **Three levels**: Rookie, Pro and Expert. The lessons are the same, but the timers, lives and hints change.
+- **Nobody gets stuck.** After three misses on a round you can ask for the answer, and the game explains it before you move on.
 - **An optional quiz** called the Brain Scan that you can take before and after, to see how much you learned.
-- **Accounts**, so you can pick up where you left off on another computer.
+- **Accounts**, so you can pick up where you left off on another computer. In Settings you can change your name, start one district over, or delete your account.
 - **Sound you can turn off on any screen**, and support for devices set to reduce motion.
 
 | | |
@@ -134,6 +135,7 @@ If you want to read the lessons, start with `src/game/station1.ts`.
 - Database rules only let each player read and change their own save.
 - The site sends a Content Security Policy, so the browser only loads code from the game itself.
 - The key in `src/cloud/config.ts` is a publishable one that's meant to be public. The database rules are what protect the saves.
+- Deleting an account removes its save and quiz answers with it.
 - The [privacy policy](https://totlumen.vercel.app/privacy) says what is collected and why.
 
 If you find a security problem, please email techoftomorrowsocials@gmail.com and don't post it as a public issue.

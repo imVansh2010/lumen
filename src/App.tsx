@@ -16,6 +16,7 @@ import {
   lightArray,
   loadProgress,
   resetProgress,
+  resetStation,
   saveProgress,
   setDistrictLights,
   totalLights,
@@ -37,6 +38,7 @@ import StationMap from './components/StationMap'
 import Settings from './components/Settings'
 import StationPlayer from './components/station/StationPlayer'
 import TotLink from './components/ui/TotLink'
+import MapButtons from './components/ui/MapButtons'
 import SoundButton from './components/ui/SoundButton'
 import DevPanel from './components/dev/DevPanel'
 import { takePortraits } from './components/visuals/city/usePortraits'
@@ -157,6 +159,7 @@ export default function App() {
   const {
     open: openSave,
     close: closeSave,
+    remove: removeAccount,
     settled,
     finishClosing,
   } = useCloudSave({ progress, level, scan }, applySave)
@@ -282,7 +285,7 @@ export default function App() {
 
   const closeSettings = useCallback(() => setSettings(false), [])
 
-  const signOut = useCallback(() => {
+  const toLogin = useCallback(() => {
     sfx.map()
     stopLaunch()
     setSettings(false)
@@ -291,8 +294,23 @@ export default function App() {
     setSignedOut(true)
     setCityBefore(screen === 'map' ? lightArray(progress) : NO_POWER)
     setScreen('login')
+  }, [progress, screen, stopLaunch])
+
+  const signOut = useCallback(() => {
+    toLogin()
     closeSave()
-  }, [closeSave, progress, screen, stopLaunch])
+  }, [closeSave, toLogin])
+
+  const deleteAccount = useCallback(async () => {
+    await removeAccount()
+    setKnown(false)
+    try {
+      localStorage.removeItem(KNOWN_KEY)
+    } catch {
+      /* storage unavailable, so nothing was saved */
+    }
+    toLogin()
+  }, [removeAccount, toLogin])
 
   const openStation = useCallback((id: number) => {
     sfx.click()
@@ -367,11 +385,10 @@ export default function App() {
     setScreen('story')
   }, [])
 
-  /** Wipes every station light and star; the briefing and sound setting stay. */
-  const resetStations = useCallback(() => {
+  /** Takes the lights and stars from one station, or from all of them. */
+  const resetStations = useCallback((id?: number) => {
     sfx.click()
-    setProgress(resetProgress)
-    setStationId(1)
+    setProgress((p) => (id ? resetStation(p, id) : resetProgress(p)))
   }, [])
 
   const chooseLevel = useCallback((l: Level) => {
@@ -503,20 +520,23 @@ export default function App() {
       {screen === 'map' && level && (
         <Page>
           <StationMap
-            player={player}
-            onSettings={() => setSettings(true)}
             progress={progress}
-            level={LEVELS[level]}
             scan={scan}
             allOnline={allOnline}
             onOpenScan={openScan}
-            onChangeLevel={() => setPickingLevel(true)}
             onOpenStation={openStation}
             onReplayIntro={replay}
-            onResetProgress={resetStations}
             unlockAll={devUnlock}
           />
         </Page>
+      )}
+
+      {screen === 'map' && level && (
+        <MapButtons
+          level={LEVELS[level]}
+          onChangeLevel={() => setPickingLevel(true)}
+          onSettings={() => setSettings(true)}
+        />
       )}
 
       {/* Outside the map, which scrolls and would take it along. */}
@@ -531,11 +551,14 @@ export default function App() {
       {screen === 'map' && settings && (
         <Settings
           name={player}
+          progress={progress}
           onRename={async (name) => {
             await rename(name)
             setPlayer(name)
           }}
+          onResetStation={resetStations}
           onSignOut={signOut}
+          onDelete={deleteAccount}
           onClose={closeSettings}
         />
       )}

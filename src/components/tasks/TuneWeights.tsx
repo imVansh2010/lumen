@@ -1,9 +1,32 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { TuneWeightsTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { IconCheck, IconCross } from '../ui/icons'
 import GemIcon from './GemIcon'
 import type { MechanicProps } from './types'
+
+/** The right weights that are closest to where they start. */
+function rightWeights(task: TuneWeightsTask): number[] {
+  const start = task.clues.map((c) => c.start)
+  const fits = (weights: number[]) =>
+    task.items.every(
+      (item) => item.clues.reduce((sum, c) => sum + weights[c], 0) >= task.threshold === item.truth,
+    )
+  const moved = (weights: number[]) =>
+    weights.reduce((sum, w, i) => sum + Math.abs(w - start[i]), 0)
+  let best = start
+  let least = Infinity
+  const search = (weights: number[]) => {
+    if (weights.length < start.length) {
+      for (let w = -100; w <= 100; w += task.step) search([...weights, w])
+    } else if (moved(weights) < least && fits(weights)) {
+      best = weights
+      least = moved(weights)
+    }
+  }
+  search([])
+  return best
+}
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 
@@ -12,10 +35,13 @@ const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 export default function TuneWeights({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<TuneWeightsTask>) {
-  const [weights, setWeights] = useState(() => task.clues.map((c) => c.start))
+  const [chosen, setWeights] = useState(() => task.clues.map((c) => c.start))
+  const answer = useMemo(() => (revealed ? rightWeights(task) : null), [revealed, task])
+  const weights = answer ?? chosen
   const [tested, setTested] = useState(false)
 
   const scoreOf = (clues: number[]) => clues.reduce((sum, c) => sum + weights[c], 0)

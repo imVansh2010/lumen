@@ -1,24 +1,47 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { BuildFilterTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
+import { findGroup } from '../../game/groups'
 import { IconCheck, IconCross } from '../ui/icons'
 import type { MechanicProps } from './types'
+
+type Mail = BuildFilterTask['mails'][number]
+
+/** What a filter with these rules gets wrong. */
+function mistakes(task: BuildFilterTask, rules: number[]) {
+  const isBlocked = (mail: Mail) => mail.hits.some((h) => rules.includes(h))
+  return {
+    isBlocked,
+    blockedReal: task.mails.filter((m) => !m.spam && isBlocked(m)),
+    missedSpam: task.mails.filter((m) => m.spam && !isBlocked(m)),
+  }
+}
+
+function rightRules(task: BuildFilterTask): number[] {
+  const search = (maxMissed: number) =>
+    findGroup(task.rules.length, (rules) => {
+      const { blockedReal, missedSpam } = mistakes(task, rules)
+      return blockedReal.length === 0 && missedSpam.length <= maxMissed
+    })
+  const perfect = search(0)
+  return perfect.length > 0 ? perfect : search(task.maxMissed)
+}
 
 /** The player writes the filter: rules go on and off, then the whole inbox runs
     through it. Blocking real mail and letting spam in are both counted. */
 export default function BuildFilter({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<BuildFilterTask>) {
-  const [on, setOn] = useState<number[]>([])
+  const [chosen, setOn] = useState<number[]>([])
+  const answer = useMemo(() => (revealed ? rightRules(task) : null), [revealed, task])
+  const on = answer ?? chosen
   const [ran, setRan] = useState(false)
 
-  const isBlocked = (mail: BuildFilterTask['mails'][number]) =>
-    mail.hits.some((h) => on.includes(h))
-  const blockedReal = task.mails.filter((m) => !m.spam && isBlocked(m))
-  const missedSpam = task.mails.filter((m) => m.spam && !isBlocked(m))
+  const { isBlocked, blockedReal, missedSpam } = mistakes(task, on)
 
   const toggle = (i: number) => {
     sfx.tap(!on.includes(i))

@@ -10,11 +10,13 @@ const words = (text: string) => text.split(/\s+/).filter(Boolean).length
 export default function PackPrompt({
   task,
   solved,
+  revealed,
   onMistake,
   onSolved,
 }: MechanicProps<PackPromptTask>) {
   const [tray] = useState(() => shuffle(task.pieces))
-  const [picked, setPicked] = useState<string[]>([])
+  const [chosen, setPicked] = useState<string[]>([])
+  const picked = revealed ? task.pieces.filter((p) => p.need).map((p) => p.text) : chosen
   const used = picked.reduce((sum, t) => sum + words(t), 0)
   const over = used > task.limit
 

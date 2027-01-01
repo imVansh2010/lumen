@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import Skyline from '../components/visuals/skyline/Skyline'
 import { IconArrow } from '../components/ui/icons'
 
-const EFFECTIVE = 'December 27, 2026'
+const EFFECTIVE = 'January 1, 2027'
 const EMAIL = 'techoftomorrowsocials@gmail.com'
 /** Every district lit, as the city looks once the game is finished. */
 const LIT = [4, 4, 4, 4, 4, 4]
@@ -149,9 +149,11 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: 'Data Retention and Deletion',
     body: (
       <p>
-        We retain account and game information until you ask us to delete it or until we discontinue
-        the Game. Deleting an account also deletes its saved progress and quiz results. Copies held
-        in backups and server logs expire according to our providers’ schedules.
+        You can delete your account at any time in the Game’s Settings. This deletes your name,
+        email address, saved progress and quiz results from our database right away and cannot be
+        undone. Otherwise, we retain account and game information until you ask us to delete it or
+        until we discontinue the Game. Copies held in backups and server logs expire according to
+        our providers’ schedules.
       </p>
     ),
   },
@@ -171,10 +173,10 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: 'Your Choices and Rights',
     body: (
       <p>
-        You may ask us for a copy of your information, ask us to correct it, or ask us to delete
-        your account. Depending on where you live, you may have additional rights under applicable
-        law. Before acting on a request, we may need to confirm your identity or a parent’s
-        relationship to a child.
+        You may ask us for a copy of your information, or ask us to correct it. You can delete your
+        account yourself in Settings or ask us to do it. Depending on where you live, you may have
+        additional rights under applicable law. Before acting on a request, we may need to confirm
+        your identity or a parent’s relationship to a child.
       </p>
     ),
   },

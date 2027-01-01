@@ -87,10 +87,11 @@ export function districtOnline(progress: Progress, stationId: number): boolean {
   )
 }
 
-/** Station 1 is always open; the others unlock when the previous district is online. */
+/** Station 1 is always open; the others unlock when the previous district is online. One that was
+    already started stays open when the player resets the one before it. */
 export function stationUnlocked(progress: Progress, stationId: number): boolean {
   if (stationId <= STATION_IDS[0]) return true
-  return districtOnline(progress, stationId - 1)
+  return districtOnline(progress, stationId - 1) || districtLights(progress, stationId) > 0
 }
 
 export function sectionStars(progress: Progress, stationId: number, sectionIndex: number): number {
@@ -124,7 +125,11 @@ export function completeSection(
   }
 }
 
-/** Dev tools: sets how many parts of a station are finished. Parts that were already done keep
+/** One station back to how it was before the player started it. */
+export const resetStation = (progress: Progress, stationId: number): Progress =>
+  setDistrictLights(progress, stationId, 0, 0)
+
+/** Sets how many parts of a station are finished. Parts that were already done keep
     their stars, and new ones get `stars`. */
 export function setDistrictLights(
   progress: Progress,

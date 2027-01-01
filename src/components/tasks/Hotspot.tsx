@@ -108,6 +108,7 @@ function Frame({
 export default function Hotspot({
   task,
   solved,
+  revealed,
   level,
   onMistake,
   onProgress,
@@ -124,7 +125,8 @@ export default function Hotspot({
     return out
   }, [task])
 
-  const [found, setFound] = useState<string[]>([])
+  const [tapped, setFound] = useState<string[]>([])
+  const found = revealed ? flags : tapped
   const [cleared, setCleared] = useState<string[]>([])
   const [shake, setShake] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -223,13 +225,15 @@ export default function Hotspot({
       {/* One row from the start, so the text doesn't move when the first clue turns up. */}
       <div className="mt-4 flex min-h-[2rem] flex-wrap items-center gap-2">
         <p className="mr-2 text-sm text-white/60">
-          {solved
-            ? `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
-            : level.clueCount && (!task.verdict || called)
-              ? `${found.length} of ${flags.length} clues found`
-              : task.verdict
-                ? `${found.length} found. Tap every clue, then decide.`
-                : `${found.length} found. Keep looking.`}
+          {revealed
+            ? `${task.verdict ? `The answer is “${task.verdict.answer}.” ` : ''}${flags.length} clue${flags.length === 1 ? '' : 's'}:`
+            : solved
+              ? `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
+              : level.clueCount && (!task.verdict || called)
+                ? `${found.length} of ${flags.length} clues found`
+                : task.verdict
+                  ? `${found.length} found. Tap every clue, then decide.`
+                  : `${found.length} found. Keep looking.`}
         </p>
         {evidence.map((e) => (
           <span

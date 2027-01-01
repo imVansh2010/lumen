@@ -57,6 +57,19 @@ export const IconCheck = (p: P) => (
   </svg>
 )
 
+export const IconSettings = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
+    <path
+      d="M4 7h9m6 0h1M4 17h1m6 0h9"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+    <circle cx="16" cy="7" r="2.75" stroke="currentColor" strokeWidth="2" />
+    <circle cx="8" cy="17" r="2.75" stroke="currentColor" strokeWidth="2" />
+  </svg>
+)
+
 export const IconLock = (p: P) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden {...p}>
     <rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="currentColor" strokeWidth="1.8" />

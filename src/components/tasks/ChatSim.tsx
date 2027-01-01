@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatTask } from '../../game/tasks'
 import { sfx } from '../../game/audio'
 import { shuffle } from '../../game/shuffle'
@@ -6,20 +6,33 @@ import type { MechanicProps } from './types'
 
 type Line = { who: 'them' | 'me' | 'note'; text: string; bad?: boolean; retry?: boolean }
 
+/** The whole chat with the best replies. */
+const bestChat = (task: ChatTask): Line[] =>
+  task.turns.flatMap((turn) => {
+    const best = turn.replies.find((r) => r.good)
+    return [
+      ...turn.them.map((text) => ({ who: 'them' as const, text })),
+      ...(best ? [{ who: 'me' as const, text: best.text }] : []),
+      ...(best?.result ? [{ who: 'note' as const, text: best.result }] : []),
+    ]
+  })
+
 /** A chat that plays out one turn at a time. A bad reply shows what it would
     lead to and costs a slip. A sensible one that settles nothing is free. Either way
     the player picks again. */
 export default function ChatSim({
   task,
   solved,
+  revealed,
   onMistake,
   onProgress,
   onSolved,
 }: MechanicProps<ChatTask>) {
   const [turn, setTurn] = useState(0)
-  const [lines, setLines] = useState<Line[]>(() =>
+  const [said, setLines] = useState<Line[]>(() =>
     task.turns[0].them.map((text) => ({ who: 'them' as const, text })),
   )
+  const lines = useMemo(() => (revealed ? bestChat(task) : said), [revealed, said, task])
   const [orders] = useState(() => task.turns.map((t) => shuffle(t.replies.map((_, i) => i))))
   const [tried, setTried] = useState<number[]>([])
   const [typing, setTyping] = useState(false)
@@ -112,7 +125,7 @@ export default function ChatSim({
             </div>
           ),
         )}
-        {typing && (
+        {typing && !solved && (
           <div className="flex">
             <span className="rounded-2xl rounded-bl-sm bg-navy-700 px-4 py-2 text-white/60">
               typing…
