@@ -68,7 +68,7 @@ interface Props {
 }
 
 /** How many times a player can miss a round before the game offers to show the answer. */
-const REVEAL_AFTER = 3
+const REVEAL_AFTER = 5
 /** How much longer the clock gets each time it runs out on a part, as a share of its normal length. */
 const EXTRA_TIME = 0.5
 
