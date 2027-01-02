@@ -1,7 +1,8 @@
 import { noise } from './noise'
 import type { Track } from './types'
 
-/* The first soundtrack, and the one that plays. Its notes are unchanged, only a little louder. */
+/* The first soundtrack, and the one that plays. Its notes are unchanged, only a little louder,
+   and each chord now lasts until the next one has come in. */
 
 /* The score is written for the *feeling of the world*, not a genre. Lumen is a
    cold, enormous machine-city that is quietly thinking, so the bed is built
@@ -15,6 +16,20 @@ import type { Track } from './types'
 const BAR = 4.8
 /** Sixteenth-note grid inside one bar — the machine's processing pulse. */
 const STEP = BAR / 16
+
+/** How long one chord takes to fade into the next. */
+const FADE = 2.6
+/** A quarter of a sine wave. Two sounds crossing over along it stay equally loud together, where
+    straight lines would leave a dip in the middle. */
+const RISE = Float32Array.from({ length: 65 }, (_, i) => Math.sin((i / 64) * (Math.PI / 2)))
+
+/** Fades a sound in from `t`, and out again at the end of `dur`. */
+function fadeInOut(level: AudioParam, t: number, dur: number, vol: number): void {
+  const up = RISE.map((v) => v * vol)
+  level.setValueAtTime(0, t)
+  level.setValueCurveAtTime(up, t, FADE)
+  level.setValueCurveAtTime(up.slice().reverse(), t + dur - FADE, FADE)
+}
 
 /* Open, add9-ish voicings: fifths and added seconds left unresolved so the
    harmony reads vast rather than sentimental. The low voice is the root an
@@ -71,12 +86,7 @@ function pad(
   filter.type = 'lowpass'
   filter.frequency.value = 900
   filter.Q.value = 0.7
-  const attack = Math.min(2.6, dur * 0.42)
-  const release = Math.min(2.0, dur * 0.34)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(vol, t + attack)
-  g.gain.setValueAtTime(vol, Math.max(t + attack + 0.05, t + dur - release))
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  fadeInOut(g.gain, t, dur, vol)
   filter.connect(g)
   g.connect(dest)
   ;[-7, 7].forEach((detune) => {
@@ -115,12 +125,7 @@ function subDrone(
   lfoGain.gain.value = 70
   lfo.connect(lfoGain)
   lfoGain.connect(filter.frequency)
-  const attack = Math.min(3.0, dur * 0.45)
-  const release = Math.min(2.2, dur * 0.32)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(vol, t + attack)
-  g.gain.setValueAtTime(vol, Math.max(t + attack + 0.05, t + dur - release))
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  fadeInOut(g.gain, t, dur, vol)
   filter.connect(g)
   g.connect(dest)
   ;[-4, 4].forEach((detune) => {
@@ -256,8 +261,8 @@ function scheduleBar(c: BaseAudioContext, bar: number, t: number, dest: AudioNod
   const beat = BAR / 4
 
   // Foundation: the sub drone grounds the bar, the detuned pads open the space.
-  subDrone(c, chord[0], t, BAR + 1.8, 0.026, dest)
-  chord.slice(1).forEach((f, i) => pad(c, f, t, BAR + 1.3, i === 0 ? 0.016 : 0.0085, dest))
+  subDrone(c, chord[0], t, BAR + FADE, 0.026, dest)
+  chord.slice(1).forEach((f, i) => pad(c, f, t, BAR + FADE, i === 0 ? 0.016 : 0.0085, dest))
 
   // The processing grid: a dry count across the bar. Quiet enough to be felt
   // more than heard, so it never turns into a beat to dance to.
@@ -286,7 +291,7 @@ export const original: Track = {
   name: 'Original',
   bar: BAR,
   full: 0.45,
-  duck: 0.45 * 0.3,
-  hush: 0.45 * 0.16,
+  duck: 0.45 * 0.7,
+  hush: 0.45 * 0.65,
   open: (c, dest) => (bar, t) => scheduleBar(c, bar, t, dest),
 }

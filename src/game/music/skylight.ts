@@ -153,7 +153,7 @@ export const skylight: Track = {
   name: 'Skylight',
   bar: BAR,
   full: 0.4,
-  duck: 0.18,
+  duck: 0.28,
   hush: 0.26,
   open,
 }

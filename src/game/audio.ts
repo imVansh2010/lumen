@@ -320,6 +320,9 @@ export const sfx = {
 
 /** Scenes come in at the top of a section, so nobody hears half a phrase. */
 const SECTION_BARS = 8
+/** Seconds of music that are always planned already. Building the 3D city can keep the page busy for a
+    few seconds, and with less the music would run out meanwhile. */
+const AHEAD = 4
 
 interface Music {
   gain: GainNode
@@ -354,36 +357,45 @@ export function chooseTrack(id: TrackId): void {
   startMusic()
 }
 
-/** Eases the music down while a bigger sound plays, then swells it back. */
-function duckMusic(seconds = 1.2): void {
+/** Text is typing itself out. */
+let hushed = false
+/** When the last of the big sounds playing now is over, on the audio clock. */
+let duckedUntil = 0
+
+/** Moves the music to where it should be. Always a gentle slope from wherever it is, and never far
+    down: it should make room without seeming to stop. */
+function settleMusic(): void {
   if (!music || !ctx) return
   const now = ctx.currentTime
-  const { duck, full } = music.track
+  const { full, hush, duck } = music.track
+  const rest = hushed ? hush : full
   const p = music.gain.gain
   p.cancelScheduledValues(now)
   p.setValueAtTime(p.value, now)
-  p.linearRampToValueAtTime(duck, now + 0.12)
-  p.setValueAtTime(duck, now + seconds)
-  p.linearRampToValueAtTime(full, now + seconds + 0.8)
+  if (duckedUntil > now) {
+    p.setTargetAtTime(Math.min(duck, rest), now, 0.12)
+    p.setTargetAtTime(rest, duckedUntil, 0.5)
+  } else p.setTargetAtTime(rest, now, 0.3)
 }
 
-function easeMusic(level: number, seconds: number): void {
-  if (!music || !ctx) return
-  const now = ctx.currentTime
-  const p = music.gain.gain
-  p.cancelScheduledValues(now)
-  p.setValueAtTime(p.value, now)
-  p.linearRampToValueAtTime(level, now + seconds)
+/** Eases the music down while a bigger sound plays, then swells it back. */
+function duckMusic(seconds = 1.2): void {
+  if (!ctx) return
+  // A short sound can't cut a longer one's room off.
+  duckedUntil = Math.max(duckedUntil, ctx.currentTime + seconds)
+  settleMusic()
 }
 
 /** Holds the music down for as long as needed (e.g. a line typing itself out). */
 export function hushMusic(): void {
-  if (music) easeMusic(music.track.hush, 0.25)
+  hushed = true
+  settleMusic()
 }
 
 /** Brings the music back to full after `hushMusic`. */
 export function clearHush(): void {
-  if (music) easeMusic(music.track.full, 0.7)
+  hushed = false
+  settleMusic()
 }
 
 export function startMusic(): void {
@@ -407,13 +419,14 @@ export function startMusic(): void {
     // If the tab was throttled or the context resumed late, don't dump a pile
     // of bars into the past — jump forward to now.
     if (music.nextBarTime < ctx.currentTime) music.nextBarTime = ctx.currentTime + 0.08
-    while (music.nextBarTime < ctx.currentTime + 1.3) {
+    while (music.nextBarTime < ctx.currentTime + AHEAD) {
       music.play(bars[scene], music.nextBarTime, scene)
       bars[scene] += 1
       music.nextBarTime += music.track.bar
     }
   }
 
+  settleMusic()
   schedule()
   music.timer = window.setInterval(schedule, 300)
 }
