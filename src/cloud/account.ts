@@ -44,8 +44,6 @@ export function weakness(password: string): string | null {
   return null
 }
 
-const CHECK_EMAIL = 'Check your email to finish signing up.'
-
 /** What went wrong, and which box to point at. */
 export class AccountError extends Error {
   constructor(
@@ -72,8 +70,6 @@ function explain(error: AuthError): AccountError {
       return new AccountError('name', 'Enter a real email address.')
     case 'weak_password':
       return new AccountError('code', 'Pick a password that is harder to guess.')
-    case 'email_not_confirmed':
-      return new AccountError('name', CHECK_EMAIL)
     case 'otp_expired':
       return new AccountError('name', 'That code is wrong or too old.')
     case 'same_password':
@@ -99,20 +95,64 @@ const account = (user: User): Account => ({
   name: String(user.user_metadata?.player_name ?? '').slice(0, NAME_MAX) || 'Trainer',
 })
 
-/** Signs in, or signs up if there is a name for the new player. */
+/** The server sends one address a code at most once a minute. The last one still works then. */
+const justSent = (error: AuthError) =>
+  error.code === 'over_email_send_rate_limit' && /after \d+ second/.test(error.message)
+
+/** Signs in, or signs up if there is a name for the new player. Null means that a code is in the
+    player's email, and `confirmEmail` needs it. */
 export async function withPassword(
   email: string,
   password: string,
   newName?: string,
-): Promise<Account> {
+): Promise<Account | null> {
   if (!client) throw new AccountError('code', OFFLINE)
   const { data, error } = newName
     ? await client.auth.signUp({ email, password, options: { data: { player_name: newName } } })
     : await client.auth.signInWithPassword({ email, password })
+  if (error?.code === 'email_not_confirmed') {
+    // Signed up earlier, but never typed the code.
+    await sendSignUpCode(email)
+    return null
+  }
+  if (error && newName && justSent(error)) return null
   if (error) throw explain(error)
-  // No session after signing up means the address has to be confirmed first.
-  if (!data.session) throw new AccountError('name', CHECK_EMAIL)
-  return account(data.session.user)
+  if (data.session) return account(data.session.user)
+  // For an address that is taken, the server sends nothing and returns a user without identities.
+  if (!data.user?.identities?.length)
+    throw new AccountError('name', 'That email already has an account.')
+  return null
+}
+
+/** Emails another code for finishing a sign-up. */
+export async function sendSignUpCode(email: string): Promise<void> {
+  if (!client) throw new AccountError('name', OFFLINE)
+  const { error } = await client.auth.resend({ type: 'signup', email })
+  if (error && !justSent(error)) throw explain(error)
+}
+
+/** The emailed code finishes a sign-up and signs the player in. */
+export async function confirmEmail(
+  email: string,
+  code: string,
+  password: string,
+  newName?: string,
+): Promise<Account> {
+  if (!client) throw new AccountError('name', OFFLINE)
+  const { data, error } = await client.auth.verifyOtp({ email, token: code, type: 'email' })
+  if (error) throw explain(error)
+  if (!data.user) throw new AccountError('name', SERVER_TROUBLE)
+  // Somebody else may have tried this address first, and the server keeps the first password and
+  // name. Whoever has the code owns the address, so theirs replace them.
+  const changed = await client.auth.updateUser({ password })
+  if (changed.error && changed.error.code !== 'same_password') {
+    await client.auth.signOut({ scope: 'local' })
+    throw explain(changed.error)
+  }
+  if (!newName || newName === data.user.user_metadata?.player_name) return account(data.user)
+  // Only a name. The player can also change it in Settings.
+  const named = await client.auth.updateUser({ data: { player_name: newName } })
+  return account(named.data.user ?? data.user)
 }
 
 /** Who is already signed in on this computer, including on the way back from Google. */

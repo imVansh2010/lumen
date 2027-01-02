@@ -14,27 +14,29 @@ password_requirements = "letters_digits"
 
 [auth.email]
 enable_signup = true
-# Off until the game has its own domain to send email from. Turn it on before Google sign-in, so that
-# nobody can set up an account under somebody else's address and wait for them.
-enable_confirmations = false
+# New players type a code from their email, so nobody can sign up with somebody else's address. Google
+# sign-in needs this too. A version of the game without the code step can't sign anybody up.
+enable_confirmations = true
 
-# Once there is a domain and an email service: fill these in and remove the # marks. Without
-# `enabled`, the rest of the block is ignored. The password is read from the environment, so that it
-# stays out of the repository.
-# [auth.email.smtp]
-# enabled = true
-# host = ""
-# port = 587
-# user = ""
-# pass = "env(SUPABASE_SMTP_PASSWORD)"
-# admin_email = ""
-# sender_name = "Lumen"
+# Emails go out through Resend. The password is a Resend API key. It is read from the environment, so
+# that it stays out of the repository, and has to be set there for every `config push`.
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(SUPABASE_SMTP_PASSWORD)"
+admin_email = "noreply@lumen.techoftomorrow.net"
+sender_name = "Lumen"
 
-# The message holds a code instead of a link. "Forgot password?" also needs the game built with
-# VITE_EMAIL_ON=1 (or EMAIL_ON set in src/cloud/config.ts).
-# [auth.email.template.recovery]
-# subject = "Your Lumen password code"
-# content_path = "./supabase/templates/recovery.html"
+# The messages hold a code instead of a link.
+[auth.email.template.confirmation]
+subject = "Your Lumen sign-up code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Your Lumen password code"
+content_path = "./supabase/templates/recovery.html"
 
 # Google sign-in, once email works: put in the client ID, remove the # marks, set
 # SUPABASE_GOOGLE_SECRET to the client secret, and run `config push`. The button then shows by
@@ -47,5 +49,7 @@ enable_confirmations = false
 [auth.rate_limit]
 # Per address, every 5 minutes. A whole class shares one school address.
 sign_in_sign_ups = 100
+# Codes typed in, also per address every 5 minutes.
+token_verifications = 100
 # Emails per hour, for the whole game. Goes with the email service above.
-# email_sent = 100
+email_sent = 300

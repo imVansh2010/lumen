@@ -9,6 +9,7 @@ import {
   withGoogle,
 } from '../cloud/account'
 import { EMAIL_ON } from '../cloud/config'
+import ConfirmEmail from './ConfirmEmail'
 import ResetPassword from './ResetPassword'
 import { usePageClock } from '../hooks/usePageClock'
 import { useReducedMotion } from '../hooks/useReducedMotion'
@@ -36,8 +37,11 @@ interface Props {
   /** Somebody has played on this device before, so start with "Sign in" instead of "Sign up".
    */
   returning: boolean
-  /** A new player also gives the name they want to be called. */
-  onSignIn: (email: string, password: string, newName?: string) => Promise<Arrival>
+  /** A new player also gives the name they want to be called. Null if they have to type the code
+      from their email first. */
+  onSignIn: (email: string, password: string, newName?: string) => Promise<Arrival | null>
+  /** The same player again, with that code. */
+  onConfirm: (email: string, code: string, password: string, newName?: string) => Promise<Arrival>
   /** Signs in whoever is still signed in on this computer. */
   resume?: () => Promise<Arrival | null>
   /** `echo` is where Echo was, so the title can pick her up from there. */
@@ -101,6 +105,7 @@ export default function LoginScreen({
   greet,
   returning,
   onSignIn,
+  onConfirm,
   resume,
   onEnter,
   sound,
@@ -114,6 +119,8 @@ export default function LoginScreen({
   const [arrival, setArrival] = useState<Arrival>()
   const [google, setGoogle] = useState(false)
   const [forgot, setForgot] = useState(false)
+  /** Waiting for the code from the email. */
+  const [confirming, setConfirming] = useState(false)
   const [called, setCalled] = useState('')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -286,6 +293,8 @@ export default function LoginScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [greeting])
 
+  const newName = isNew ? called.trim() : undefined
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (stage !== 'form') return
@@ -298,11 +307,18 @@ export default function LoginScreen({
     setError(null)
     setStage('checking')
     const pause = new Promise<void>((done) => later(CHECK, done))
-    const newName = isNew ? called.trim() : undefined
-    void Promise.all([onSignIn(name.trim(), code, newName), pause]).then(
-      ([next]) => welcome(next),
-      fail,
-    )
+    void Promise.all([onSignIn(name.trim(), code, newName), pause]).then(([next]) => {
+      if (next) return welcome(next)
+      if (!alive.current) return
+      setStage('form')
+      setConfirming(true)
+    }, fail)
+  }
+
+  const confirm = async (emailed: string) => {
+    const next = await onConfirm(name.trim(), emailed, code, newName)
+    setConfirming(false)
+    welcome(next)
   }
 
   const useGoogle = () => {
@@ -407,6 +423,9 @@ export default function LoginScreen({
       )}
       <StoryTopBar sound={sound} onToggleSound={onToggleSound} />
       {forgot && <ResetPassword email={name.trim()} onClose={() => setForgot(false)} />}
+      {confirming && (
+        <ConfirmEmail email={name.trim()} onCode={confirm} onClose={() => setConfirming(false)} />
+      )}
 
       <div className="relative z-20 h-full overflow-y-auto overflow-x-hidden">
         <div className="mx-auto flex min-h-full max-w-[76rem] flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
@@ -505,7 +524,7 @@ export default function LoginScreen({
                   ref={codeBox}
                   id="login-code"
                   type={shown ? 'text' : 'password'}
-                  className={`${inputStyle} pr-14 font-mono tracking-[0.375rem] !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
+                  className={`${inputStyle} pr-14 font-mono !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
                   value={code}
                   maxLength={PASSWORD_MAX}
                   autoComplete="off"
@@ -525,7 +544,7 @@ export default function LoginScreen({
                   aria-hidden
                   className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
                 >
-                  <span ref={dots} className="relative flex h-full w-max items-center gap-1.5">
+                  <span ref={dots} className="relative flex h-full w-max items-center">
                     {Array.from(code, (letter, i) => (
                       <span key={i} className="relative grid w-3 place-items-center">
                         <span
@@ -534,7 +553,7 @@ export default function LoginScreen({
                           {letter}
                         </span>
                         <span
-                          className={`absolute h-3 w-3 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
+                          className={`absolute h-2 w-2 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
                           style={{
                             background: LAMP_ON,
                             animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
@@ -547,7 +566,7 @@ export default function LoginScreen({
                       <span
                         key={cursor}
                         className="password-caret absolute"
-                        style={{ left: `${cursor * 1.125}rem` }}
+                        style={{ left: `${cursor * 0.75}rem` }}
                       />
                     )}
                   </span>

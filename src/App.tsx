@@ -25,7 +25,7 @@ import {
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { LEVELS, LEVEL_KEY, loadLevel, saveLevel, type Level } from './game/difficulty'
 import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
-import { currentAccount, rename, withPassword, type Account } from './cloud/account'
+import { confirmEmail, currentAccount, rename, withPassword, type Account } from './cloud/account'
 import { useCloudSave } from './cloud/useCloudSave'
 import type { Save } from './cloud/merge'
 import { STATION_IDS } from './story/districts'
@@ -177,9 +177,16 @@ export default function App() {
   const signIn = useCallback(
     async (email: string, password: string, newName?: string) => {
       await settled()
-      return arrive(await withPassword(email, password, newName))
+      const account = await withPassword(email, password, newName)
+      return account && arrive(account)
     },
     [arrive, settled],
+  )
+
+  const confirm = useCallback(
+    async (email: string, code: string, password: string, newName?: string) =>
+      arrive(await confirmEmail(email, code, password, newName)),
+    [arrive],
   )
 
   const resume = useCallback(async () => {
@@ -470,6 +477,7 @@ export default function App() {
           greet={!greeted}
           returning={known || totalLights(progress) > 0}
           onSignIn={signIn}
+          onConfirm={confirm}
           resume={signedOut ? undefined : resume}
           onEnter={enter}
           sound={sound}

@@ -142,7 +142,7 @@ Please report security problems to techoftomorrowsocials@gmail.com and not in a 
 
 The game is complete and playable from start to finish. Two things remain:
 
-- Password reset emails and Google sign-in are built but not switched on yet.
+- Google sign-in is built but not switched on yet.
 - Testing so far has been in Chrome and Edge on a computer. Safari, Firefox, tablets and phones still need a full check.
 
 ## Feedback

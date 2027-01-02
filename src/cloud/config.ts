@@ -1,6 +1,6 @@
-/** Turn on once the project can send email (see supabase/config.toml). It shows
-    "Forgot password?" on the sign-in form. */
-export const EMAIL_ON = import.meta.env.VITE_EMAIL_ON === '1'
+/** Shows "Forgot password?" on the sign-in form. It needs the email service in
+    supabase/config.toml. Build with VITE_EMAIL_ON=0 to hide it. */
+export const EMAIL_ON = import.meta.env.VITE_EMAIL_ON !== '0'
 
 /* Where accounts live. Both values are meant to be public: what a player can read or change is
    decided by the database's own rules (supabase/migrations).
