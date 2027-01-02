@@ -135,18 +135,17 @@ export default function PasswordForge({
           })}
         </div>
 
-        {!solved && (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={lock}
-              disabled={built.length === 0}
-              className="btn btn-primary px-7 py-3 text-lg"
-            >
-              Lock it in
-            </button>
-          </div>
-        )}
+        {/* Keeps its place when it goes, so nothing moves. */}
+        <div className={`flex justify-center ${solved ? 'invisible' : ''}`}>
+          <button
+            type="button"
+            onClick={lock}
+            disabled={built.length === 0}
+            className="btn btn-primary px-7 py-3 text-lg"
+          >
+            Lock it in
+          </button>
+        </div>
       </div>
     </div>
   )

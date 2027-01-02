@@ -115,7 +115,7 @@ export interface HotspotTask {
   question: string
   /** Paragraphs, each a list of segments. */
   body: Segment[][]
-  /** The call the player makes once the clues are in. */
+  /** The call the player makes once most of the clues are in. */
   verdict?: { options: string[]; answer: string }
   /** Said when an innocent piece is tapped. */
   cleanNote?: string

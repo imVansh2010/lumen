@@ -126,13 +126,12 @@ export const STATION_1_SECTIONS: Section[] = [
         emoji: '🔓',
         question: 'How does face unlock work? Put the steps in order.',
         steps: [
-          'You set up the phone, and it scans your face.',
-          'It finds the patterns that make your face different.',
-          'Later, someone holds up the phone.',
-          'It compares that face with the patterns it saved.',
-          'It decides whether to unlock.',
+          'You get a new phone, and it scans your face.',
+          'The phone learns the patterns in your face.',
+          'The next day, you hold up the phone to unlock it.',
+          'The phone sees that your face matches, and it unlocks.',
         ],
-        why: 'AI works in three steps: it gets data, finds patterns and makes a guess. Here, the data is the scan of your face.',
+        why: 'AI works in three steps: it gets data, finds patterns and makes a guess. Here, the data is the scan of your face, and the guess is that it’s really you.',
       },
       {
         kind: 'judgeClaim',

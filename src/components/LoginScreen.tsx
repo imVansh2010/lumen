@@ -428,268 +428,287 @@ export default function LoginScreen({
       )}
 
       <div className="relative z-20 h-full overflow-y-auto overflow-x-hidden">
-        <div className="mx-auto flex min-h-full max-w-[76rem] flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
-          <form
-            onSubmit={submit}
-            noValidate
-            autoComplete="off"
-            aria-hidden={leaving || greeting}
-            className="w-full max-w-[27rem] rounded-3xl border-2 border-white/20 bg-navy-900 p-6 sm:p-8"
-            style={{
-              visibility: greeting ? 'hidden' : undefined,
-              animation: greeting
-                ? undefined
-                : leaving
-                  ? 'login-leave 0.45s ease-in forwards'
-                  : 'rise-in 0.6s ease-out 0.15s backwards',
-            }}
-          >
-            <h1 className="font-display text-4xl font-extrabold text-white" aria-label={copy.title}>
-              <NeonText
-                key={`${copy.title}${greeting}`}
-                text={copy.title}
-                delay={swapped ? 0 : 0.4}
-                step={0.07}
-              />
-            </h1>
-            <p className="mt-2 text-lg text-white/75" style={enter(1)}>
-              {copy.intro}
-            </p>
-
-            {isNew && (
-              <div
-                className="relative mt-5"
-                style={swapped ? { animation: 'rise-in 0.3s ease-out backwards' } : enter(2)}
-              >
-                <label htmlFor="login-called" className="mb-1.5 block text-lg text-white/85">
-                  Name
-                </label>
-                <input
-                  ref={calledBox}
-                  id="login-called"
-                  className={`${inputStyle} transition-colors`}
-                  value={called}
-                  maxLength={NAME_MAX}
-                  placeholder="First name or nickname"
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={stage !== 'form'}
-                  aria-invalid={error?.field === 'called'}
-                  aria-describedby={error?.field === 'called' ? 'called-error' : undefined}
-                  onChange={(e) => type('called', e.target.value)}
-                  onFocus={(e) => {
-                    setFocus('called')
-                    readName(e.target, called.length)
-                  }}
-                  onBlur={() => setFocus(null)}
-                />
-                {problem('called')}
-              </div>
-            )}
-
-            <div className={`relative ${isNew ? 'mt-7' : 'mt-6'}`} style={enter(2)}>
-              <label htmlFor="login-name" className="mb-1.5 block text-lg text-white/85">
-                Email
-              </label>
-              <div>
-                <input
-                  ref={nameBox}
-                  id="login-name"
-                  className={`${inputStyle} transition-colors`}
-                  type="email"
-                  value={name}
-                  maxLength={254}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={stage !== 'form'}
-                  aria-invalid={error?.field === 'name'}
-                  aria-describedby={error?.field === 'name' ? 'name-error' : undefined}
-                  onChange={(e) => type('name', e.target.value)}
-                  onFocus={(e) => {
-                    setFocus('name')
-                    readName(e.target, name.length)
-                  }}
-                  onBlur={() => setFocus(null)}
-                />
-              </div>
-              {problem('name')}
-            </div>
-
-            <div className="relative mt-7" style={enter(3)}>
-              <label htmlFor="login-code" className="mb-1.5 block text-lg text-white/85">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  ref={codeBox}
-                  id="login-code"
-                  type={shown ? 'text' : 'password'}
-                  className={`${inputStyle} pr-14 font-mono !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
-                  value={code}
-                  maxLength={PASSWORD_MAX}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={stage !== 'form'}
-                  aria-invalid={error?.field === 'code'}
-                  aria-describedby={error?.field === 'code' ? 'code-error' : undefined}
-                  onChange={(e) => type('code', e.target.value)}
-                  onScroll={follow}
-                  onSelect={follow}
-                  onFocus={() => setFocus('code')}
-                  onBlur={() => setFocus(null)}
-                />
-                {/* What the field shows, over its own invisible text. A letter and its light are
-                    in the same spot, so showing the password only fades one into the other. */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
-                >
-                  <span ref={dots} className="relative flex h-full w-max items-center">
-                    {Array.from(code, (letter, i) => (
-                      <span key={i} className="relative grid w-3 place-items-center">
-                        <span
-                          className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
-                        >
-                          {letter}
-                        </span>
-                        <span
-                          className={`absolute h-2 w-2 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
-                          style={{
-                            background: LAMP_ON,
-                            animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
-                          }}
-                        />
-                      </span>
-                    ))}
-                    {!shown && focus === 'code' && (
-                      // The key starts the blink over, so the cursor shows while it moves.
-                      <span
-                        key={cursor}
-                        className="password-caret absolute"
-                        style={{ left: `${cursor * 0.75}rem` }}
-                      />
-                    )}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  disabled={stage !== 'form'}
-                  aria-pressed={shown}
-                  aria-label="Show password"
-                  // Keeps the cursor in the field
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={reveal}
-                  className="absolute inset-y-0 right-0 grid w-14 place-items-center rounded-xl text-white/60 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
-                >
-                  <IconEye crossed={shown} className="h-6 w-6" />
-                </button>
-              </div>
-              {problem('code')}
-            </div>
-
-            <button
-              type="submit"
-              disabled={stage !== 'form'}
-              className="btn btn-primary relative mt-9 w-full overflow-hidden py-4 text-xl disabled:opacity-100"
-              style={enter(4)}
-            >
-              {stage !== 'form' && (
-                <span
-                  className="absolute inset-0 origin-left bg-glow"
-                  style={{ animation: `login-check ${CHECK}s ease-in-out both` }}
-                />
-              )}
-              <span className="relative inline-flex items-center gap-2">
-                {stage === 'form' ? copy.button : copy.busy}
-                {stage === 'form' && <IconArrow className="h-6 w-6" />}
-              </span>
-            </button>
-            {google && (
-              <button
-                type="button"
-                onClick={useGoogle}
-                disabled={stage !== 'form'}
-                className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
-                style={enter(5)}
-              >
-                Continue with Google
-              </button>
-            )}
-            <p className="mt-5 text-center text-lg text-white/75" style={enter(6)}>
-              {copy.other}{' '}
-              <button
-                type="button"
-                onClick={swap}
-                disabled={stage !== 'form'}
-                className="rounded font-semibold text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
-              >
-                {copy.swap}
-              </button>
-            </p>
-            <p className="mt-4 text-center text-sm text-white/60" style={enter(7)}>
-              {isNew ? (
-                'Ask a grown-up first. We save your name, email and progress.'
-              ) : EMAIL_ON ? (
-                <button type="button" onClick={() => setForgot(true)} className={link}>
-                  Forgot your password?
-                </button>
-              ) : (
-                <>
-                  Forgot your password? Ask a grown-up to email{' '}
-                  <a href="mailto:techoftomorrowsocials@gmail.com" className={link}>
-                    techoftomorrowsocials@gmail.com
-                  </a>
-                  .
-                </>
-              )}{' '}
-              <a href="./privacy" target="_blank" rel="noreferrer" className={link}>
-                Privacy policy
-              </a>
-            </p>
-          </form>
-
-          <div
-            className="flex shrink-0 flex-col items-center lg:flex-1"
-            style={{
-              // On the way to the title only her words go. She flies there herself.
-              animation:
-                stage === 'out' && !toTitle
-                  ? `title-leave ${OUT}s ease-in forwards`
-                  : greet && !reduced
-                    ? undefined
-                    : 'rise-in 0.7s ease-out 0.05s backwards',
-            }}
-          >
-            <div
-              ref={echo}
-              style={{
-                transform: greeting ? middle : 'none',
-                transition: greeting ? undefined : 'transform 0.9s cubic-bezier(0.65, 0, 0.2, 1)',
-              }}
-            >
-              <div className="animate-float-slow" style={{ animationDelay: clock }}>
-                <span className="block lg:hidden">
-                  <EchoOrb mood={mood} size="8rem" shut={secret || asleep} />
-                </span>
-                <span className="hidden lg:block">
-                  <EchoOrb mood={mood} size="17rem" shut={secret || asleep} />
-                </span>
-              </div>
-            </div>
-            <p
-              key={line}
-              aria-live="polite"
-              className={`mt-6 text-center text-xl text-white transition-opacity duration-300 lg:mt-12 lg:text-2xl ${stage === 'out' ? 'opacity-0' : ''}`}
+        <div className="relative flex min-h-full flex-col">
+          <div className="mx-auto flex w-full max-w-[76rem] grow flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
+            <form
+              onSubmit={submit}
+              noValidate
+              autoComplete="off"
+              aria-hidden={leaving || greeting}
+              className="w-full max-w-[27rem] rounded-3xl border-2 border-white/20 bg-navy-900 p-6 sm:p-8"
               style={{
                 visibility: greeting ? 'hidden' : undefined,
                 animation: greeting
                   ? undefined
-                  : `fade-in 0.4s ease-out ${greet && !swapped && line === copy.ask ? 0.5 : 0}s backwards`,
+                  : leaving
+                    ? 'login-leave 0.45s ease-in forwards'
+                    : 'rise-in 0.6s ease-out 0.15s backwards',
               }}
             >
-              {line}
-            </p>
+              <h1
+                className="font-display text-4xl font-extrabold text-white"
+                aria-label={copy.title}
+              >
+                <NeonText
+                  key={`${copy.title}${greeting}`}
+                  text={copy.title}
+                  delay={swapped ? 0 : 0.4}
+                  step={0.07}
+                />
+              </h1>
+              <p className="mt-2 text-lg text-white/75" style={enter(1)}>
+                {copy.intro}
+              </p>
+
+              {isNew && (
+                <div
+                  className="relative mt-5"
+                  style={swapped ? { animation: 'rise-in 0.3s ease-out backwards' } : enter(2)}
+                >
+                  <label htmlFor="login-called" className="mb-1.5 block text-lg text-white/85">
+                    Name
+                  </label>
+                  <input
+                    ref={calledBox}
+                    id="login-called"
+                    className={`${inputStyle} transition-colors`}
+                    value={called}
+                    maxLength={NAME_MAX}
+                    placeholder="First name or nickname"
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={stage !== 'form'}
+                    aria-invalid={error?.field === 'called'}
+                    aria-describedby={error?.field === 'called' ? 'called-error' : undefined}
+                    onChange={(e) => type('called', e.target.value)}
+                    onFocus={(e) => {
+                      setFocus('called')
+                      readName(e.target, called.length)
+                    }}
+                    onBlur={() => setFocus(null)}
+                  />
+                  {problem('called')}
+                </div>
+              )}
+
+              <div className={`relative ${isNew ? 'mt-7' : 'mt-6'}`} style={enter(2)}>
+                <label htmlFor="login-name" className="mb-1.5 block text-lg text-white/85">
+                  Email
+                </label>
+                <div>
+                  <input
+                    ref={nameBox}
+                    id="login-name"
+                    className={`${inputStyle} transition-colors`}
+                    type="email"
+                    value={name}
+                    maxLength={254}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={stage !== 'form'}
+                    aria-invalid={error?.field === 'name'}
+                    aria-describedby={error?.field === 'name' ? 'name-error' : undefined}
+                    onChange={(e) => type('name', e.target.value)}
+                    onFocus={(e) => {
+                      setFocus('name')
+                      readName(e.target, name.length)
+                    }}
+                    onBlur={() => setFocus(null)}
+                  />
+                </div>
+                {problem('name')}
+              </div>
+
+              <div className="relative mt-7" style={enter(3)}>
+                <label htmlFor="login-code" className="mb-1.5 block text-lg text-white/85">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    ref={codeBox}
+                    id="login-code"
+                    type={shown ? 'text' : 'password'}
+                    className={`${inputStyle} pr-14 font-mono !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
+                    value={code}
+                    maxLength={PASSWORD_MAX}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={stage !== 'form'}
+                    aria-invalid={error?.field === 'code'}
+                    aria-describedby={error?.field === 'code' ? 'code-error' : undefined}
+                    onChange={(e) => type('code', e.target.value)}
+                    onScroll={follow}
+                    onSelect={follow}
+                    onFocus={() => setFocus('code')}
+                    onBlur={() => setFocus(null)}
+                  />
+                  {/* What the field shows, over its own invisible text. A letter and its light are
+                    in the same spot, so showing the password only fades one into the other. */}
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
+                  >
+                    <span ref={dots} className="relative flex h-full w-max items-center">
+                      {Array.from(code, (letter, i) => (
+                        <span key={i} className="relative grid w-3 place-items-center">
+                          <span
+                            className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
+                          >
+                            {letter}
+                          </span>
+                          <span
+                            className={`absolute h-2 w-2 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
+                            style={{
+                              background: LAMP_ON,
+                              animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
+                            }}
+                          />
+                        </span>
+                      ))}
+                      {!shown && focus === 'code' && (
+                        // The key starts the blink over, so the cursor shows while it moves.
+                        <span
+                          key={cursor}
+                          className="password-caret absolute"
+                          style={{ left: `${cursor * 0.75}rem` }}
+                        />
+                      )}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={stage !== 'form'}
+                    aria-pressed={shown}
+                    aria-label="Show password"
+                    // Keeps the cursor in the field
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={reveal}
+                    className="absolute inset-y-0 right-0 grid w-14 place-items-center rounded-xl text-white/60 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+                  >
+                    <IconEye crossed={shown} className="h-6 w-6" />
+                  </button>
+                </div>
+                {problem('code')}
+              </div>
+
+              <button
+                type="submit"
+                disabled={stage !== 'form'}
+                className="btn btn-primary relative mt-9 w-full overflow-hidden py-4 text-xl disabled:opacity-100"
+                style={enter(4)}
+              >
+                {stage !== 'form' && (
+                  <span
+                    className="absolute inset-0 origin-left bg-glow"
+                    style={{ animation: `login-check ${CHECK}s ease-in-out both` }}
+                  />
+                )}
+                <span className="relative inline-flex items-center gap-2">
+                  {stage === 'form' ? copy.button : copy.busy}
+                  {stage === 'form' && <IconArrow className="h-6 w-6" />}
+                </span>
+              </button>
+              {google && (
+                <button
+                  type="button"
+                  onClick={useGoogle}
+                  disabled={stage !== 'form'}
+                  className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
+                  style={enter(5)}
+                >
+                  Continue with Google
+                </button>
+              )}
+              <p className="mt-5 text-center text-lg text-white/75" style={enter(6)}>
+                {copy.other}{' '}
+                <button
+                  type="button"
+                  onClick={swap}
+                  disabled={stage !== 'form'}
+                  className="rounded font-semibold text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+                >
+                  {copy.swap}
+                </button>
+              </p>
+              <p className="mt-4 text-center text-sm text-white/60" style={enter(7)}>
+                {isNew ? (
+                  'Ask a grown-up first. We save your name, email and progress.'
+                ) : EMAIL_ON ? (
+                  <button
+                    type="button"
+                    onClick={() => setForgot(true)}
+                    className={`${link} text-base text-white/75`}
+                  >
+                    Forgot your password?
+                  </button>
+                ) : (
+                  <>
+                    Forgot your password? Ask a grown-up to email{' '}
+                    <a href="mailto:techoftomorrowsocials@gmail.com" className={link}>
+                      techoftomorrowsocials@gmail.com
+                    </a>
+                    .
+                  </>
+                )}
+              </p>
+            </form>
+
+            <div
+              className="flex shrink-0 flex-col items-center lg:flex-1"
+              style={{
+                // On the way to the title only her words go. She flies there herself.
+                animation:
+                  stage === 'out' && !toTitle
+                    ? `title-leave ${OUT}s ease-in forwards`
+                    : greet && !reduced
+                      ? undefined
+                      : 'rise-in 0.7s ease-out 0.05s backwards',
+              }}
+            >
+              <div
+                ref={echo}
+                style={{
+                  transform: greeting ? middle : 'none',
+                  transition: greeting ? undefined : 'transform 0.9s cubic-bezier(0.65, 0, 0.2, 1)',
+                }}
+              >
+                <div className="animate-float-slow" style={{ animationDelay: clock }}>
+                  <span className="block lg:hidden">
+                    <EchoOrb mood={mood} size="8rem" shut={secret || asleep} />
+                  </span>
+                  <span className="hidden lg:block">
+                    <EchoOrb mood={mood} size="17rem" shut={secret || asleep} />
+                  </span>
+                </div>
+              </div>
+              <p
+                key={line}
+                aria-live="polite"
+                className={`mt-6 text-center text-xl text-white transition-opacity duration-300 lg:mt-12 lg:text-2xl ${stage === 'out' ? 'opacity-0' : ''}`}
+                style={{
+                  visibility: greeting ? 'hidden' : undefined,
+                  animation: greeting
+                    ? undefined
+                    : `fade-in 0.4s ease-out ${greet && !swapped && line === copy.ask ? 0.5 : 0}s backwards`,
+                }}
+              >
+                {line}
+              </p>
+            </div>
           </div>
+          {/* In the free space under the form, so on a phone it scrolls along and covers nothing. */}
+          <a
+            href="./privacy"
+            target="_blank"
+            rel="noreferrer"
+            className={`${link} absolute bottom-4 right-5 text-[max(0.8rem,11px)] text-white/60`}
+            style={{
+              visibility: greeting || leaving ? 'hidden' : undefined,
+              ...enter(7),
+            }}
+          >
+            Privacy policy
+          </a>
         </div>
       </div>
     </div>

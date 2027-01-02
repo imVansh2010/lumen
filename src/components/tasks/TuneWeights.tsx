@@ -101,11 +101,14 @@ export default function TuneWeights({
         <p className="px-1 text-sm text-white/70">
           {task.threshold} points or more counts as {task.yes}.
         </p>
-        {!solved && (
-          <button type="button" onClick={test} className="btn btn-primary w-full py-3 text-lg">
-            Test the weights
-          </button>
-        )}
+        {/* Keeps its place when it goes, so nothing moves. */}
+        <button
+          type="button"
+          onClick={test}
+          className={`btn btn-primary w-full py-3 text-lg ${solved ? 'invisible' : ''}`}
+        >
+          Test the weights
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

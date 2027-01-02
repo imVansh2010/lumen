@@ -20,16 +20,21 @@ function ac(): AudioContext | null {
   return ctx
 }
 
+/** How long a browser may take to start the audio after a press, in milliseconds. */
+const WAKE = 1000
+let lastPress = -Infinity
+
 /** Call from a real user gesture so the browser lets audio play. */
 export function unlockAudio(): void {
+  lastPress = performance.now()
   ac()
 }
 
-/** False until the first real gesture. Sounds scheduled before then don't get
-    dropped, they pile up and all go off together on that first press, so cues
-    that play by themselves check this first. */
+/** False while the browser holds the audio back, which it does until the first press. A sound
+    scheduled then isn't dropped: it waits, and goes off late together with all the others. The
+    sound of the press itself may wait, because the audio is just starting. */
 function audible(): boolean {
-  return ac()?.state === 'running'
+  return ac()?.state === 'running' || performance.now() - lastPress < WAKE
 }
 
 function out(): GainNode | null {
@@ -62,7 +67,7 @@ function tone(
 ): void {
   const c = ac()
   const dest = out()
-  if (!c || !dest || !enabled) return
+  if (!c || !dest || !enabled || !audible()) return
   const t0 = c.currentTime + start
   const osc = c.createOscillator()
   const g = c.createGain()
@@ -88,7 +93,7 @@ function noiseHit(
 ): void {
   const c = ac()
   const dest = out()
-  if (!c || !dest || !enabled) return
+  if (!c || !dest || !enabled || !audible()) return
   const buf = noise(c)
   const t0 = c.currentTime + start
   const src = c.createBufferSource()
@@ -130,7 +135,6 @@ export const sfx = {
   /** A keystroke on the title's console and the login page: like `type()`, but on
       notes that fit the music. */
   consoleKey() {
-    if (!audible()) return
     const now = performance.now()
     if (now - lastKey < 30) return
     lastKey = now

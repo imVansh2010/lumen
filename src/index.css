@@ -599,6 +599,12 @@
 }
 
 /* A gentle "not quite" wobble instead of a harsh flash */
+/* A card landing in its bin. Only the color changes, so nothing seems to zoom. */
+@keyframes bin-flash {
+  from {
+    background-color: rgba(255, 255, 255, 0.4);
+  }
+}
 @keyframes nope {
   0%,
   100% {

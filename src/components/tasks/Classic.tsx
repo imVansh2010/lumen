@@ -157,16 +157,20 @@ export function OptionChoices({
             disabled={solved || isWrong}
             onClick={() => onPick(option)}
             aria-label={option}
-            className={`btn font-body min-h-[4rem] text-balance px-5 py-3 text-base sm:text-lg ${
+            className={`btn font-body min-h-[4rem] text-balance px-7 py-3 text-base sm:px-9 sm:text-lg ${
               isRight
-                ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
+                ? 'border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white disabled:opacity-100'
+                  ? 'border-danger-500 bg-danger-600/30 text-white ring-1 ring-inset ring-danger-500 disabled:opacity-100'
                   : 'btn-ghost'
             }`}
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
           >
-            {option} {isRight && <IconCheck className="h-5 w-5" />}
+            {option}
+            {/* Out of the text's way, so the button keeps its size. */}
+            {isRight && (
+              <IconCheck className="absolute right-1.5 h-4 w-4 sm:right-2.5 sm:h-5 sm:w-5" />
+            )}
           </button>
         )
       })}
@@ -209,9 +213,9 @@ export function CrateChoices({
             aria-label={`Sort into ${crate}`}
             className={`btn min-h-[5rem] flex-col gap-1 px-4 py-3 text-xl ${
               isRight
-                ? 'border-2 border-white bg-white text-navy-950 disabled:opacity-100'
+                ? 'border-white bg-white text-navy-950 disabled:opacity-100'
                 : isWrong
-                  ? 'border-2 border-danger-500 bg-danger-600/30 text-white disabled:opacity-100'
+                  ? 'border-danger-500 bg-danger-600/30 text-white ring-1 ring-inset ring-danger-500 disabled:opacity-100'
                   : 'btn-ghost'
             }`}
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
@@ -220,7 +224,7 @@ export function CrateChoices({
               Crate {String.fromCharCode(65 + position)}
             </span>
             {crate}
-            {isRight && <IconCheck className="h-5 w-5" />}
+            {isRight && <IconCheck className="absolute right-4 h-6 w-6" />}
           </button>
         )
       })}
@@ -270,14 +274,14 @@ export function PromptChoices({
             style={isWrong ? { animation: 'nope 0.45s ease-in-out' } : undefined}
           >
             <span
-              className={`text-sm font-medium ${isRight ? 'text-navy-950/70' : 'text-glow/70'}`}
+              className={`flex w-full items-center justify-between text-sm font-medium ${isRight ? 'text-navy-950/70' : 'text-glow/70'}`}
             >
               Prompt {key}
+              {isRight && <IconCheck className="h-5 w-5 text-navy-950" />}
             </span>
             <span className="font-body text-base font-semibold leading-snug sm:text-lg">
               “{text}”
             </span>
-            {isRight && <IconCheck className="h-5 w-5 self-end" />}
           </button>
         )
       })}

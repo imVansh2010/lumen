@@ -132,14 +132,16 @@ export default function App() {
     else stopMusic()
   }, [sound])
 
-  // Browsers only allow audio after a real gesture, so unlock on the first one.
+  // Browsers only allow audio after a real gesture, so unlock on every one. A phone
+  // can also stop the audio later, such as for a call.
   useEffect(() => {
     // On a touch screen that is the finger going up, not down.
-    window.addEventListener('pointerup', unlockAudio, { once: true })
-    window.addEventListener('keydown', unlockAudio, { once: true })
+    // `capture` runs it before the button's own handler, so the first press already has its sound.
+    window.addEventListener('pointerup', unlockAudio, { capture: true })
+    window.addEventListener('keydown', unlockAudio, { capture: true })
     return () => {
-      window.removeEventListener('pointerup', unlockAudio)
-      window.removeEventListener('keydown', unlockAudio)
+      window.removeEventListener('pointerup', unlockAudio, { capture: true })
+      window.removeEventListener('keydown', unlockAudio, { capture: true })
     }
   }, [])
 

@@ -96,30 +96,30 @@ export default function FindSignal({
           </tbody>
         </table>
       </div>
-      {!solved &&
-        (found ? (
-          <div className="mt-4 text-center">
-            <p className="text-white/80">
-              “{task.columns[task.answer]}” matches every row. So what happens in the new one?
-            </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-3">
-              {options.map((o) => (
-                <button
-                  key={o}
-                  type="button"
-                  onClick={() => predict(o)}
-                  className="btn btn-ghost min-w-[8rem] px-6 py-3 text-lg"
-                >
-                  {o}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-center text-sm text-white/60">
-            Tap the column that always goes with “{task.outcome}”.
+      {/* Keeps its place once it is solved, so nothing moves. */}
+      {found ? (
+        <div className={`mt-4 text-center ${solved ? 'invisible' : ''}`}>
+          <p className="text-white/80">
+            “{task.columns[task.answer]}” matches every row. So what happens in the new one?
           </p>
-        ))}
+          <div className="mt-3 flex flex-wrap justify-center gap-3">
+            {options.map((o) => (
+              <button
+                key={o}
+                type="button"
+                onClick={() => predict(o)}
+                className="btn btn-ghost min-w-[8rem] px-6 py-3 text-lg"
+              >
+                {o}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 text-center text-sm text-white/60">
+          Tap the column that always goes with “{task.outcome}”.
+        </p>
+      )}
     </div>
   )
 }

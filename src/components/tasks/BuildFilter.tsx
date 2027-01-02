@@ -94,16 +94,15 @@ export default function BuildFilter({
             </button>
           )
         })}
-        {!solved && (
-          <button
-            type="button"
-            onClick={run}
-            disabled={on.length === 0}
-            className="btn btn-primary w-full py-3 text-lg"
-          >
-            Run the filter
-          </button>
-        )}
+        {/* Keeps its place when it goes, so nothing moves. */}
+        <button
+          type="button"
+          onClick={run}
+          disabled={on.length === 0}
+          className={`btn btn-primary w-full py-3 text-lg ${solved ? 'invisible' : ''}`}
+        >
+          Run the filter
+        </button>
       </div>
 
       <div>

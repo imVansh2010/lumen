@@ -14,6 +14,11 @@ function isFlag(seg: Segment): seg is { text: string; flag: string } {
 
 const textOf = (seg: Segment) => (typeof seg === 'string' ? seg : seg.text)
 
+/** With a decision to make, most of the clues are enough: more than half. Without one, finding them
+    is the whole task. */
+const needed = (task: HotspotTask, clues: number) =>
+  task.verdict ? Math.min(clues, Math.floor(clues / 2) + 1) : clues
+
 /** The sender's place among the clues. Body pieces are "paragraph-piece". */
 const FROM = 'from'
 const PLAIN_SENDER = 'The sender looks normal.'
@@ -130,14 +135,15 @@ export default function Hotspot({
   const [cleared, setCleared] = useState<string[]>([])
   const [shake, setShake] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  /** The right call, once made. Clues found after it finish the task. */
+  /** The right call, once made. Finding enough clues after it finishes the task. */
   const [called, setCalled] = useState(false)
 
   const light = task.frame === 'email' || task.frame === 'post'
-  const left = flags.length - found.length
+  const enough = needed(task, flags.length)
+  const missed = flags.length - found.length
 
   const finishIfDone = (nextFound: string[]) => {
-    if (nextFound.length === flags.length && (!task.verdict || called)) onSolved()
+    if (nextFound.length >= enough && (!task.verdict || called)) onSolved()
     else onProgress()
   }
 
@@ -167,14 +173,15 @@ export default function Hotspot({
       onMistake(`It isn’t “${option}.” Look at the clues again.`)
       return
     }
+    const left = enough - found.length
     if (left > 0) {
       sfx.click()
       setCalled(true)
       onProgress()
       setNote(
         level.clueCount
-          ? `Correct. Now tap the clues that prove it. ${left} left.`
-          : 'Correct. Now tap every clue that proves it.',
+          ? `Correct. Now find ${left} more clue${left === 1 ? '' : 's'} to prove it.`
+          : 'Correct. Now find more clues to prove it.',
       )
       return
     }
@@ -190,7 +197,8 @@ export default function Hotspot({
     })
 
   const piece = (k: string, seg: Segment) => {
-    const hit = found.includes(k) || (solved && isFlag(seg))
+    const hit = found.includes(k)
+    const overlooked = solved && !hit && isFlag(seg)
     const seen = cleared.includes(k)
     const idle = light ? 'hover:bg-navy-500/15' : 'hover:bg-white/10'
     const spent = light ? 'text-navy-950/50' : 'text-white/50'
@@ -200,7 +208,13 @@ export default function Hotspot({
         disabled={solved}
         onClick={() => tap(k, seg)}
         className={`rounded px-0.5 text-left transition-colors ${
-          hit ? 'bg-danger-600 text-white' : seen ? spent : idle
+          hit
+            ? 'bg-danger-600 text-white'
+            : overlooked
+              ? 'underline decoration-danger-500 decoration-dashed decoration-2 underline-offset-4'
+              : seen
+                ? spent
+                : idle
         }`}
         style={shake === k ? { animation: 'nope 0.45s ease-in-out' } : undefined}
         onAnimationEnd={() => setShake(null)}
@@ -228,7 +242,9 @@ export default function Hotspot({
           {revealed
             ? `${task.verdict ? `The answer is “${task.verdict.answer}.” ` : ''}${flags.length} clue${flags.length === 1 ? '' : 's'}:`
             : solved
-              ? `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
+              ? missed
+                ? `${found.length} of ${flags.length} clues found. The one${missed === 1 ? '' : 's'} you missed ${missed === 1 ? 'is' : 'are'} underlined.`
+                : `${flags.length} clue${flags.length === 1 ? '' : 's'} found`
               : level.clueCount && (!task.verdict || called)
                 ? `${found.length} of ${flags.length} clues found`
                 : task.verdict
@@ -245,8 +261,9 @@ export default function Hotspot({
         ))}
       </div>
 
-      {task.verdict && !solved && (
-        <div className="mt-5">
+      {/* Keeps its place once it is solved, so the email doesn't move. */}
+      {task.verdict && (
+        <div className={`mt-5 ${solved ? 'invisible' : ''}`}>
           <p className="text-center text-sm text-glow/70">Your decision</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {task.verdict.options.map((o) => (

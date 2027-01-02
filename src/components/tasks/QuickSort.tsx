@@ -171,7 +171,7 @@ function BinButton({
           ? 'border-glow/50 bg-glow/10 hover:bg-glow/20'
           : 'border-danger-500/60 bg-danger-600/15 hover:bg-danger-600/25'
       }`}
-      style={flash ? { animation: 'pop-in 0.35s ease-out' } : undefined}
+      style={flash ? { animation: 'bin-flash 0.5s ease-out' } : undefined}
     >
       <IconArrow dir={side} className="h-6 w-6 text-white/70" />
       <span className="text-center font-display text-base font-bold leading-tight text-white sm:text-lg">

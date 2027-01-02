@@ -735,7 +735,9 @@ export default function StationPlayer({
           >
             {hasTaskArt(task) && (
               <div className="mb-7 flex items-end gap-3 sm:gap-5 lg:mb-0">
-                <div className="hidden shrink-0 flex-col items-center sm:flex">
+                {/* As wide as his longest line. Otherwise the picture would grow when he says
+                    something shorter. */}
+                <div className="hidden w-32 shrink-0 flex-col items-center sm:flex">
                   <span className="mb-2 max-w-[8rem] rounded-2xl border-2 border-white/15 bg-navy-900/80 px-3 py-2 text-center text-sm font-semibold text-white/85">
                     {boltLine}
                   </span>
