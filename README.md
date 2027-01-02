@@ -2,7 +2,7 @@
 
 Lumen is a browser game that teaches middle school students how AI works and how to use it well. I built it for [Tech of Tomorrow](https://techoftomorrow.net), a nonprofit that teaches AI literacy, and it follows their course from start to finish.
 
-**[Play it at totlumen.vercel.app](https://totlumen.vercel.app)**
+**[Play it at lumen.techoftomorrow.net](https://lumen.techoftomorrow.net)**
 
 ![The finale, with all six districts of the city lit up](docs/finale.jpg)
 
@@ -134,7 +134,7 @@ The lessons start in `src/game/station1.ts`.
 - A Content Security Policy limits the browser to code from the game itself.
 - The key in `src/cloud/config.ts` is a publishable key that is meant to be public. The database rules are what protect the saves.
 - Deleting an account also deletes its save and quiz answers.
-- The [privacy policy](https://totlumen.vercel.app/privacy) explains what is collected and why.
+- The [privacy policy](https://lumen.techoftomorrow.net/privacy) explains what is collected and why.
 
 Please report security problems to techoftomorrowsocials@gmail.com and not in a public issue.
 

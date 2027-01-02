@@ -2,8 +2,9 @@
 project_id = "lumen"
 
 [auth]
-site_url = "https://totlumen.vercel.app"
+site_url = "https://lumen.techoftomorrow.net"
 additional_redirect_urls = [
+  "https://lumen.techoftomorrow.net/",
   "https://totlumen.vercel.app/",
   "http://127.0.0.1:5173/",
 ]
