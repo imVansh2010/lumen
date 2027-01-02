@@ -63,6 +63,8 @@ const EMAIL = /^\S+@\S+\.\S+$/
 const CHECK = 1
 const HELLO = 1.3
 const OUT = 0.35
+/** How long a new Google player reads that they are signed in, before the form asks for a name. */
+const SIGNED_IN = 2
 
 /** The hello, in seconds: Echo opens her eye, looks around, and moves over for the form. */
 const WAKE = 0.8
@@ -99,7 +101,7 @@ const COPY = {
   /** After Google, for a player without a name. */
   pickName: {
     title: 'Your name',
-    intro: 'What should Echo call you?',
+    intro: 'Last step. What should Echo call you?',
     button: 'Continue',
     busy: 'Saving your name',
     ask: 'Hi, I’m Echo. What’s your name?',
@@ -135,7 +137,7 @@ export default function LoginScreen({
   const [swapped, setSwapped] = useState(false)
   const [stage, setStage] = useState<Stage>('form')
   const [arrival, setArrival] = useState<Arrival>()
-  const [google, setGoogle] = useState(fromGoogle)
+  const [google, setGoogle] = useState(true)
   const [forgot, setForgot] = useState(false)
   /** Waiting for the code from the email. */
   const [confirming, setConfirming] = useState(false)
@@ -143,6 +145,8 @@ export default function LoginScreen({
   const [naming, setNaming] = useState(false)
   /** Back from Google: Echo waits alone in the middle, and the form only comes in if it is needed. */
   const [alone, setAlone] = useState(fromGoogle)
+  /** Google is done, and Echo says so before the form asks for a name. */
+  const [signedIn, setSignedIn] = useState(false)
   const [called, setCalled] = useState('')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -316,12 +320,19 @@ export default function LoginScreen({
     if (!alive.current) return
     if (!next.name) {
       setArrival(next)
-      setNaming(true)
-      setAlone(false)
-      setError(null)
-      setStage('form')
+      const wait = alone ? SIGNED_IN : 0
+      if (alone) {
+        sfx.chime()
+        setSignedIn(true)
+      }
+      later(wait, () => {
+        setNaming(true)
+        setAlone(false)
+        setError(null)
+        setStage('form')
+      })
       // Once Echo has moved over and the form is in.
-      later(0.8, () => calledBox.current?.focus())
+      later(wait + 0.8, () => calledBox.current?.focus())
       return
     }
     sfx.success()
@@ -367,7 +378,7 @@ export default function LoginScreen({
     if (isNew && !called.trim()) return refuse('called', 'Enter your name.')
     if (!EMAIL.test(name.trim())) return refuse('name', 'Enter your email address.')
     if (!code) return refuse('code', 'Enter your password.')
-    const weak = isNew && weakness(code)
+    const weak = isNew && weakness(code, called, name)
     if (weak) return refuse('code', weak)
     sfx.click()
     setError(null)
@@ -423,12 +434,14 @@ export default function LoginScreen({
   const copy = naming ? COPY.pickName : isNew ? COPY.signUp : COPY.signIn
   const leaving = stage === 'hello' || stage === 'out'
   const secret = focus === 'code' && !upset
-  const mood = upset ? 'glitch' : leaving ? 'happy' : 'calm'
+  const mood = upset ? 'glitch' : leaving || (alone && signedIn) ? 'happy' : 'calm'
   const short = isNew || naming ? called.trim() : ''
   const line = leaving
     ? COPY[arrival?.created ? 'signUp' : 'signIn'].hello(arrival?.name ?? short)
     : alone
-      ? 'Signing you in'
+      ? signedIn
+        ? 'You’re signed in with Google!'
+        : 'Signing you in'
       : stage === 'checking' || stage === 'google'
         ? 'Just a second.'
         : upset
@@ -522,7 +535,8 @@ export default function LoginScreen({
         <ConfirmEmail email={name.trim()} onCode={confirm} onClose={() => setConfirming(false)} />
       )}
 
-      <div className="relative z-20 h-full overflow-y-auto overflow-x-hidden">
+      {/* The gutters keep everything in place when a scrollbar comes or goes. */}
+      <div className="relative z-20 h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
         <div className="relative flex min-h-full flex-col">
           <div className="mx-auto flex w-full max-w-[76rem] grow flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
             <form
@@ -815,7 +829,8 @@ export default function LoginScreen({
             className={`${link} absolute bottom-4 right-5 text-[max(0.8rem,11px)] text-white/60`}
             style={{
               visibility: centered || leaving ? 'hidden' : undefined,
-              ...enter(7),
+              // Only fades. Rising from below the page would bring in a scrollbar.
+              animation: centered ? undefined : 'appear 0.5s ease-out 1s backwards',
             }}
           >
             Privacy policy

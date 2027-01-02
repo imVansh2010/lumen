@@ -44,7 +44,7 @@ The player is the Trainer, who teaches a blank robot named Bolt using examples t
 - **Three levels:** Rookie, Pro and Expert. The lessons stay the same, while the timers, lives and hints change.
 - **Help when a round is too hard.** After five misses on the same round, players can ask for the answer and read why it is right before moving on.
 - **An optional quiz**, the Brain Scan, taken before and after the course to measure what a player learned.
-- **Accounts** that save progress across computers. In Settings, players can change their name, start a district over or delete their account.
+- **Accounts** that save progress across computers. Players sign up with an email and password or with Google. In Settings, players can change their name, start a district over or delete their account.
 - **Accessibility options:** sound can be turned off on any screen, and the game respects a device's reduced motion setting.
 
 | | |
@@ -93,7 +93,7 @@ By default, a local copy connects to the same Supabase project as the live game,
 
    ```bash
    npx supabase link --project-ref your-project-id
-   npx supabase db push
+   npx supabase db push --remote
    ```
 
 3. Add a file named `.env.local` with the project's address and its publishable key. Never put the secret key here, because everything in this file reaches the browser.
@@ -112,6 +112,7 @@ src/
   game/          lessons, scoring, levels, saving and sound
   cloud/         accounts and saving online
   privacy/       the privacy policy page
+  notfound/      the page for addresses that don't exist
   components/
     station/     runs a district from briefing to results
     tasks/       the activities, grouped by kind of round
@@ -130,7 +131,8 @@ The lessons start in `src/game/station1.ts`.
 
 ## Security and privacy
 
-- Database rules let each player read and change only their own save.
+- Database rules let each player read and change only their own save. Anything new in the database is closed until a rule opens it.
+- New passwords that are easy to guess, or that contain the player's own name or email, are turned down.
 - A Content Security Policy limits the browser to code from the game itself.
 - The key in `src/cloud/config.ts` is a publishable key that is meant to be public. The database rules are what protect the saves.
 - Deleting an account also deletes its save and quiz answers.
@@ -140,10 +142,7 @@ Please report security problems to techoftomorrowsocials@gmail.com and not in a 
 
 ## Status
 
-The game is complete and playable from start to finish. Two things remain:
-
-- Google sign-in is built but not switched on yet.
-- Testing so far has been in Chrome and Edge on a computer. Safari, Firefox, tablets and phones still need a full check.
+The game is complete and playable from start to finish. Testing so far has been in Chrome and Edge on a computer. Safari, Firefox, tablets and phones still need a full check.
 
 ## Feedback
 

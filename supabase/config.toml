@@ -5,7 +5,6 @@ project_id = "lumen"
 site_url = "https://lumen.techoftomorrow.net"
 additional_redirect_urls = [
   "https://lumen.techoftomorrow.net/",
-  "https://totlumen.vercel.app/",
   "http://127.0.0.1:5173/",
 ]
 enable_signup = true
@@ -17,6 +16,9 @@ enable_signup = true
 # New players type a code from their email, so nobody can sign up with somebody else's address. Google
 # sign-in needs this too. A version of the game without the code step can't sign anybody up.
 enable_confirmations = true
+# Changing a password needs a sign-in from the last 24 hours, so a computer somebody left signed in
+# can't be used to take over the account. The code from a reset email counts as one.
+secure_password_change = true
 
 # Emails go out through Resend. The password is a Resend API key. It is read from the environment, so
 # that it stays out of the repository, and has to be set there for every `config push`.

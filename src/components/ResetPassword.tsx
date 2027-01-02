@@ -29,7 +29,7 @@ export default function ResetPassword({ email: typed, onClose }: Props) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const weak = sent && weakness(password)
+    const weak = sent && weakness(password, email)
     if (weak) return setError(weak)
     setBusy(true)
     setError('')

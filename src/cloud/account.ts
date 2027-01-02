@@ -48,11 +48,25 @@ export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 64
 export const NAME_MAX = 16
 
-/** The same rule the server has (supabase/config.toml). Says what is missing, or nothing. */
-export function weakness(password: string): string | null {
+/** What people try first. */
+const GUESSES = [
+  ...['password', 'passwort', 'qwerty', 'asdfgh', 'abc123', 'abcdef', 'iloveyou', 'letmein'],
+  ...['welcome', 'admin', 'dragon', 'monkey', 'football', 'soccer', 'pokemon', 'minecraft'],
+  ...['roblox', 'fortnite', 'sunshine', 'princess', 'lumen', 'echo', '123456789', '12345678'],
+  ...['1234567', '123456', '12345', '1234', '123'],
+]
+
+/** The server's own rule (supabase/config.toml), and then whether it is easy to guess, which only the
+    game checks. `about` is the player's name and email. Says what is wrong, or nothing. */
+export function weakness(password: string, ...about: string[]): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`
   if (!/[a-z]/i.test(password) || !/\d/.test(password))
     return 'Use letters and at least one number.'
+  const lower = password.toLowerCase()
+  const known = about.map((a) => a.split('@')[0].trim().toLowerCase()).filter((a) => a.length > 2)
+  // What is left without the guessable parts has to hold up by itself. "maya2014" leaves a year.
+  const rest = [...known, ...GUESSES].reduce((left, word) => left.split(word).join(''), lower)
+  if (rest.length < 5 || new Set(lower).size < 5) return 'Too easy to guess. Add more to it.'
   return null
 }
 
@@ -194,22 +208,28 @@ export async function rename(name: string): Promise<void> {
   if (error) throw explain(error)
 }
 
-/** The button only shows once Google sign-in has been switched on for the project. */
+/** What the server says about ways to sign in. Fails if it can't be reached. */
+const settings = () =>
+  timedFetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
+
+/** False only if the server says that Google sign-in is off. The button is there from the start,
+    because one that comes in later moves the whole form. */
 export async function googleEnabled(): Promise<boolean> {
   if (!client) return false
   try {
-    const reply = await timedFetch(`${SUPABASE_URL}/auth/v1/settings`, {
-      headers: { apikey: SUPABASE_KEY },
-    })
-    return Boolean((await reply.json()).external?.google)
+    return (await (await settings()).json()).external?.google !== false
   } catch {
-    return false
+    return true
   }
 }
 
 /** Leaves the page for Google, which sends the player back here. */
 export async function withGoogle(): Promise<void> {
   if (!client) throw new AccountError('google', OFFLINE)
+  // Without a connection, leaving would end on the browser's own error page.
+  await settings().catch(() => {
+    throw new AccountError('google', OFFLINE)
+  })
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
     options: {

@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     // Schools keep computers and tablets for a long time, so this goes further back than the default.
     target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
-    rollupOptions: { input: { main: 'index.html', privacy: 'privacy.html' } },
+    rollupOptions: { input: { main: 'index.html', privacy: 'privacy.html', notFound: '404.html' } },
   },
   preview: { headers },
   server: {
