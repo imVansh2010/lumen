@@ -291,7 +291,7 @@ export const original: Track = {
   name: 'Original',
   bar: BAR,
   full: 0.45,
-  duck: 0.45 * 0.7,
-  hush: 0.45 * 0.65,
+  duck: 0.45 * 0.53,
+  hush: 0.45 * 0.4,
   open: (c, dest) => (bar, t) => scheduleBar(c, bar, t, dest),
 }
