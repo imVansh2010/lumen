@@ -23,6 +23,18 @@ const timedFetch: typeof fetch = (input, init) => {
   return fetch(input, { ...init, signal: stop.signal })
 }
 
+/** What Google (by way of Supabase) left in the address. */
+const RETURN_KEYS = ['code', 'error', 'error_code', 'error_description']
+
+/** How the player came back from Google, if that is how this page was opened. Read right away,
+    because the address is cleaned up once it has been used. */
+export const googleReturn = ((): 'signedIn' | 'cancelled' | 'failed' | null => {
+  const query = new URLSearchParams(window.location.search)
+  if (query.has('code')) return 'signedIn'
+  if (!query.has('error')) return null
+  return query.get('error') === 'access_denied' ? 'cancelled' : 'failed'
+})()
+
 const client =
   SUPABASE_URL && SUPABASE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -47,7 +59,7 @@ export function weakness(password: string): string | null {
 /** What went wrong, and which box to point at. */
 export class AccountError extends Error {
   constructor(
-    readonly field: 'name' | 'code',
+    readonly field: 'name' | 'code' | 'google',
     message: string,
   ) {
     super(message)
@@ -85,14 +97,14 @@ function explain(error: AuthError): AccountError {
 
 export interface Account {
   id: string
-  /** The name the player chose. */
+  /** The name the player chose. Empty if they came through Google and haven't been asked yet. */
   name: string
 }
 
 /** Our own key, because Google fills in `name` with the player's full name. */
 const account = (user: User): Account => ({
   id: user.id,
-  name: String(user.user_metadata?.player_name ?? '').slice(0, NAME_MAX) || 'Trainer',
+  name: String(user.user_metadata?.player_name ?? '').slice(0, NAME_MAX),
 })
 
 /** The server sends one address a code at most once a minute. The last one still works then. */
@@ -159,6 +171,12 @@ export async function confirmEmail(
 export async function currentAccount(): Promise<Account | null> {
   if (!client) return null
   const { data } = await client.auth.getSession()
+  if (googleReturn) {
+    const clean = new URL(window.location.href)
+    RETURN_KEYS.forEach((key) => clean.searchParams.delete(key))
+    clean.hash = ''
+    window.history.replaceState(window.history.state, '', clean)
+  }
   if (!data.session) return null
   // Asked again, in case the name was changed on another computer.
   const fresh = await client.auth.getUser()
@@ -191,10 +209,14 @@ export async function googleEnabled(): Promise<boolean> {
 
 /** Leaves the page for Google, which sends the player back here. */
 export async function withGoogle(): Promise<void> {
-  if (!client) throw new AccountError('code', OFFLINE)
+  if (!client) throw new AccountError('google', OFFLINE)
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.origin + window.location.pathname },
+    options: {
+      redirectTo: window.location.origin + window.location.pathname,
+      // Always asks which account, because students share computers.
+      queryParams: { prompt: 'select_account' },
+    },
   })
   if (error) throw explain(error)
 }

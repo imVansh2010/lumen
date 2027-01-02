@@ -38,13 +38,12 @@ content_path = "./supabase/templates/confirmation.html"
 subject = "Your Lumen password code"
 content_path = "./supabase/templates/recovery.html"
 
-# Google sign-in, once email works: put in the client ID, remove the # marks, set
-# SUPABASE_GOOGLE_SECRET to the client secret, and run `config push`. The button then shows by
-# itself.
-# [auth.external.google]
-# enabled = true
-# client_id = ""
-# secret = "env(SUPABASE_GOOGLE_SECRET)"
+# Google sign-in. The secret is read from the environment too, and has to be set there for every
+# `config push`.
+[auth.external.google]
+enabled = true
+client_id = "759573796570-njo1ai4n9dosbf2g4tnbeavdidfkemdl.apps.googleusercontent.com"
+secret = "env(SUPABASE_GOOGLE_SECRET)"
 
 [auth.rate_limit]
 # Per address, every 5 minutes. A whole class shares one school address.

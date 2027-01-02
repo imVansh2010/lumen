@@ -1,20 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { sfx } from '../game/audio'
-import {
-  AccountError,
-  NAME_MAX,
-  PASSWORD_MAX,
-  googleEnabled,
-  weakness,
-  withGoogle,
-} from '../cloud/account'
+import { AccountError, NAME_MAX, PASSWORD_MAX, googleEnabled, weakness } from '../cloud/account'
 import { EMAIL_ON } from '../cloud/config'
 import ConfirmEmail from './ConfirmEmail'
 import ResetPassword from './ResetPassword'
 import { usePageClock } from '../hooks/usePageClock'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { StoryTopBar } from './story/Controls'
-import { IconArrow, IconEye } from './ui/icons'
+import { IconArrow, IconEye, IconGoogle } from './ui/icons'
 import NeonText from './ui/NeonText'
 import EchoOrb from './visuals/EchoOrb'
 import { warmUpCity } from './visuals/city/load'
@@ -24,6 +17,7 @@ import { LAMP_ON } from './visuals/PowerGrid'
 
 /** Where a signed-in player goes next. */
 export interface Arrival {
+  /** Empty if the player still has to pick one. */
   name: string
   /** To the title, for a player with no lights yet. */
   start: boolean
@@ -42,6 +36,14 @@ interface Props {
   onSignIn: (email: string, password: string, newName?: string) => Promise<Arrival | null>
   /** The same player again, with that code. */
   onConfirm: (email: string, code: string, password: string, newName?: string) => Promise<Arrival>
+  /** Leaves the page for Google. */
+  onGoogle: () => Promise<void>
+  /** The page was opened by coming back from Google, and `resume` finishes signing in. */
+  fromGoogle: boolean
+  /** Saves the name of a player who came through Google. */
+  onName: (name: string) => Promise<void>
+  /** Signs out a player who doesn't want to go on with this Google account. */
+  onLeave: () => void
   /** Signs in whoever is still signed in on this computer. */
   resume?: () => Promise<Arrival | null>
   /** `echo` is where Echo was, so the title can pick her up from there. */
@@ -50,10 +52,11 @@ interface Props {
   onToggleSound: () => void
 }
 
-/** The form, Echo looking it up, her hello, then making room for the next screen. */
-type Stage = 'form' | 'checking' | 'hello' | 'out'
+/** The form, leaving for Google, Echo looking it up, her hello, then making room for the next
+    screen. */
+type Stage = 'form' | 'google' | 'checking' | 'hello' | 'out'
 /** `called` is the player's name, `name` their email and `code` their password. */
-type Field = 'called' | 'name' | 'code'
+type Field = 'called' | 'name' | 'code' | 'google'
 
 const EMAIL = /^\S+@\S+\.\S+$/
 /** Seconds each stage lasts. */
@@ -93,6 +96,17 @@ const COPY = {
     other: 'Already have an account?',
     swap: 'Sign in',
   },
+  /** After Google, for a player without a name. */
+  pickName: {
+    title: 'Your name',
+    intro: 'What should Echo call you?',
+    button: 'Continue',
+    busy: 'Saving your name',
+    ask: 'Hi, I’m Echo. What’s your name?',
+    hello: (name: string) => `Nice to meet you, ${name}!`,
+    other: 'Wrong Google account?',
+    swap: 'Sign out',
+  },
 }
 
 const link =
@@ -106,6 +120,10 @@ export default function LoginScreen({
   returning,
   onSignIn,
   onConfirm,
+  onGoogle,
+  fromGoogle,
+  onName,
+  onLeave,
   resume,
   onEnter,
   sound,
@@ -117,10 +135,14 @@ export default function LoginScreen({
   const [swapped, setSwapped] = useState(false)
   const [stage, setStage] = useState<Stage>('form')
   const [arrival, setArrival] = useState<Arrival>()
-  const [google, setGoogle] = useState(false)
+  const [google, setGoogle] = useState(fromGoogle)
   const [forgot, setForgot] = useState(false)
   /** Waiting for the code from the email. */
   const [confirming, setConfirming] = useState(false)
+  /** Signed in, but without a name yet. */
+  const [naming, setNaming] = useState(false)
+  /** Back from Google: Echo waits alone in the middle, and the form only comes in if it is needed. */
+  const [alone, setAlone] = useState(fromGoogle)
   const [called, setCalled] = useState('')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -131,12 +153,14 @@ export default function LoginScreen({
   const [upset, setUpset] = useState(false)
   const [greeting, setGreeting] = useState(greet && !reduced)
   const [asleep, setAsleep] = useState(greeting)
-  /** Puts Echo in the middle of the screen during the hello. */
+  const centered = greeting || alone
+  /** Puts Echo in the middle of the screen while there is no form. */
   const [middle, setMiddle] = useState('none')
   const echo = useRef<HTMLDivElement>(null)
   const calledBox = useRef<HTMLInputElement>(null)
   const nameBox = useRef<HTMLInputElement>(null)
   const codeBox = useRef<HTMLInputElement>(null)
+  const googleBox = useRef<HTMLButtonElement>(null)
   /** The lights or letters drawn over the password field. */
   const dots = useRef<HTMLSpanElement>(null)
   /** How many letters of the password are before the cursor. */
@@ -153,12 +177,16 @@ export default function LoginScreen({
 
   useLayoutEffect(() => {
     const el = echo.current
-    if (!greeting || !el) return
+    if (!centered || !el) return
     const box = el.getBoundingClientRect()
     const dx = window.innerWidth / 2 - (box.left + box.width / 2)
     const dy = window.innerHeight * 0.4 - (box.top + box.height / 2)
     setMiddle(`translate(${dx}px, ${dy}px)`)
+  }, [centered])
 
+  useEffect(() => {
+    const el = echo.current
+    if (!greeting || !el) return
     const end = () => {
       el.style.setProperty('--gaze-x', '0')
       setAsleep(false)
@@ -227,7 +255,7 @@ export default function LoginScreen({
     setError({ field, text })
     setUpset(true)
     later(1.1, () => setUpset(false))
-    const box = { called: calledBox, name: nameBox, code: codeBox }[field]
+    const box = { called: calledBox, name: nameBox, code: codeBox, google: googleBox }[field]
     // A moment later, because a box can't take the cursor while it is still disabled.
     later(0, () => box.current?.focus())
     if (reduced) return
@@ -265,18 +293,37 @@ export default function LoginScreen({
     }
   }, [])
 
-  const fail = (problem: unknown) => {
+  // Going back from Google's page can bring this one back exactly as it was left.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => e.persisted && setStage('form')
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [])
+
+  /** `at` is the box to point at, if it isn't the one the problem names. */
+  const fail = (problem: unknown, at?: Field) => {
     if (!alive.current) return
     const known =
       problem instanceof AccountError
         ? problem
         : new AccountError('code', 'Something went wrong. Try again.')
     setStage('form')
-    refuse(known.field, known.message)
+    setAlone(false)
+    refuse(at ?? known.field, known.message)
   }
 
   const welcome = (next: Arrival) => {
     if (!alive.current) return
+    if (!next.name) {
+      setArrival(next)
+      setNaming(true)
+      setAlone(false)
+      setError(null)
+      setStage('form')
+      // Once Echo has moved over and the form is in.
+      later(0.8, () => calledBox.current?.focus())
+      return
+    }
     sfx.success()
     setArrival(next)
     setStage('hello')
@@ -288,16 +335,35 @@ export default function LoginScreen({
   useEffect(() => {
     if (greeting || resumed.current || !resume) return
     resumed.current = true
-    void resume().then((next) => next && welcome(next), fail)
+    // Long enough to read, so that a fast answer doesn't flash by.
+    const pause = new Promise((done) => window.setTimeout(done, fromGoogle ? CHECK * 1000 : 0))
+    void Promise.all([resume(), pause]).then(([next]) => {
+      if (next) welcome(next)
+      else setAlone(false)
+    }, fail)
     // Only when the hello ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [greeting])
 
   const newName = isNew ? called.trim() : undefined
 
+  const saveName = () => {
+    const chosen = called.trim()
+    if (!chosen) return refuse('called', 'Enter your name.')
+    sfx.click()
+    setError(null)
+    setStage('checking')
+    const pause = new Promise<void>((done) => later(CHECK, done))
+    void Promise.all([onName(chosen), pause]).then(
+      () => welcome({ ...arrival!, name: chosen, created: true }),
+      (problem) => fail(problem, 'called'),
+    )
+  }
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (stage !== 'form') return
+    if (naming) return saveName()
     if (isNew && !called.trim()) return refuse('called', 'Enter your name.')
     if (!EMAIL.test(name.trim())) return refuse('name', 'Enter your email address.')
     if (!code) return refuse('code', 'Enter your password.')
@@ -323,8 +389,9 @@ export default function LoginScreen({
 
   const useGoogle = () => {
     sfx.click()
-    setStage('checking')
-    withGoogle().catch(fail)
+    setError(null)
+    setStage('google')
+    onGoogle().catch((problem) => fail(problem, 'google'))
   }
 
   const reveal = () => {
@@ -341,29 +408,36 @@ export default function LoginScreen({
 
   const swap = () => {
     sfx.click()
-    setIsNew((n) => !n)
+    if (naming) {
+      onLeave()
+      setNaming(false)
+      setArrival(undefined)
+      setCalled('')
+    } else setIsNew((n) => !n)
     setSwapped(true)
     setCode('')
     setError(null)
     setShown(false)
   }
 
-  const copy = isNew ? COPY.signUp : COPY.signIn
+  const copy = naming ? COPY.pickName : isNew ? COPY.signUp : COPY.signIn
   const leaving = stage === 'hello' || stage === 'out'
   const secret = focus === 'code' && !upset
   const mood = upset ? 'glitch' : leaving ? 'happy' : 'calm'
-  const short = isNew ? called.trim() : ''
+  const short = isNew || naming ? called.trim() : ''
   const line = leaving
     ? COPY[arrival?.created ? 'signUp' : 'signIn'].hello(arrival?.name ?? short)
-    : stage === 'checking'
-      ? 'Just a second.'
-      : upset
-        ? 'Something’s not right.'
-        : secret
-          ? 'I won’t look.'
-          : short
-            ? `Hi, ${short}!`
-            : copy.ask
+    : alone
+      ? 'Signing you in'
+      : stage === 'checking' || stage === 'google'
+        ? 'Just a second.'
+        : upset
+          ? 'Something’s not right.'
+          : secret
+            ? 'I won’t look.'
+            : short
+              ? `Hi, ${short}!`
+              : copy.ask
 
   const problem = (field: Field) =>
     error?.field === field && (
@@ -376,17 +450,17 @@ export default function LoginScreen({
       </p>
     )
   const enter = (i: number) => ({
-    animation: greeting ? undefined : `rise-in 0.5s ease-out ${0.35 + i * 0.09}s backwards`,
+    animation: centered ? undefined : `rise-in 0.5s ease-out ${0.35 + i * 0.09}s backwards`,
   })
 
   return (
     <div
       className="relative h-full w-full overflow-hidden"
-      onPointerMove={(e) => stage === 'form' && !greeting && look(e.clientX, e.clientY)}
+      onPointerMove={(e) => stage === 'form' && !centered && look(e.clientX, e.clientY)}
     >
       <div
         className="absolute inset-0 bg-gradient-to-r from-navy-950/80 via-navy-950/40 to-transparent transition-opacity duration-500"
-        style={{ opacity: leaving || greeting ? 0 : 1, animation: 'appear 0.8s ease-out' }}
+        style={{ opacity: leaving || centered ? 0 : 1, animation: 'appear 0.8s ease-out' }}
       />
       {greet && !reduced && (
         <>
@@ -421,6 +495,27 @@ export default function LoginScreen({
           </div>
         </>
       )}
+      {fromGoogle && (
+        <>
+          <div
+            className="pointer-events-none absolute inset-0 bg-navy-950 transition-opacity duration-700"
+            style={{
+              opacity: alone && stage !== 'out' ? GREET_SHADE : 0,
+              animation: 'dawn 0.9s ease-in-out',
+            }}
+          />
+          {alone && (
+            <p
+              key={line}
+              role="status"
+              className={`pointer-events-none absolute inset-x-0 top-[56%] z-20 px-6 text-center text-2xl text-white transition-opacity duration-300 lg:top-[68%] lg:text-3xl ${stage === 'out' ? 'opacity-0' : ''}`}
+              style={{ animation: 'appear 0.4s ease-out backwards' }}
+            >
+              {line}
+            </p>
+          )}
+        </>
+      )}
       <StoryTopBar sound={sound} onToggleSound={onToggleSound} />
       {forgot && <ResetPassword email={name.trim()} onClose={() => setForgot(false)} />}
       {confirming && (
@@ -431,14 +526,16 @@ export default function LoginScreen({
         <div className="relative flex min-h-full flex-col">
           <div className="mx-auto flex w-full max-w-[76rem] grow flex-col-reverse items-center justify-center gap-6 px-5 py-16 lg:flex-row lg:justify-between lg:gap-16 lg:px-10">
             <form
+              // The name form comes in as a new one.
+              key={String(naming)}
               onSubmit={submit}
               noValidate
               autoComplete="off"
-              aria-hidden={leaving || greeting}
+              aria-hidden={leaving || centered}
               className="w-full max-w-[27rem] rounded-3xl border-2 border-white/20 bg-navy-900 p-6 sm:p-8"
               style={{
-                visibility: greeting ? 'hidden' : undefined,
-                animation: greeting
+                visibility: centered ? 'hidden' : undefined,
+                animation: centered
                   ? undefined
                   : leaving
                     ? 'login-leave 0.45s ease-in forwards'
@@ -450,7 +547,7 @@ export default function LoginScreen({
                 aria-label={copy.title}
               >
                 <NeonText
-                  key={`${copy.title}${greeting}`}
+                  key={`${copy.title}${centered}`}
                   text={copy.title}
                   delay={swapped ? 0 : 0.4}
                   step={0.07}
@@ -460,7 +557,7 @@ export default function LoginScreen({
                 {copy.intro}
               </p>
 
-              {isNew && (
+              {(isNew || naming) && (
                 <div
                   className="relative mt-5"
                   style={swapped ? { animation: 'rise-in 0.3s ease-out backwards' } : enter(2)}
@@ -491,105 +588,109 @@ export default function LoginScreen({
                 </div>
               )}
 
-              <div className={`relative ${isNew ? 'mt-7' : 'mt-6'}`} style={enter(2)}>
-                <label htmlFor="login-name" className="mb-1.5 block text-lg text-white/85">
-                  Email
-                </label>
-                <div>
-                  <input
-                    ref={nameBox}
-                    id="login-name"
-                    className={`${inputStyle} transition-colors`}
-                    type="email"
-                    value={name}
-                    maxLength={254}
-                    autoComplete="off"
-                    spellCheck={false}
-                    disabled={stage !== 'form'}
-                    aria-invalid={error?.field === 'name'}
-                    aria-describedby={error?.field === 'name' ? 'name-error' : undefined}
-                    onChange={(e) => type('name', e.target.value)}
-                    onFocus={(e) => {
-                      setFocus('name')
-                      readName(e.target, name.length)
-                    }}
-                    onBlur={() => setFocus(null)}
-                  />
-                </div>
-                {problem('name')}
-              </div>
+              {!naming && (
+                <>
+                  <div className={`relative ${isNew ? 'mt-7' : 'mt-6'}`} style={enter(2)}>
+                    <label htmlFor="login-name" className="mb-1.5 block text-lg text-white/85">
+                      Email
+                    </label>
+                    <div>
+                      <input
+                        ref={nameBox}
+                        id="login-name"
+                        className={`${inputStyle} transition-colors`}
+                        type="email"
+                        value={name}
+                        maxLength={254}
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={stage !== 'form'}
+                        aria-invalid={error?.field === 'name'}
+                        aria-describedby={error?.field === 'name' ? 'name-error' : undefined}
+                        onChange={(e) => type('name', e.target.value)}
+                        onFocus={(e) => {
+                          setFocus('name')
+                          readName(e.target, name.length)
+                        }}
+                        onBlur={() => setFocus(null)}
+                      />
+                    </div>
+                    {problem('name')}
+                  </div>
 
-              <div className="relative mt-7" style={enter(3)}>
-                <label htmlFor="login-code" className="mb-1.5 block text-lg text-white/85">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    ref={codeBox}
-                    id="login-code"
-                    type={shown ? 'text' : 'password'}
-                    className={`${inputStyle} pr-14 font-mono !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
-                    value={code}
-                    maxLength={PASSWORD_MAX}
-                    autoComplete="off"
-                    spellCheck={false}
-                    disabled={stage !== 'form'}
-                    aria-invalid={error?.field === 'code'}
-                    aria-describedby={error?.field === 'code' ? 'code-error' : undefined}
-                    onChange={(e) => type('code', e.target.value)}
-                    onScroll={follow}
-                    onSelect={follow}
-                    onFocus={() => setFocus('code')}
-                    onBlur={() => setFocus(null)}
-                  />
-                  {/* What the field shows, over its own invisible text. A letter and its light are
+                  <div className="relative mt-7" style={enter(3)}>
+                    <label htmlFor="login-code" className="mb-1.5 block text-lg text-white/85">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        ref={codeBox}
+                        id="login-code"
+                        type={shown ? 'text' : 'password'}
+                        className={`${inputStyle} pr-14 font-mono !text-transparent transition-[border-color] ${shown ? 'caret-white' : 'caret-transparent selection:bg-transparent'} selection:text-transparent`}
+                        value={code}
+                        maxLength={PASSWORD_MAX}
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={stage !== 'form'}
+                        aria-invalid={error?.field === 'code'}
+                        aria-describedby={error?.field === 'code' ? 'code-error' : undefined}
+                        onChange={(e) => type('code', e.target.value)}
+                        onScroll={follow}
+                        onSelect={follow}
+                        onFocus={() => setFocus('code')}
+                        onBlur={() => setFocus(null)}
+                      />
+                      {/* What the field shows, over its own invisible text. A letter and its light are
                     in the same spot, so showing the password only fades one into the other. */}
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
-                  >
-                    <span ref={dots} className="relative flex h-full w-max items-center">
-                      {Array.from(code, (letter, i) => (
-                        <span key={i} className="relative grid w-3 place-items-center">
-                          <span
-                            className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
-                          >
-                            {letter}
-                          </span>
-                          <span
-                            className={`absolute h-2 w-2 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
-                            style={{
-                              background: LAMP_ON,
-                              animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
-                            }}
-                          />
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-y-0 left-4 right-14 overflow-hidden pl-0.5 font-mono text-xl text-white"
+                      >
+                        <span ref={dots} className="relative flex h-full w-max items-center">
+                          {Array.from(code, (letter, i) => (
+                            <span key={i} className="relative grid w-3 place-items-center">
+                              <span
+                                className={`transition-opacity duration-300 ease-in-out ${shown ? '' : 'opacity-0'}`}
+                              >
+                                {letter}
+                              </span>
+                              <span
+                                className={`absolute h-2 w-2 rounded-full transition duration-300 ease-in-out ${shown ? 'scale-50 opacity-0' : ''}`}
+                                style={{
+                                  background: LAMP_ON,
+                                  animation: shown ? undefined : 'dot-in 0.18s ease-out backwards',
+                                }}
+                              />
+                            </span>
+                          ))}
+                          {!shown && focus === 'code' && (
+                            // The key starts the blink over, so the cursor shows while it moves.
+                            <span
+                              key={cursor}
+                              className="password-caret absolute"
+                              style={{ left: `${cursor * 0.75}rem` }}
+                            />
+                          )}
                         </span>
-                      ))}
-                      {!shown && focus === 'code' && (
-                        // The key starts the blink over, so the cursor shows while it moves.
-                        <span
-                          key={cursor}
-                          className="password-caret absolute"
-                          style={{ left: `${cursor * 0.75}rem` }}
-                        />
-                      )}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={stage !== 'form'}
-                    aria-pressed={shown}
-                    aria-label="Show password"
-                    // Keeps the cursor in the field
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={reveal}
-                    className="absolute inset-y-0 right-0 grid w-14 place-items-center rounded-xl text-white/60 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
-                  >
-                    <IconEye crossed={shown} className="h-6 w-6" />
-                  </button>
-                </div>
-                {problem('code')}
-              </div>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={stage !== 'form'}
+                        aria-pressed={shown}
+                        aria-label="Show password"
+                        // Keeps the cursor in the field
+                        onPointerDown={(e) => e.preventDefault()}
+                        onClick={reveal}
+                        className="absolute inset-y-0 right-0 grid w-14 place-items-center rounded-xl text-white/60 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+                      >
+                        <IconEye crossed={shown} className="h-6 w-6" />
+                      </button>
+                    </div>
+                    {problem('code')}
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"
@@ -597,29 +698,37 @@ export default function LoginScreen({
                 className="btn btn-primary relative mt-9 w-full overflow-hidden py-4 text-xl disabled:opacity-100"
                 style={enter(4)}
               >
-                {stage !== 'form' && (
+                {stage !== 'form' && stage !== 'google' && (
                   <span
                     className="absolute inset-0 origin-left bg-glow"
                     style={{ animation: `login-check ${CHECK}s ease-in-out both` }}
                   />
                 )}
                 <span className="relative inline-flex items-center gap-2">
-                  {stage === 'form' ? copy.button : copy.busy}
-                  {stage === 'form' && <IconArrow className="h-6 w-6" />}
+                  {stage === 'form' || stage === 'google' ? copy.button : copy.busy}
+                  {(stage === 'form' || stage === 'google') && <IconArrow className="h-6 w-6" />}
                 </span>
               </button>
-              {google && (
-                <button
-                  type="button"
-                  onClick={useGoogle}
-                  disabled={stage !== 'form'}
-                  className="btn btn-ghost mt-3 w-full py-3 text-lg disabled:opacity-100"
-                  style={enter(5)}
-                >
-                  Continue with Google
-                </button>
+              {google && !naming && (
+                <div className="relative mt-3" style={enter(5)}>
+                  <button
+                    ref={googleBox}
+                    type="button"
+                    onClick={useGoogle}
+                    disabled={stage !== 'form'}
+                    aria-describedby={error?.field === 'google' ? 'google-error' : undefined}
+                    className="btn btn-ghost w-full gap-3 py-3 text-lg !text-white disabled:opacity-100"
+                  >
+                    <IconGoogle className="h-5 w-5" />
+                    {stage === 'google' ? 'Opening Google' : 'Continue with Google'}
+                  </button>
+                  {problem('google')}
+                </div>
               )}
-              <p className="mt-5 text-center text-lg text-white/75" style={enter(6)}>
+              <p
+                className={`${error?.field === 'google' ? 'mt-9' : 'mt-5'} text-center text-lg text-white/75`}
+                style={enter(6)}
+              >
                 {copy.other}{' '}
                 <button
                   type="button"
@@ -631,7 +740,7 @@ export default function LoginScreen({
                 </button>
               </p>
               <p className="mt-4 text-center text-sm text-white/60" style={enter(7)}>
-                {isNew ? (
+                {isNew || naming ? (
                   'Ask a grown-up first. We save your name, email and progress.'
                 ) : EMAIL_ON ? (
                   <button
@@ -662,14 +771,16 @@ export default function LoginScreen({
                     ? `title-leave ${OUT}s ease-in forwards`
                     : greet && !reduced
                       ? undefined
-                      : 'rise-in 0.7s ease-out 0.05s backwards',
+                      : fromGoogle
+                        ? 'appear 0.5s ease-out backwards'
+                        : 'rise-in 0.7s ease-out 0.05s backwards',
               }}
             >
               <div
                 ref={echo}
                 style={{
-                  transform: greeting ? middle : 'none',
-                  transition: greeting ? undefined : 'transform 0.9s cubic-bezier(0.65, 0, 0.2, 1)',
+                  transform: centered ? middle : 'none',
+                  transition: centered ? undefined : 'transform 0.9s cubic-bezier(0.65, 0, 0.2, 1)',
                 }}
               >
                 <div className="animate-float-slow" style={{ animationDelay: clock }}>
@@ -686,8 +797,8 @@ export default function LoginScreen({
                 aria-live="polite"
                 className={`mt-6 text-center text-xl text-white transition-opacity duration-300 lg:mt-12 lg:text-2xl ${stage === 'out' ? 'opacity-0' : ''}`}
                 style={{
-                  visibility: greeting ? 'hidden' : undefined,
-                  animation: greeting
+                  visibility: centered ? 'hidden' : undefined,
+                  animation: centered
                     ? undefined
                     : `fade-in 0.4s ease-out ${greet && !swapped && line === copy.ask ? 0.5 : 0}s backwards`,
                 }}
@@ -703,7 +814,7 @@ export default function LoginScreen({
             rel="noreferrer"
             className={`${link} absolute bottom-4 right-5 text-[max(0.8rem,11px)] text-white/60`}
             style={{
-              visibility: greeting || leaving ? 'hidden' : undefined,
+              visibility: centered || leaving ? 'hidden' : undefined,
               ...enter(7),
             }}
           >

@@ -25,7 +25,16 @@ import {
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { LEVELS, LEVEL_KEY, loadLevel, saveLevel, type Level } from './game/difficulty'
 import { loadScan, saveScan, type ScanRecord, type ScanResult } from './game/scan'
-import { confirmEmail, currentAccount, rename, withPassword, type Account } from './cloud/account'
+import {
+  AccountError,
+  confirmEmail,
+  currentAccount,
+  googleReturn,
+  rename,
+  withGoogle,
+  withPassword,
+  type Account,
+} from './cloud/account'
 import { useCloudSave } from './cloud/useCloudSave'
 import type { Save } from './cloud/merge'
 import { STATION_IDS } from './story/districts'
@@ -94,9 +103,9 @@ export default function App() {
   const [player, setPlayer] = useState('')
   const [known, setKnown] = useState(() => readBool(KNOWN_KEY, false))
   /** The hello plays when the site opens, not after signing out. */
-  const [greeted, setGreeted] = useState(() =>
+  const [greeted, setGreeted] = useState(
     // Coming back from Google is not opening the site again.
-    new URLSearchParams(window.location.search).has('code'),
+    googleReturn !== null,
   )
   /** Signing out must not sign straight back in. */
   const [signedOut, setSignedOut] = useState(false)
@@ -194,8 +203,16 @@ export default function App() {
   const resume = useCallback(async () => {
     await finishClosing()
     const account = await currentAccount()
-    return account ? arrive(account) : null
+    if (account) return arrive(account)
+    if (googleReturn && googleReturn !== 'cancelled')
+      throw new AccountError('google', 'Google sign-in didn’t work. Try again.')
+    return null
   }, [arrive, finishClosing])
+
+  const toGoogle = useCallback(async () => {
+    await settled()
+    await withGoogle()
+  }, [settled])
 
   const beat = BEATS[beatIndex]
   useEffect(() => {
@@ -480,6 +497,10 @@ export default function App() {
           returning={known || totalLights(progress) > 0}
           onSignIn={signIn}
           onConfirm={confirm}
+          onGoogle={toGoogle}
+          fromGoogle={googleReturn === 'signedIn' && !signedOut}
+          onName={rename}
+          onLeave={closeSave}
           resume={signedOut ? undefined : resume}
           onEnter={enter}
           sound={sound}
